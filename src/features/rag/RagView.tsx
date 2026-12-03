@@ -10,8 +10,12 @@
  * - Regola R1: Strict TypeScript, zero any.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useRag } from './useRag';
+import { useAthleteContext } from '../../hooks/useAthleteContext';
+import { useTier } from '../../hooks/useTier';
+import { useModalDialog } from '../../hooks/useModalDialog';
+import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { ActiveDocumentsList } from './ActiveDocumentsList';
 import { StructuredAnswerCard } from './StructuredAnswerCard';
 
@@ -19,6 +23,8 @@ import { StructuredAnswerCard } from './StructuredAnswerCard';
  * View principale del modulo RAG & Knowledge Hub.
  */
 export const RagView: React.FC = () => {
+  const { athleteFullName } = useAthleteContext();
+  const { dataSilo } = useTier();
   const {
     searchQuery,
     setSearchQuery,
@@ -27,6 +33,7 @@ export const RagView: React.FC = () => {
     documents,
     isIngesting,
     isSearching,
+    searchError,
     ingestFile,
     deleteDocument,
     executeSearch,
@@ -36,10 +43,30 @@ export const RagView: React.FC = () => {
 
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
 
+  const handleCloseInfoModal = useCallback((): void => {
+    setShowInfoModal(false);
+  }, []);
+
+  const {
+    dialogRef: infoDialogRef,
+    titleId: infoTitleId,
+  } = useModalDialog({
+    isOpen: showInfoModal,
+    onClose: handleCloseInfoModal,
+  });
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    executeSearch();
+    void executeSearch();
   };
+
+  const resultsViewState = searchError
+    ? 'error'
+    : isSearching
+      ? 'loading'
+      : structuredAnswer
+        ? 'populated'
+        : 'empty';
 
   return (
     <div className="rag-view-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -95,6 +122,11 @@ export const RagView: React.FC = () => {
               <span style={{ fontSize: '0.75rem', color: '#10b981' }}>
                 TF-IDF &amp; Cosine Sim Active
               </span>
+              {athleteFullName && (
+                <span style={{ fontSize: '0.72rem', color: '#38bdf8' }}>
+                  • {athleteFullName} ({dataSilo})
+                </span>
+              )}
             </div>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
               Assistente RAG &amp; Knowledge Hub
@@ -149,7 +181,7 @@ export const RagView: React.FC = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(300px, 360px) 1fr',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
           gap: '1.5rem',
           alignItems: 'start',
         }}
@@ -248,8 +280,11 @@ export const RagView: React.FC = () => {
           />
         </aside>
 
-        {/* Pannello Destro: Interrogazione Semantica & Risposta (Foto 3 & Foto 4) */}
-        <main style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        {/* Pannello Destro: Interrogazione Semantica & Risposta (usa <section> senza <main> annidato) */}
+        <section
+          aria-label="Interrogazione Semantica e Risposta RAG"
+          style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+        >
           {/* Barra di Ricerca Semantica */}
           <form
             onSubmit={handleSearchSubmit}
@@ -329,8 +364,22 @@ export const RagView: React.FC = () => {
             </button>
           </form>
 
-          {/* Risposta Strutturata (Foto 4) o Empty State (Foto 3) */}
-          {structuredAnswer ? (
+          {/* Risposta Strutturata o Stati ViewStateContainer */}
+          {resultsViewState === 'loading' || resultsViewState === 'error' ? (
+            <ViewStateContainer
+              state={resultsViewState}
+              loadingProps={{
+                variant: 'card',
+                rows: 4,
+                label: 'Interrogazione Knowledge Base RAG in corso...',
+              }}
+              errorProps={{
+                title: 'Errore interrogazione RAG',
+                error: searchError,
+                onRetry: () => void executeSearch(),
+              }}
+            />
+          ) : structuredAnswer ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
@@ -428,7 +477,7 @@ export const RagView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setSearchQuery(example);
-                      executeSearch(example);
+                      void executeSearch(example);
                     }}
                     style={{
                       background: 'rgba(255, 255, 255, 0.04)',
@@ -446,21 +495,19 @@ export const RagView: React.FC = () => {
               </div>
             </div>
           )}
-        </main>
+        </section>
       </div>
 
       {/* Modale Info RAG */}
       {showInfoModal && (
         <div
-          role="dialog"
-          aria-modal="true"
           style={{
             position: 'fixed',
             top: 0,
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(11, 14, 20, 0.85)',
+            backgroundColor: 'rgba(8, 12, 22, 0.88)',
             backdropFilter: 'blur(8px)',
             zIndex: 9999,
             display: 'flex',
@@ -469,10 +516,14 @@ export const RagView: React.FC = () => {
             padding: '1rem',
           }}
           onClick={(e) => {
-            if (e.target === e.currentTarget) setShowInfoModal(false);
+            if (e.target === e.currentTarget) handleCloseInfoModal();
           }}
         >
           <div
+            ref={infoDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={infoTitleId}
             style={{
               background: 'var(--bg-surface, #111827)',
               border: '1px solid var(--border, #1f293d)',
@@ -483,24 +534,32 @@ export const RagView: React.FC = () => {
               display: 'flex',
               flexDirection: 'column',
               gap: '1rem',
+              boxSizing: 'border-box',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#f1f5f9', margin: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+              <h3 id={infoTitleId} style={{ fontSize: '1.2rem', fontWeight: 700, color: '#f1f5f9', margin: 0 }}>
                 Architettura RAG Offline &amp; Privacy
               </h3>
               <button
                 type="button"
-                onClick={() => setShowInfoModal(false)}
+                className="rag-modal-close-btn"
+                aria-label="Chiudi informativa RAG"
+                onClick={handleCloseInfoModal}
                 style={{
                   background: 'transparent',
-                  border: 'none',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  borderRadius: '0.5rem',
                   color: '#94a3b8',
                   cursor: 'pointer',
-                  padding: '0.25rem',
+                  minWidth: '44px',
+                  minHeight: '44px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -516,13 +575,14 @@ export const RagView: React.FC = () => {
             </ul>
             <button
               type="button"
-              onClick={() => setShowInfoModal(false)}
+              onClick={handleCloseInfoModal}
               style={{
                 background: '#6366f1',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '0.375rem',
                 padding: '0.55rem 1rem',
+                minHeight: '44px',
                 fontWeight: 600,
                 fontSize: '0.85rem',
                 cursor: 'pointer',

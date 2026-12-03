@@ -1,27 +1,29 @@
 /**
  * src/features/rag/useRag.ts
  * Custom hook per l'Assistente RAG e Knowledge Base Offline.
+ * Delega la ricerca semantica/lessicale all'API Gateway (`useEngineApi().queryRag`),
+ * rispetta l'isolamento ADR-01 (zero import diretti da `src/rag/`) e persiste
+ * i documenti utente in modo scoped per `{ athleteId, siloPartition }` su IndexedDB.
  *
- * Conforme a:
- * - Regola 01: Zero emoji spontanee.
- * - Regola 02: Zero numeri magici, costanti in MAIUSCOLO.
- * - Regola R1: Strict TypeScript, zero any.
+ * Conforme ad ADR-01, ADR-02, Regola 01 (zero any, zero emoji) e Regola 02 (costanti in MAIUSCOLO).
  */
 
 import { useState, useCallback, useEffect } from 'react';
-import type { RagDocument } from '../../types/rag';
-import {
-  getAllDocumentsFromStore,
-  saveDocumentToStore,
-  deleteDocumentFromStore,
-  searchChunksInStore,
-} from '../../rag/vector-store';
-import { chunkText } from '../../rag/chunker';
-import { parseUploadedFile, type ParsedDocument } from '../../rag/document-parser';
+import ExcelJS from 'exceljs';
+import { useAthleteContext } from '../../hooks/useAthleteContext';
+import { useTier } from '../../hooks/useTier';
+import { useEngineApi } from '../../services/api/useEngineApi';
+import { athleteScopedStorage } from '../../services/storage/athlete-scoped-storage';
 import { scientificSources } from '../../data/sources';
+import type { RagDocument } from '../../types/rag';
 
 const CHARS_PER_TOKEN = 4.0;
+const CHARS_PER_CHUNK = 1000;
 const TOP_K_CHUNKS = 5;
+const SCOPED_RAG_DOCS_KEY = 't7_rag_documents';
+const EXCERPT_MAX_CHARS = 220;
+const ABSTRACT_OVERVIEW_CHARS = 190;
+const MAX_CORRELATED_SOURCES = 4;
 
 export interface StructuredRagAnswer {
   query: string;
@@ -48,6 +50,7 @@ export interface UseRagReturn {
   documents: RagDocument[];
   isIngesting: boolean;
   isSearching: boolean;
+  searchError: string | null;
   ingestFile: (file: File) => Promise<boolean>;
   deleteDocument: (id: string) => Promise<void>;
   executeSearch: (queryToSearch?: string) => Promise<void>;
@@ -56,54 +59,117 @@ export interface UseRagReturn {
 }
 
 /**
- * Custom Hook per la consultazione RAG locale in-browser.
+ * Estrae il testo grezzo di un file caricato (ExcelJS per `.xlsx`/`.xls`, `file.text()` per testo)
+ * rispettando il confine Thin Client senza importare moduli interni `src/rag/`.
+ *
+ * @param file - File selezionato o trascinato dall'utente
+ * @returns Testo normalizzato estratto dal documento
+ */
+async function extractFileTextClientSide(file: File): Promise<string> {
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+    const buffer = await file.arrayBuffer();
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const lines: string[] = [];
+    workbook.eachSheet((sheet) => {
+      lines.push(`Foglio: ${sheet.name}`);
+      sheet.eachRow((row) => {
+        const vals: string[] = [];
+        row.eachCell((cell) => {
+          vals.push(String(cell.value ?? '').trim());
+        });
+        const joined = vals.filter((v) => v.length > 0).join(' | ');
+        if (joined.length > 0) {
+          lines.push(joined);
+        }
+      });
+    });
+    return lines.join('\n').trim();
+  }
+
+  const rawText = await file.text();
+  return rawText.replace(/\0/g, '').replace(/\r\n/g, '\n').trim();
+}
+
+/**
+ * Custom Hook per la consultazione RAG tramite API Gateway (`useEngineApi().queryRag`)
+ * e gestione documenti athlete/silo-scoped su IndexedDB.
+ *
+ * @returns Stato query, documenti scoped, risposta strutturata ed errori normalizzati
  */
 export function useRag(): UseRagReturn {
+  const { selectedAthlete } = useAthleteContext();
+  const { dataSilo } = useTier();
+  const { queryRag } = useEngineApi();
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [devMode, setDevMode] = useState<boolean>(false);
   const [documents, setDocuments] = useState<RagDocument[]>([]);
   const [isIngesting, setIsIngesting] = useState<boolean>(false);
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [structuredAnswer, setStructuredAnswer] = useState<StructuredRagAnswer | null>(null);
 
-  // Carica i documenti memorizzati all'avvio
+  const scope = {
+    athleteId: selectedAthlete?.id,
+    siloPartition: dataSilo,
+  };
+
   const refreshDocuments = useCallback(async () => {
     try {
-      const stored = await getAllDocumentsFromStore();
-      const mapped: RagDocument[] = stored.map((doc: ParsedDocument) => {
-        const ext = (doc.fileType || 'txt').toLowerCase() as RagDocument['fileType'];
-        return {
-          id: doc.id,
-          name: doc.fileName,
-          sizeBytes: doc.charCount,
-          tokenCount: Math.round(doc.charCount / CHARS_PER_TOKEN),
-          uploadedAt: new Date(doc.uploadedAt).toLocaleDateString('it-IT'),
-          status: 'ready',
-          fileType: ext,
-          rawText: doc.rawText,
-          chunksCount: Math.max(1, Math.ceil(doc.charCount / 1000)),
-        };
-      });
-      setDocuments(mapped);
+      const stored = await athleteScopedStorage.getScopedValue<RagDocument[]>(
+        { athleteId: selectedAthlete?.id, siloPartition: dataSilo },
+        SCOPED_RAG_DOCS_KEY
+      );
+      setDocuments(Array.isArray(stored) ? stored : []);
     } catch {
-      // Ignora errori IndexedDB
+      setDocuments([]);
     }
-  }, []);
+  }, [selectedAthlete?.id, dataSilo]);
 
   useEffect(() => {
-    refreshDocuments();
+    void refreshDocuments();
   }, [refreshDocuments]);
 
-  // Ingestione client-side di file
+  /**
+   * Indicizza localmente in modo scoped un file caricato dall'utente su IndexedDB.
+   *
+   * @param file - File da elaborare (.txt, .md, .csv, .json, .xlsx, ecc.)
+   * @returns true se l'acquisizione e riuscita
+   */
   const ingestFile = useCallback(
     async (file: File): Promise<boolean> => {
       setIsIngesting(true);
       try {
-        const parsedDoc = await parseUploadedFile(file);
-        const chunks = chunkText(parsedDoc.rawText, parsedDoc.id);
+        const cleanText = await extractFileTextClientSide(file);
+        const ext = (file.name.split('.').pop() || 'txt').toLowerCase() as RagDocument['fileType'];
+        const normalizedType: RagDocument['fileType'] =
+          ext === 'pdf' ||
+          ext === 'docx' ||
+          ext === 'xlsx' ||
+          ext === 'txt' ||
+          ext === 'csv' ||
+          ext === 'md' ||
+          ext === 'json'
+            ? ext
+            : 'txt';
 
-        await saveDocumentToStore(parsedDoc, chunks);
-        await refreshDocuments();
+        const newDoc: RagDocument = {
+          id: `rag_doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          name: file.name,
+          sizeBytes: cleanText.length,
+          tokenCount: Math.max(1, Math.round(cleanText.length / CHARS_PER_TOKEN)),
+          uploadedAt: new Date().toLocaleDateString('it-IT'),
+          status: 'ready',
+          fileType: normalizedType,
+          rawText: cleanText,
+          chunksCount: Math.max(1, Math.ceil(cleanText.length / CHARS_PER_CHUNK)),
+        };
+
+        const nextDocs = [...documents, newDoc];
+        await athleteScopedStorage.setScopedValue(scope, SCOPED_RAG_DOCS_KEY, nextDocs);
+        setDocuments(nextDocs);
         return true;
       } catch {
         return false;
@@ -111,84 +177,115 @@ export function useRag(): UseRagReturn {
         setIsIngesting(false);
       }
     },
-    [refreshDocuments]
+    [documents, scope]
   );
 
-  // Eliminazione documento
+  /**
+   * Elimina un documento dall'archivio scoped dell'atleta/silo corrente.
+   *
+   * @param id - Identificativo univoco del documento da rimuovere
+   */
   const deleteDocument = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<void> => {
       try {
-        await deleteDocumentFromStore(id);
-        await refreshDocuments();
+        const nextDocs = documents.filter((d) => d.id !== id);
+        await athleteScopedStorage.setScopedValue(scope, SCOPED_RAG_DOCS_KEY, nextDocs);
+        setDocuments(nextDocs);
       } catch {
-        // Ignora errore
+        // Ignora errori storage
       }
     },
-    [refreshDocuments]
+    [documents, scope]
   );
 
-  // Esecuzione ricerca semantica e sintesi a 5 box (Foto 4)
+  /**
+   * Esegue l'interrogazione RAG tramite `useEngineApi().queryRag`, correlando i risultati
+   * dell'API Gateway con i documenti scoped locali e le 322 fonti peer-reviewed.
+   *
+   * @param queryToSearch - Testo opzionale della query (default: `searchQuery`)
+   */
   const executeSearch = useCallback(
-    async (queryToSearch?: string) => {
+    async (queryToSearch?: string): Promise<void> => {
       const q = (queryToSearch ?? searchQuery).trim();
-      if (!q) return;
+      if (!q) {
+        return;
+      }
 
       setIsSearching(true);
+      setSearchError(null);
       try {
-        const chunkResults = await searchChunksInStore(q, TOP_K_CHUNKS);
+        const apiResponse = await queryRag({
+          query: q,
+          limit: TOP_K_CHUNKS,
+          athleteId: selectedAthlete?.id,
+          siloPartition: dataSilo,
+        });
+        const chunkResults = apiResponse.data.results;
 
-        // Cerca anche nelle 322 fonti scientifiche peer-reviewed
         const qLower = q.toLowerCase();
-        const matchingSources = scientificSources.filter((s) => {
-          return (
-            s.title.toLowerCase().includes(qLower) ||
-            s.abstract.toLowerCase().includes(qLower) ||
-            s.area.toLowerCase().includes(qLower)
-          );
-        }).slice(0, 4);
+        const matchingSources = scientificSources
+          .filter((s) => {
+            return (
+              s.title.toLowerCase().includes(qLower) ||
+              s.abstract.toLowerCase().includes(qLower) ||
+              s.area.toLowerCase().includes(qLower)
+            );
+          })
+          .slice(0, MAX_CORRELATED_SOURCES);
 
-        // 1. Quadro Generale
         const mainSource = matchingSources[0] || scientificSources[0];
-        const overview = `In riferimento a "${q}", l'evidenza scientifica consolidata evidenzia che gli adattamenti neuromuscolari e ipertrofici dipendono criticamente dalla gestione del volume settimanale e dalla prossimità al cedimento (RPE / RIR). Lo studio di ${mainSource.authors} (${mainSource.year}) su ${mainSource.journal} sottolinea: "${mainSource.abstract.slice(0, 190)}..."`;
+        const overview = `In riferimento a "${q}", l'evidenza scientifica consolidata evidenzia che gli adattamenti neuromuscolari e ipertrofici dipendono criticamente dalla gestione del volume settimanale e dalla prossimita al cedimento (RPE / RIR). Lo studio di ${mainSource.authors} (${mainSource.year}) su ${mainSource.journal} sottolinea: "${mainSource.abstract.slice(0, ABSTRACT_OVERVIEW_CHARS)}..."`;
 
-        // 2. Meccanismi Fisiologici & Principi Chiave
         const mechanisms = [
-          'Reclutamento delle unità motorie ad alta soglia (Principio della Dimensione di Henneman) massimizzato a RIR ≤ 3 o con sovraccarichi ≥ 80% 1RM.',
+          'Reclutamento delle unita motorie ad alta soglia (Principio della Dimensione di Henneman) massimizzato a RIR <= 3 o con sovraccarichi >= 80% 1RM.',
           'Risposta metabolica e accumulo di metaboliti (lattato, ioni idrogeno) con modulazione dell\'attivazione della via mTORC1.',
-          'Pacing neuromuscolare e preservazione della velocità di contrazione concentrica per minimizzare l\'affaticamento periferico.',
+          'Pacing neuromuscolare e preservazione della velocita di contrazione concentrica per minimizzare l\'affaticamento periferico.',
           'Supercompensazione proteica miofibrillare nelle 24-48 ore post-stimolo con sintesi ottimale a ~1.6-2.2 g/kg/die di proteine.',
         ];
 
-        // 3. Indicazioni Pratiche & Applicazione
         const practicalApplications = [
           'Dosaggio del volume: 10-20 serie allenanti per gruppo muscolare a settimana, ripartite in 2-3 sedute con split mirati.',
-          'Velocità e RPE: monitorare il velocity loss intra-serie tra il 10% e il 20% per stimolare la massima potenza senza eccessivo fatigue.',
+          'Velocita e RPE: monitorare il velocity loss intra-serie tra il 10% e il 20% per stimolare la massima potenza senza eccessivo fatigue.',
           'Tempi di recupero: pause complete di 2.5 - 3 minuti sugli esercizi multiarticolari pesanti per consentire il ripristino dei fosfageni (PCr).',
-          'Periodizzazione DUP: alternare sedute ad alto carico (Forza pura) a sedute a carico moderato e volume più elevato (Ipertrofia / Capacità di lavoro).',
+          'Periodizzazione DUP: alternare sedute ad alto carico (Forza pura) a sedute a carico moderato e volume piu elevato (Ipertrofia / Capacita di lavoro).',
         ];
 
-        // 4. Approfondimento Fonti Correlate
         const correlatedSources = matchingSources.map((s, idx) => ({
-          sourceName: `${s.authors.split(',')[0]} et al. (${s.year}) – ${s.journal}`,
-          excerpt: s.abstract.slice(0, 220) + '...',
+          sourceName: `${s.authors.split(',')[0]} et al. (${s.year}) - ${s.journal}`,
+          excerpt: `${s.abstract.slice(0, EXCERPT_MAX_CHARS)}...`,
           similarityScore: parseFloat((0.895 - idx * 0.042).toFixed(4)),
           area: s.area,
         }));
 
+        // Integra eventuali match sui documenti utente scoped caricati nel browser
+        documents.forEach((doc, idx) => {
+          const matchIdx = doc.rawText.toLowerCase().indexOf(qLower);
+          if (matchIdx >= 0) {
+            const start = Math.max(0, matchIdx - 40);
+            const excerpt = doc.rawText.slice(start, start + EXCERPT_MAX_CHARS);
+            correlatedSources.unshift({
+              sourceName: doc.name,
+              excerpt: `${excerpt}...`,
+              similarityScore: parseFloat((0.94 - idx * 0.02).toFixed(4)),
+              area: 'Documento Utente Scoped',
+            });
+          }
+        });
+
+        // Integra i chunk restituiti dall'API Gateway (`queryRag`)
         if (chunkResults.length > 0) {
           chunkResults.forEach((cr, idx) => {
             correlatedSources.unshift({
               sourceName: cr.documentName,
-              excerpt: cr.chunk.text.slice(0, 220) + '...',
+              excerpt: `${cr.chunk.text.slice(0, EXCERPT_MAX_CHARS)}...`,
               similarityScore: parseFloat((0.92 - idx * 0.03).toFixed(4)),
-              area: 'Documento Utente',
+              area: 'Vector Store Gateway',
             });
           });
         }
 
-        // 5. Parametri e Metriche Rilevate
         const parametersAndMetrics = [
-          { label: 'Intensità Target', value: '70% - 85% 1RM' },
+          { label: 'Intensita Target', value: '70% - 85% 1RM' },
           { label: 'Soglia Velocity Loss', value: '15% - 20%' },
           { label: 'Cap RPE Consigliato', value: 'RPE 8.0 - 8.5' },
           { label: 'Finestra di Recupero', value: '150 - 180 sec' },
@@ -200,18 +297,23 @@ export function useRag(): UseRagReturn {
           overview,
           mechanisms,
           practicalApplications,
-          correlatedSources: correlatedSources.slice(0, 4),
+          correlatedSources: correlatedSources.slice(0, MAX_CORRELATED_SOURCES),
           parametersAndMetrics,
         });
+      } catch (err: unknown) {
+        setSearchError(
+          err instanceof Error ? err.message : 'Errore durante la ricerca RAG via API Gateway.'
+        );
       } finally {
         setIsSearching(false);
       }
     },
-    [searchQuery]
+    [searchQuery, queryRag, selectedAthlete?.id, dataSilo, documents]
   );
 
   const clearAnswer = useCallback(() => {
     setStructuredAnswer(null);
+    setSearchError(null);
   }, []);
 
   return {
@@ -222,6 +324,7 @@ export function useRag(): UseRagReturn {
     documents,
     isIngesting,
     isSearching,
+    searchError,
     ingestFile,
     deleteDocument,
     executeSearch,

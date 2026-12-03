@@ -11,6 +11,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { ExerciseLevel, ExerciseQuality } from '../../types/exercise';
+import { LockNavIcon } from '../../components/layout/navigation-config';
 
 export interface MultiParamFilterBarProps {
   searchQuery: string;
@@ -24,9 +25,32 @@ export interface MultiParamFilterBarProps {
   selectedQuality: string;
   onQualityChange: (quality: string) => void;
   onOpenAddModal?: () => void;
+  canAddCustomExercise?: boolean;
+  onLockedAddClick?: () => void;
   onResetFilters: () => void;
   isFilterActive: boolean;
 }
+
+/**
+ * Icona SVG lineare di spunta per le opzioni selezionate nei dropdown.
+ *
+ * @returns Elemento SVG geometrico
+ */
+const CheckSvgIcon: React.FC = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="#818cf8"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
 
 const MUSCLE_GROUPS_NESTED = [
   {
@@ -99,6 +123,8 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
   selectedQuality,
   onQualityChange,
   onOpenAddModal,
+  canAddCustomExercise = true,
+  onLockedAddClick,
   onResetFilters,
   isFilterActive,
 }) => {
@@ -349,7 +375,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
               >
                 <span>Tutti i Muscoli</span>
                 {selectedMuscle === 'Tutti' && (
-                  <span style={{ fontSize: '0.75rem', color: '#818cf8' }}>✓</span>
+                  <CheckSvgIcon />
                 )}
               </button>
 
@@ -401,7 +427,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                       >
                         <span>{item}</span>
                         {isSelected && (
-                          <span style={{ fontSize: '0.75rem', color: '#818cf8' }}>✓</span>
+                          <CheckSvgIcon />
                         )}
                       </button>
                     );
@@ -518,7 +544,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                   }}
                 >
                   <span>{lvl === 'Tutti' ? 'Tutti i Livelli' : lvl}</span>
-                  {isSelected && <span style={{ fontSize: '0.75rem', color: '#818cf8' }}>✓</span>}
+                  {isSelected && <CheckSvgIcon />}
                 </button>
               );
             })}
@@ -627,7 +653,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                   }}
                 >
                   <span>{eq === 'Tutta' ? 'Tutta Attrezzatura' : eq}</span>
-                  {isSelected && <span style={{ fontSize: '0.75rem', color: '#818cf8' }}>✓</span>}
+                  {isSelected && <CheckSvgIcon />}
                 </button>
               );
             })}
@@ -734,7 +760,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                   }}
                 >
                   <span>{q === 'Tutte' ? 'Tutte le Qualità' : q}</span>
-                  {isSelected && <span style={{ fontSize: '0.75rem', color: '#818cf8' }}>✓</span>}
+                  {isSelected && <CheckSvgIcon />}
                 </button>
               );
             })}
@@ -770,18 +796,23 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
         </button>
       )}
 
-      {/* Pulsante Aggiunta Nuovo Esercizio */}
-      {onOpenAddModal && (
+      {/* Pulsante Aggiunta Nuovo Esercizio (protetto per Tier 2/3) */}
+      {(onOpenAddModal || onLockedAddClick) && (
         <button
           type="button"
-          onClick={onOpenAddModal}
-          title="Aggiungi manualmente un nuovo esercizio"
+          onClick={canAddCustomExercise ? onOpenAddModal : onLockedAddClick}
+          title={
+            canAddCustomExercise
+              ? 'Aggiungi manualmente un nuovo esercizio'
+              : 'Funzionalita riservata a Tier 2 Pro e Tier 3 Elite'
+          }
           style={{
-            background: '#10b981',
-            border: 'none',
+            background: canAddCustomExercise ? '#10b981' : 'rgba(56, 189, 248, 0.14)',
+            border: canAddCustomExercise ? 'none' : '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '0.375rem',
+            minHeight: '44px',
             padding: '0.55rem 0.95rem',
-            color: '#0b0e14',
+            color: canAddCustomExercise ? '#0b0e14' : '#38bdf8',
             fontSize: '0.85rem',
             fontWeight: 700,
             cursor: 'pointer',
@@ -791,11 +822,15 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
             marginLeft: 'auto',
           }}
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          <span>Aggiungi</span>
+          {canAddCustomExercise ? (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          ) : (
+            <LockNavIcon />
+          )}
+          <span>{canAddCustomExercise ? 'Aggiungi' : 'Aggiungi (Pro)'}</span>
         </button>
       )}
     </div>

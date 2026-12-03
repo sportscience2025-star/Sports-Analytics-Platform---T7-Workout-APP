@@ -5,19 +5,24 @@
  * Rispetta la Regola 01 (Zero emoji spontanee) e Regola R1 (Zero any).
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState } from 'react';
 import type {
   Exercise,
   ExerciseLevel,
   ExerciseQuality,
   ExerciseType,
 } from '../../types/exercise';
+import { useModalDialog } from '../../hooks/useModalDialog';
 
 export interface AddExerciseModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (exercise: Exercise) => void;
 }
+
+const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
+const MODAL_Z_INDEX = 9999;
+const MIN_TOUCH_TARGET_PX = 44;
 
 const MUSCLE_OPTIONS = [
   'Pettorale Maggiore (Capo Sternocostale)',
@@ -57,6 +62,12 @@ const EQUIPMENT_OPTIONS = [
   'Panca',
 ];
 
+/**
+ * Modale per la creazione di un esercizio personalizzato nel catalogo.
+ * Implementa WAI-ARIA Dialog con focus trap, Escape e layout mobile-first senza overflow.
+ * @param props Stato apertura e callback di chiusura o salvataggio esercizio
+ * @returns Dialog accessibile o null quando chiuso
+ */
 export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
   isOpen,
   onClose,
@@ -78,26 +89,17 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
   const [errorFix, setErrorFix] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    },
-    [onClose]
-  );
-
-  useEffect(() => {
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [isOpen, handleKeyDown]);
+  const { dialogRef, titleId } = useModalDialog({
+    isOpen,
+    onClose,
+  });
 
   if (!isOpen) return null;
 
+  /**
+   * Valida i campi del form e salva il nuovo esercizio personalizzato.
+   * @param e Evento submit del form
+   */
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault();
     if (!name.trim()) {
@@ -172,72 +174,100 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+        backgroundColor: MODAL_BACKDROP_BG,
         backdropFilter: 'blur(8px)',
-        zIndex: 9999,
+        WebkitBackdropFilter: 'blur(8px)',
+        zIndex: MODAL_Z_INDEX,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '1rem',
+        padding: '0.75rem',
+        boxSizing: 'border-box',
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         style={{
           background: '#0b1329',
           border: '1px solid #1e293b',
           borderRadius: '0.75rem',
           maxWidth: '650px',
           width: '100%',
+          minWidth: 0,
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
           overflow: 'hidden',
+          boxSizing: 'border-box',
         }}
       >
         <div
           style={{
-            padding: '1.25rem 1.5rem',
+            padding: '1.15rem 1.25rem',
             borderBottom: '1px solid #1e293b',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            background: '#0f172a',
+            gap: '0.75rem',
+            background: '#080c16',
           }}
         >
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+          <h2
+            id={titleId}
+            style={{
+              fontSize: '1.2rem',
+              fontWeight: 700,
+              color: '#f8fafc',
+              margin: 0,
+              minWidth: 0,
+              overflowWrap: 'anywhere',
+            }}
+          >
             Aggiungi Nuovo Esercizio Personalizzato
           </h2>
           <button
             type="button"
+            className="modal-close-btn"
+            aria-label="Chiudi finestra nuovo esercizio"
             onClick={onClose}
             style={{
-              background: '#334155',
-              color: '#f8fafc',
-              border: 'none',
+              background: '#1e293b',
+              color: '#cbd5e1',
+              border: '1px solid #334155',
               borderRadius: '0.375rem',
-              width: '32px',
-              height: '32px',
-              fontSize: '1rem',
+              minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              width: `${MIN_TOUCH_TARGET_PX}px`,
+              height: `${MIN_TOUCH_TARGET_PX}px`,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               cursor: 'pointer',
+              flexShrink: 0,
             }}
           >
-            X
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {validationError && (
             <div style={{ background: '#7f1d1d', color: '#fecaca', padding: '0.75rem', borderRadius: '0.375rem', fontSize: '0.85rem' }}>
               {validationError}
@@ -256,6 +286,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
               placeholder="Es. Spinte con Manubri su Panca Inclinata"
               style={{
                 width: '100%',
+                minWidth: 0,
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 background: '#0f172a',
                 border: '1px solid #334155',
                 borderRadius: '0.375rem',
@@ -266,8 +298,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-            <div>
+          <div className="modal-form-grid-2">
+            <div style={{ minWidth: 0 }}>
               <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
                 Gruppo Muscolare Primario *
               </label>
@@ -276,6 +308,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 onChange={(e) => setPrimaryMuscle(e.target.value)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   background: '#0f172a',
                   border: '1px solid #334155',
                   borderRadius: '0.375rem',
@@ -290,7 +324,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
               </select>
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
                 Attrezzatura *
               </label>
@@ -299,6 +333,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 onChange={(e) => setEquipment(e.target.value)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   background: '#0f172a',
                   border: '1px solid #334155',
                   borderRadius: '0.375rem',
@@ -314,8 +350,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
-            <div>
+          <div className="modal-form-grid-3">
+            <div style={{ minWidth: 0 }}>
               <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
                 Tipologia *
               </label>
@@ -324,6 +360,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 onChange={(e) => setType(e.target.value as ExerciseType)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   background: '#0f172a',
                   border: '1px solid #334155',
                   borderRadius: '0.375rem',
@@ -338,7 +376,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
               </select>
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
                 Livello *
               </label>
@@ -347,6 +385,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 onChange={(e) => setLevel(e.target.value as ExerciseLevel)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   background: '#0f172a',
                   border: '1px solid #334155',
                   borderRadius: '0.375rem',
@@ -361,7 +401,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
               </select>
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
                 Qualità Atletica *
               </label>
@@ -370,6 +410,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 onChange={(e) => setQuality(e.target.value as ExerciseQuality)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   background: '#0f172a',
                   border: '1px solid #334155',
                   borderRadius: '0.375rem',
@@ -398,6 +440,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
               placeholder="Focalizzazione biomeccanica e piano del movimento..."
               style={{
                 width: '100%',
+                minWidth: 0,
                 background: '#0f172a',
                 border: '1px solid #334155',
                 borderRadius: '0.375rem',
@@ -408,7 +451,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.5rem' }}>
             <button
               type="button"
               onClick={onClose}
@@ -418,6 +461,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 border: 'none',
                 borderRadius: '0.375rem',
                 padding: '0.5rem 1rem',
+                minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 cursor: 'pointer',
               }}
             >
@@ -431,6 +476,8 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 border: 'none',
                 borderRadius: '0.375rem',
                 padding: '0.5rem 1.25rem',
+                minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 fontWeight: 600,
                 cursor: 'pointer',
               }}

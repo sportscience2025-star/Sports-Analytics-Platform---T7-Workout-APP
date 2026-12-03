@@ -1,28 +1,42 @@
 /**
  * src/features/favorites/FavoritesView.tsx
- * Visualizzatore completo degli Esercizi Preferiti (Cockpit Dark Theme, Foto 5).
+ * Visualizzatore completo degli Esercizi Preferiti (Cockpit Dark Theme).
+ * Integrato con scoping athlete-specific tramite `useFavorites`, `useAthleteContext`,
+ * `ViewStateContainer`, etichetta singolare/plurale corretta e griglia CSS responsive.
  *
  * Conforme a:
- * - Foto 5: Header con badge "LA TUA LIBRERIA", pillola contatore dinamica ed empty state con lente.
  * - Regola 01: Zero emoji spontanee (icone SVG lineari).
  * - Regola 02: Zero numeri magici, costanti in MAIUSCOLO.
  * - Regola R1: Strict TypeScript, zero any.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useFavorites } from './useFavorites';
+import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { getAllExercises } from '../../data/exercises';
 import { ExerciseCard } from '../catalog/ExerciseCard';
 import { ExerciseBiomechanicsModal } from '../catalog/ExerciseBiomechanicsModal';
 import { MultiParamFilterBar } from '../catalog/MultiParamFilterBar';
 import { matchExerciseMuscle } from '../../hooks/useExerciseCatalog';
+import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import type { Exercise } from '../../types/exercise';
 
+const SINGULAR_SAVED_LABEL = 'esercizio salvato';
+const PLURAL_SAVED_LABEL = 'esercizi salvati';
+
 /**
- * View del modulo Preferiti.
+ * View del modulo Preferiti con isolamento per atleta attivo e gestione dei 4 stati UI.
  */
 export const FavoritesView: React.FC = () => {
-  const { favoriteIds, isFavorite, toggleFavorite, favoritesCount } = useFavorites();
+  const { athleteFullName } = useAthleteContext();
+  const {
+    isFavorite,
+    toggleFavorite,
+    favoritesCount,
+    getFavoriteExercises,
+    isHydrated,
+  } = useFavorites();
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedMuscle, setSelectedMuscle] = useState<string>('Tutti');
   const [selectedLevel, setSelectedLevel] = useState<string>('Tutti');
@@ -30,29 +44,45 @@ export const FavoritesView: React.FC = () => {
   const [selectedQuality, setSelectedQuality] = useState<string>('Tutte');
   const [modalExercise, setModalExercise] = useState<Exercise | null>(null);
 
-  // Recupera tutti gli esercizi marcati come preferiti
-  const allFavExercises = useMemo<Exercise[]>(() => {
-    const all = getAllExercises();
-    return all.filter((ex) => favoriteIds.includes(ex.id));
-  }, [favoriteIds]);
+  const catalogExercises = useMemo<Exercise[]>(() => getAllExercises(), []);
 
-  // Filtra per ricerca e parametri con logica avanzata identica al catalogo
+  // Recupera tutti gli esercizi preferiti dell'atleta attivo (inclusi eventuali custom Tier 2/3)
+  const allFavExercises = useMemo<Exercise[]>(
+    () => getFavoriteExercises(catalogExercises),
+    [getFavoriteExercises, catalogExercises]
+  );
+
+  // Filtra per ricerca e parametri con logica identica al catalogo
   const filteredFavorites = useMemo<Exercise[]>(() => {
     const q = searchQuery.trim().toLowerCase();
     return allFavExercises.filter((ex) => {
       if (selectedMuscle !== 'Tutti' && !matchExerciseMuscle(ex, selectedMuscle)) return false;
       if (selectedLevel !== 'Tutti' && ex.level !== selectedLevel) return false;
       if (selectedQuality !== 'Tutte' && ex.quality !== selectedQuality) return false;
-      if (selectedEquipment !== 'Tutta' && !ex.equipment.toLowerCase().includes(selectedEquipment.toLowerCase())) return false;
+      if (
+        selectedEquipment !== 'Tutta' &&
+        !ex.equipment.toLowerCase().includes(selectedEquipment.toLowerCase())
+      ) {
+        return false;
+      }
 
       if (!q) return true;
       const matchName = ex.name.toLowerCase().includes(q);
       const matchDesc = ex.description.toLowerCase().includes(q);
       const matchEquip = ex.equipment.toLowerCase().includes(q);
-      const matchMuscles = ex.muscles ? ex.muscles.some((m) => m.toLowerCase().includes(q)) : false;
+      const matchMuscles = ex.muscles
+        ? ex.muscles.some((m) => m.toLowerCase().includes(q))
+        : false;
       return matchName || matchDesc || matchEquip || matchMuscles;
     });
-  }, [allFavExercises, searchQuery, selectedMuscle, selectedLevel, selectedEquipment, selectedQuality]);
+  }, [
+    allFavExercises,
+    searchQuery,
+    selectedMuscle,
+    selectedLevel,
+    selectedEquipment,
+    selectedQuality,
+  ]);
 
   const isFilterActive =
     searchQuery.trim().length > 0 ||
@@ -61,17 +91,24 @@ export const FavoritesView: React.FC = () => {
     selectedEquipment !== 'Tutta' ||
     selectedQuality !== 'Tutte';
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback((): void => {
     setSearchQuery('');
     setSelectedMuscle('Tutti');
     setSelectedLevel('Tutti');
     setSelectedEquipment('Tutta');
     setSelectedQuality('Tutte');
-  };
+  }, []);
+
+  const countUnitLabel = favoritesCount === 1 ? SINGULAR_SAVED_LABEL : PLURAL_SAVED_LABEL;
+  const viewState = !isHydrated && favoritesCount === 0
+    ? 'loading'
+    : favoritesCount === 0 || filteredFavorites.length === 0
+      ? 'empty'
+      : 'populated';
 
   return (
     <div className="favorites-view-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Header Modulo (Foto 5) */}
+      {/* Header Modulo */}
       <section
         style={{
           display: 'flex',
@@ -84,7 +121,7 @@ export const FavoritesView: React.FC = () => {
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <span
               style={{
                 fontSize: '0.7rem',
@@ -111,14 +148,29 @@ export const FavoritesView: React.FC = () => {
                 borderRadius: '999px',
               }}
             >
-              <strong style={{ color: '#f87171' }}>{favoritesCount}</strong> esercizi salvati
+              <strong style={{ color: '#f87171' }}>{favoritesCount}</strong> {countUnitLabel}
             </span>
+            {athleteFullName && (
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  color: '#38bdf8',
+                  background: 'rgba(56, 189, 248, 0.1)',
+                  border: '1px solid rgba(56, 189, 248, 0.25)',
+                  padding: '0.2rem 0.6rem',
+                  borderRadius: '999px',
+                  fontWeight: 600,
+                }}
+              >
+                Atleta: {athleteFullName}
+              </span>
+            )}
           </div>
           <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
             Esercizi Preferiti
           </h2>
           <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary, #94a3b8)' }}>
-            Libreria personalizzata di esercizi salvati per la consultazione rapida e la composizione schede.
+            Libreria personalizzata per {athleteFullName || 'l\'atleta attivo'} per la consultazione rapida e la composizione schede.
           </p>
         </div>
       </section>
@@ -141,70 +193,32 @@ export const FavoritesView: React.FC = () => {
         />
       )}
 
-      {/* Griglia Esercizi Preferiti oppure Empty State (Foto 5) */}
-      {favoritesCount === 0 ? (
-        <div
-          style={{
-            background: 'var(--bg-surface, #111827)',
-            border: '1px dashed var(--border, #1f293d)',
-            borderRadius: '0.75rem',
-            padding: '4rem 2rem',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '1rem',
-          }}
-        >
-          <div
-            style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '50%',
-              background: 'rgba(239, 68, 68, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#f87171',
-            }}
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-          </div>
-          <div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary, #f1f5f9)', margin: '0 0 0.4rem 0' }}>
-              Nessun esercizio salvato
-            </h3>
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary, #94a3b8)', margin: 0, maxWidth: '480px', lineHeight: 1.5 }}>
-              Non hai ancora salvato alcun esercizio nei tuoi preferiti. Clicca sull&apos;icona del cuore sulle schede del catalogo per aggiungerli qui.
-            </p>
-          </div>
-        </div>
-      ) : filteredFavorites.length === 0 ? (
-        <div
-          style={{
-            background: 'var(--bg-surface, #111827)',
-            border: '1px dashed var(--border, #1f293d)',
-            borderRadius: '0.75rem',
-            padding: '3rem 2rem',
-            textAlign: 'center',
-            color: 'var(--text-secondary, #94a3b8)',
-            fontSize: '0.9rem',
-          }}
-        >
-          Nessun esercizio preferito corrisponde ai filtri di ricerca selezionati.
-        </div>
-      ) : (
-        <section
-          className="catalog-grid"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-            gap: '1.25rem',
-          }}
-        >
+      {/* Griglia Esercizi Preferiti o Empty State orchestrati da ViewStateContainer */}
+      <ViewStateContainer
+        state={viewState}
+        populatedAriaLabel="Griglia esercizi preferiti"
+        loadingProps={{
+          variant: 'card',
+          rows: 3,
+          label: 'Caricamento preferiti atleta in corso...',
+        }}
+        emptyProps={
+          favoritesCount === 0
+            ? {
+                title: 'Nessun esercizio salvato',
+                description:
+                  'Non hai ancora salvato alcun esercizio nei preferiti di questo atleta. Clicca sull\'icona del cuore nel catalogo per aggiungerli qui.',
+              }
+            : {
+                title: 'Nessun preferito corrispondente',
+                description:
+                  'Nessun esercizio preferito corrisponde ai filtri di ricerca selezionati.',
+                actionLabel: 'Reimposta Filtri',
+                onAction: handleResetFilters,
+              }
+        }
+      >
+        <section className="catalog-grid favorites-grid">
           {filteredFavorites.map((exercise) => (
             <ExerciseCard
               key={exercise.id}
@@ -215,7 +229,7 @@ export const FavoritesView: React.FC = () => {
             />
           ))}
         </section>
-      )}
+      </ViewStateContainer>
 
       {/* Modale Dettaglio Biomeccanico */}
       <ExerciseBiomechanicsModal

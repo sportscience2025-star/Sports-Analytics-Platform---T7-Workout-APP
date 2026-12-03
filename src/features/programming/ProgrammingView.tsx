@@ -2,20 +2,16 @@
  * src/features/programming/ProgrammingView.tsx
  * Visualizzatore e Generatore di Programmazione & Macrocicli (Cockpit Dark Theme).
  *
- * Conforme a:
- * - Modulo 3: Header programma, razionale scientifico DUP/VBT con citazioni Rhea, Schoenfeld, Badillo;
- *             timeline 12 settimane su 6 fasi, navigazione tab fasi, griglia parametri seduta,
- *             riscaldamento, defaticamento e cardio, esportazione reale Excel (.xlsx) e PDF.
- * - Regola 01: Zero emoji spontanee.
- * - Regola 02: Zero numeri magici.
- * - Regola R1: Strict TypeScript, zero any.
+ * Conforme ad ADR-01 (Thin Client), Regola 01 (zero emoji, strict TS) e Regola 02.
  */
 
 import React from 'react';
 import { WorkoutWizardView } from '../../components/wizard/WorkoutWizardView';
 
 /**
- * Componente principale della Programmazione & Macrocicli.
+ * Componente principale del modulo Programmazione & Macrocicli.
+ *
+ * @returns Vista interattiva `WorkoutWizardView` collegata a TierContext e AthleteContext
  */
 export const ProgrammingView: React.FC = () => {
   return <WorkoutWizardView />;

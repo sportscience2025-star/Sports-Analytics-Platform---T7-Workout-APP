@@ -5,19 +5,20 @@
  * Conforme a:
  * - Foto 3: Box Evidenze RAG (METODOLOGIA RAG | 2026), selettore fasi a pillole, Obiettivo della Fase con KPI.
  * - Foto 4: Card seduta con i 6 box parametrici scuri (SERIE, REPS, REST, RPE, TEMPO, CARICO),
- *           allerta clinica ⚠️, menu contestuale ... (edit, swap, delete con Undo Toast 5s)
+ *           allerta clinica, menu contestuale ... (edit, swap, delete con Undo Toast 5s)
  *           e sezione dedicata DEFATICAMENTO & CARDIO.
- * - Regola R3: Componente snello dedicato al rendering, logica delegata a useWorkoutWizard.
+ * - Regola R3: Componente snello dedicato al rendering, logica delegata a useProgramming.
  * - Regola 01: Zero emoji spontanee nell'interfaccia.
+ * - Regola 03: Zero chiavi snake_case grezze o nomi atleta placeholder.
  * - Regola R1: Zero any, tipizzazione TypeScript strict.
  * - Regola 02: Zero numeri magici.
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { useWorkoutWizard } from '../../hooks/useWorkoutWizard';
+import { useProgramming } from '../../features/programming/useProgramming';
 import type { ClinicalCategory } from '../../types/clinical';
 import type { Exercise } from '../../types/exercise';
-import type { FormattedExercise } from '../../types/program';
+import type { FormattedExercise, WorkoutProgram } from '../../types/program';
 import { ExerciseSwapModal } from '../exercises/ExerciseSwapModal';
 import { ExerciseContextMenu } from './ExerciseContextMenu';
 import { downloadProgramSpreadsheet } from '../../logic/excel-exporter';
@@ -27,9 +28,58 @@ import { ProgramTimelineTable } from './ProgramTimelineTable';
 import { ProgramActionsBar } from './ProgramActionsBar';
 import { ProgramRationaleSection } from './ProgramRationaleSection';
 import { ProgramPrintDossier } from './ProgramPrintDossier';
+import { ViewStateContainer } from '../common/ViewStateContainer';
+import { FeatureGate } from '../common/FeatureGate';
+import { TierUpgradeModal } from '../layout/TierUpgradeModal';
+import type { CanonicalModuleItem } from '../layout/navigation-config';
 
 const TOAST_TIMEOUT_MS = 5000;
 const MAX_CONDITIONS_PREVIEW = 48;
+
+const CLINICAL_CATEGORY_LABELS: Readonly<Record<ClinicalCategory, string>> = Object.freeze({
+  colonna: 'Colonna Vertebrale',
+  arti_superiori: 'Arti Superiori',
+  arti_inferiori: 'Arti Inferiori',
+  altri_distretti: 'Altri Distretti',
+  sistemiche: 'Sistemiche e Metaboliche',
+  reumatologiche: 'Reumatologiche',
+  neurologiche: 'Neurologiche',
+  post_chirurgiche: 'Post-Chirurgiche',
+  speciali: 'Popolazioni Speciali',
+});
+
+const EXCEL_UPGRADE_TARGET: CanonicalModuleItem = {
+  id: 'programming',
+  label: 'Esportazione Excel (.xlsx) & Wizard Clinico',
+  shortLabel: 'Programmazione Pro',
+  hash: '#programming',
+  description:
+    'Esporta i macrocicli periodizzati in formato Excel (.xlsx) multi-foglio e personalizza l\'anamnesi clinica.',
+  requiredTier: 'tier2',
+  isMobilePrimary: false,
+  upgradeBenefits: Object.freeze([
+    'Esportazione completa in Excel (.xlsx) multi-tab per staff e atleti',
+    'Wizard anamnestico avanzato con 119 condizioni cliniche e triage automatico',
+    'Gestione multi-atleta e sincronizzazione schede nel workspace Pro',
+  ]),
+};
+
+/**
+ * Converte una chiave categoria clinica `snake_case` in etichetta italiana leggibile.
+ *
+ * @param category - Chiave categoria clinica dal catalogo
+ * @returns Etichetta formattata per la UI
+ */
+function formatClinicalCategoryLabel(category: string): string {
+  if (category === 'Tutte') {
+    return 'Tutte';
+  }
+  const mapped = CLINICAL_CATEGORY_LABELS[category as ClinicalCategory];
+  if (mapped) {
+    return mapped;
+  }
+  return category.replace(/_/g, ' ');
+}
 
 interface DeletedItem {
   phaseIndex: number;
@@ -43,6 +93,14 @@ interface DeletedItem {
  */
 export const WorkoutWizardView: React.FC = () => {
   const {
+    selectedAthlete,
+    athleteFullName,
+    isTier1,
+    canExportExcel,
+    dataSilo,
+    error,
+    clearError,
+
     formData,
     setAthleteName,
     setPatientType,
@@ -53,7 +111,6 @@ export const WorkoutWizardView: React.FC = () => {
     setDaysPerWeek,
 
     selectedConditionIds,
-    selectedConditions,
     toggleCondition,
     clearConditions,
     allConditions,
@@ -68,11 +125,12 @@ export const WorkoutWizardView: React.FC = () => {
     generateProgram,
     resetProgram,
     updateProgram,
-  } = useWorkoutWizard();
+  } = useProgramming();
 
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('Tutte');
   const [conditionSearchText, setConditionSearchText] = useState<string>('');
   const [activePhaseIndex, setActivePhaseIndex] = useState<number>(1);
+  const [isExcelUpgradeOpen, setIsExcelUpgradeOpen] = useState<boolean>(false);
   const [swapTarget, setSwapTarget] = useState<{
     phaseIndex: number;
     sessionDay: string;
@@ -84,6 +142,25 @@ export const WorkoutWizardView: React.FC = () => {
   const [deletedItem, setDeletedItem] = useState<DeletedItem | null>(null);
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
   const undoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleSafeExportExcel = useCallback(
+    (targetProgram: WorkoutProgram): void => {
+      if (!canExportExcel || isTier1) {
+        setIsExcelUpgradeOpen(true);
+        return;
+      }
+      downloadProgramSpreadsheet(targetProgram);
+    },
+    [canExportExcel, isTier1]
+  );
+
+  const handleScopedBackupJson = useCallback((): void => {
+    downloadBackupFile({
+      athleteId: selectedAthlete?.id,
+      siloPartition: dataSilo,
+      allowCustomExercises: !isTier1,
+    });
+  }, [selectedAthlete?.id, dataSilo, isTier1]);
 
   // Filtraggio delle condizioni cliniche per il selettore
   const filteredConditions = allConditions.filter((c) => {
@@ -253,7 +330,37 @@ export const WorkoutWizardView: React.FC = () => {
     [swapTarget, program, updateProgram]
   );
 
+  const wizardViewState = !selectedAthlete
+    ? 'empty'
+    : error
+      ? 'error'
+      : isGenerating && !program
+        ? 'loading'
+        : 'populated';
+
   return (
+    <ViewStateContainer
+      state={wizardViewState}
+      populatedAriaLabel="Programmazione e Periodizzazione Macrociclo"
+      loadingProps={{
+        variant: 'card',
+        rows: 4,
+        label: `Generazione macrociclo personalizzato per ${athleteFullName}...`,
+      }}
+      errorProps={{
+        title: 'Errore generazione programmazione',
+        error,
+        onRetry: () => {
+          clearError();
+          void generateProgram();
+        },
+      }}
+      emptyProps={{
+        title: 'Nessun atleta selezionato',
+        description:
+          'Seleziona un atleta dal Selettore Globale in alto per generare o consultare la scheda di allenamento periodizzata.',
+      }}
+    >
     <div className="workout-wizard-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
       {/* Intestazione modulo */}
       <section
@@ -273,10 +380,10 @@ export const WorkoutWizardView: React.FC = () => {
             Programmazione &amp; Periodizzazione Macrociclo
           </h2>
           <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginTop: '0.25rem', marginBottom: 0 }}>
-            Architettura deterministica DUP/VBT con evidenze scientifiche, timeline a 6 fasi ed esportazione multi-foglio.
+            Architettura deterministica DUP/VBT per <strong style={{ color: '#38bdf8' }}>{athleteFullName}</strong> con evidenze scientifiche e timeline a 6 fasi.
           </p>
         </div>
-        {program && (
+        {program && !isTier1 && (
           <button
             type="button"
             onClick={() => setIsConfigOpen((prev) => !prev)}
@@ -284,6 +391,7 @@ export const WorkoutWizardView: React.FC = () => {
               background: isConfigOpen ? '#334155' : 'rgba(99, 102, 241, 0.15)',
               border: isConfigOpen ? '1px solid #475569' : '1px solid rgba(99, 102, 241, 0.4)',
               color: isConfigOpen ? '#e2e8f0' : '#818cf8',
+              minHeight: '44px',
               padding: '0.55rem 1rem',
               borderRadius: '0.375rem',
               fontSize: '0.85rem',
@@ -299,8 +407,45 @@ export const WorkoutWizardView: React.FC = () => {
         )}
       </section>
 
-      {/* Pannello Configurazione Atleta & Periodizzazione (visibile su richiesta o se non c'è programma) */}
-      {(!program || isConfigOpen) && (
+      {/* Tier 1: FeatureGate sul Generatore Anamnestico + Anteprima Piano Base Preconfigurato */}
+      {isTier1 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div
+            role="status"
+            style={{
+              background: 'rgba(16, 185, 129, 0.1)',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              borderRadius: '0.75rem',
+              padding: '1rem 1.25rem',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+            }}
+          >
+            <div>
+              <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                PIANO BASE TIER 1 • ANTEPRIMA PRECONFIGURATA
+              </span>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#cbd5e1' }}>
+                Visualizzazione del programma preimpostato per {athleteFullName}. Passa a Tier 2 Pro per sbloccare il wizard anamnestico multi-patologia e l&apos;export Excel.
+              </p>
+            </div>
+          </div>
+
+          <FeatureGate
+            requiredTier="tier2"
+            title="Generatore Anamnestico & Periodizzazione Clinica"
+            description="La configurazione personalizzata di patologie cliniche, parametri di carico e periodizzazione multi-fase e disponibile dal piano Tier 2 Pro."
+          >
+            <></>
+          </FeatureGate>
+        </div>
+      )}
+
+      {/* Pannello Configurazione Atleta & Periodizzazione (Tier 2/3, visibile su richiesta o se non c'è programma) */}
+      {!isTier1 && (!program || isConfigOpen) && (
         <>
           {program && isConfigOpen && (
             <div
@@ -668,9 +813,10 @@ export const WorkoutWizardView: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              generateProgram();
-              setActivePhaseIndex(1);
-              setIsConfigOpen(false);
+              void generateProgram().then(() => {
+                setActivePhaseIndex(1);
+                setIsConfigOpen(false);
+              });
             }}
             disabled={isGenerating}
             style={{
@@ -740,18 +886,18 @@ export const WorkoutWizardView: React.FC = () => {
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategoryFilter(cat)}
-                style={{
-                  padding: '0.3rem 0.65rem',
-                  fontSize: '0.75rem',
-                  borderRadius: '0.25rem',
-                  border: 'none',
-                  background: activeCategoryFilter === cat ? '#6366f1' : '#1e293b',
-                  color: activeCategoryFilter === cat ? '#ffffff' : '#94a3b8',
-                  cursor: 'pointer'
-                }}
-              >
-                {cat}
-              </button>
+                  style={{
+                    padding: '0.3rem 0.65rem',
+                    fontSize: '0.75rem',
+                    borderRadius: '0.25rem',
+                    border: 'none',
+                    background: activeCategoryFilter === cat ? '#6366f1' : '#1e293b',
+                    color: activeCategoryFilter === cat ? '#ffffff' : '#94a3b8',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {formatClinicalCategoryLabel(cat)}
+                </button>
             ))}
           </div>
 
@@ -804,7 +950,9 @@ export const WorkoutWizardView: React.FC = () => {
               >
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#f8fafc' }}>{cond.name}</span>
-                  <span style={{ fontSize: '0.7rem', color: '#64748b' }}>{cond.category}</span>
+                  <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                    {formatClinicalCategoryLabel(cond.category)}
+                  </span>
                 </div>
                 <span
                   style={{
@@ -869,10 +1017,15 @@ export const WorkoutWizardView: React.FC = () => {
 
               <ProgramActionsBar
                 position="top"
-                onExportExcel={() => downloadProgramSpreadsheet(program)}
+                onExportExcel={() => handleSafeExportExcel(program)}
                 onExportPdf={() => printWorkoutProgram(program)}
-                onBackupJson={downloadBackupFile}
+                onBackupJson={handleScopedBackupJson}
+                onLockedExcelClick={() => setIsExcelUpgradeOpen(true)}
                 onReset={() => {
+                  if (isTier1) {
+                    setIsExcelUpgradeOpen(true);
+                    return;
+                  }
                   resetProgram();
                   setIsConfigOpen(true);
                 }}
@@ -1147,7 +1300,7 @@ export const WorkoutWizardView: React.FC = () => {
                                   gap: '0.65rem',
                                 }}
                               >
-                                {/* Header Esercizio: Indice, Nome, Allerta Clinica ⚠️, Menu ... */}
+                                {/* Header Esercizio: Indice, Nome, Allerta Clinica, Menu ... */}
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                                     <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#6366f1' }}>
@@ -1167,9 +1320,27 @@ export const WorkoutWizardView: React.FC = () => {
                                           borderRadius: '4px',
                                           fontWeight: 700,
                                           letterSpacing: '0.03em',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '0.25rem',
                                         }}
                                       >
-                                        ⚠️ Clinico / Adattato
+                                        <svg
+                                          width="12"
+                                          height="12"
+                                          viewBox="0 0 24 24"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          strokeWidth="2.2"
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                          aria-hidden="true"
+                                        >
+                                          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                                          <line x1="12" y1="9" x2="12" y2="13" />
+                                          <line x1="12" y1="17" x2="12.01" y2="17" />
+                                        </svg>
+                                        <span>Clinico / Adattato</span>
                                       </span>
                                     )}
                                   </div>
@@ -1384,10 +1555,15 @@ export const WorkoutWizardView: React.FC = () => {
             {/* 4. Barra Azioni Inferiore (In Calce) */}
             <ProgramActionsBar
               position="bottom"
-              onExportExcel={() => downloadProgramSpreadsheet(program)}
+              onExportExcel={() => handleSafeExportExcel(program)}
               onExportPdf={() => printWorkoutProgram(program)}
-              onBackupJson={downloadBackupFile}
+              onBackupJson={handleScopedBackupJson}
+              onLockedExcelClick={() => setIsExcelUpgradeOpen(true)}
               onReset={() => {
+                if (isTier1) {
+                  setIsExcelUpgradeOpen(true);
+                  return;
+                }
                 resetProgram();
                 setIsConfigOpen(true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1412,6 +1588,13 @@ export const WorkoutWizardView: React.FC = () => {
           onSelectReplacement={handleSelectReplacement}
         />
       )}
+
+      {/* Modale Upgrade Excel / Wizard Clinico per Tier 1 o ruoli senza export */}
+      <TierUpgradeModal
+        isOpen={isExcelUpgradeOpen}
+        targetModule={EXCEL_UPGRADE_TARGET}
+        onClose={() => setIsExcelUpgradeOpen(false)}
+      />
 
       {/* Toast Undo per Ripristino Esercizio Rimosso (5000ms) */}
       {deletedItem && (
@@ -1455,5 +1638,6 @@ export const WorkoutWizardView: React.FC = () => {
         </div>
       )}
     </div>
+    </ViewStateContainer>
   );
 };

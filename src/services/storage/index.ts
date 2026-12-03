@@ -9,3 +9,4 @@ export * from './types';
 export * from './in-memory-storage';
 export * from './indexeddb';
 export * from './sync-queue';
+export * from './athlete-scoped-storage';

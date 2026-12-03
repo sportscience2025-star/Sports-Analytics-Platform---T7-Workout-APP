@@ -1,22 +1,47 @@
 /**
  * src/features/analysis/useVbtAnalysis.ts
- * Custom hook e motore biomeccanico puro per VBT & Profilo F-V.
+ * Custom hook per il cruscotto VBT & Profilo F-V connesso ad API Gateway (`useEngineApi`),
+ * `AthleteContext` e streaming telemetria BLE (`useBle`).
  *
- * Conforme a:
- * - Regola 01: Zero emoji spontanee.
- * - Regola 02: Zero numeri magici, costanti in MAIUSCOLO in testa al file.
- * - Regola R1: Strict TypeScript, zero any.
+ * Conforme ad ADR-01 (Thin Client), ADR-03 (Unita SI), Regola 01 (zero any, zero emoji),
+ * Regola 02 (costanti in MAIUSCOLO, JSDoc) e Regola 03 (zero placeholder 'Mario Rossi').
  */
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import ExcelJS from 'exceljs';
-import type { LoadVelocityPoint, BryanMannZoneRow } from '../../types/physics';
+import { useAthleteContext } from '../../hooks/useAthleteContext';
+import { useTier } from '../../hooks/useTier';
+import { useBle } from '../../hooks/useBle';
+import { useEngineApi } from '../../services/api/useEngineApi';
+import type { EngineExecutionSource, VbtAnalysisResponse } from '../../services/api/contracts';
+import type { Athlete } from '../../types/athlete';
+import type {
+  LoadVelocityPoint,
+  BryanMannZoneRow,
+  MetersPerSecond,
+  Watts,
+} from '../../types/physics';
+import type { LinearTransducerRepetition } from '../../types/device';
+
+// ============================================================================
+// COSTANTI BIOMECCANICHE E PRESET VBT (REGOLA 02)
+// ============================================================================
 
 export const GRAVITY_MPS2 = 9.81;
 export const DEFAULT_MVT_SQUAT = 0.30;
 export const DEFAULT_MVT_BENCH = 0.15;
 export const MIN_POINTS_OLS = 2;
-export const CONFIDENCE_T_95 = 2.447; // t-Student approssimato per n=6-8 (df=4-6)
+export const CONFIDENCE_T_95 = 2.447;
+
+const DEFAULT_FALLBACK_ATHLETE_NAME = 'Atleta Attivo';
+const MIN_LOAD_KG = 1;
+const MAX_LOAD_KG = 500;
+const MIN_VELOCITY_MPS = 0.05;
+const MAX_VELOCITY_MPS = 3.5;
+const MAX_BLE_POINTS_WINDOW = 24;
+const DECIMAL_1_FACTOR = 10;
+const DECIMAL_2_FACTOR = 100;
+const DECIMAL_3_FACTOR = 1000;
 
 export interface VbtExercisePreset {
   name: string;
@@ -69,6 +94,7 @@ export interface VbtCalculatedResults {
 }
 
 export interface UseVbtAnalysisReturn {
+  selectedAthlete: Athlete | null;
   athleteName: string;
   setAthleteName: (name: string) => void;
   exerciseName: string;
@@ -88,17 +114,233 @@ export interface UseVbtAnalysisReturn {
   handleFileUpload: (file: File) => Promise<{ success: boolean; message: string; count?: number }>;
   results: VbtCalculatedResults | null;
   isValid: boolean;
+  isAnalyzing: boolean;
+  analysisError: string | null;
+  executionSource: EngineExecutionSource;
+  bleConnected: boolean;
+  bleSimulatorActive: boolean;
+  bleStatusLabel: string;
+  liveVelocityMps: MetersPerSecond | null;
+  livePowerW: Watts | null;
+  latestRepetition: LinearTransducerRepetition | null;
+  liveBleRepsCount: number;
 }
 
 /**
- * Custom Hook per la modellazione VBT e curva Carico-Velocità.
+ * Arrotonda in sicurezza un valore numerico al numero di decimali richiesto.
+ *
+ * @param value - Numero da arrotondare
+ * @param factor - Fattore decimale (10, 100, 1000)
+ * @returns Numero arrotondato o 0 se non finito
+ */
+function roundWithFactor(value: number, factor: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.round(value * factor) / factor;
+}
+
+/**
+ * Converte la risposta `VbtAnalysisResponse` del gateway API nel modello `VbtCalculatedResults`
+ * consumato dai componenti grafici `VbtCharts` e `BryanMannZonesTable`.
+ *
+ * @param response - Risposta normalizzata restituita da `useEngineApi().analyzeVbt`
+ * @returns Oggetto `VbtCalculatedResults` oppure null se punti insufficienti
+ */
+function mapApiResponseToVbtResults(
+  response: VbtAnalysisResponse
+): VbtCalculatedResults | null {
+  const res = response.result;
+  if (!res) {
+    return null;
+  }
+
+  const oneRMVal = roundWithFactor(res.rm1.estimated ?? res.rm1.value, DECIMAL_1_FACTOR);
+  const f0Kg = roundWithFactor(res.f0, DECIMAL_1_FACTOR);
+  const f0Newton = Math.round(res.f0_N ?? f0Kg * GRAVITY_MPS2);
+  const sfvPercent = Math.round(res.regression.sfvp ?? 0);
+
+  return {
+    oneRM: {
+      value: oneRMVal,
+      ci95Min: roundWithFactor(res.rm1.ci95Min, DECIMAL_1_FACTOR),
+      ci95Max: roundWithFactor(res.rm1.ci95Max, DECIMAL_1_FACTOR),
+      margin: roundWithFactor(res.rm1.margin, DECIMAL_1_FACTOR),
+    },
+    f0_N: f0Newton,
+    f0_kg: f0Kg,
+    v0: roundWithFactor(res.v0, DECIMAL_2_FACTOR),
+    pmax: Math.round(res.pmax),
+    pmaxLoad: roundWithFactor(res.pmaxLoad ?? res.regression.pmaxLoad ?? 0, DECIMAL_1_FACTOR),
+    pmaxVelocity: roundWithFactor(
+      res.pmaxVelocity ?? res.regression.pmaxVelocity ?? 0,
+      DECIMAL_2_FACTOR
+    ),
+    slope: res.slope,
+    intercept: res.intercept,
+    rSquared: res.rSquared,
+    see: roundWithFactor(res.see ?? res.regression.see ?? 0, DECIMAL_3_FACTOR),
+    equation: res.equation ?? res.regression.equation,
+    qualityLabel: res.qualityLabel ?? res.regression.qualityLabel ?? 'Valutata',
+    sfvPercent,
+    imbalanceLabel: res.regression.fvBias ?? 'Profilo Bilanciato',
+    mannZones: [...response.bryanMannZones],
+    velocitySteps: response.velocityStepsTable.map((row) => ({
+      velocity: parseFloat(row.velocity) || 0,
+      loadKg: row.load2_5kg,
+      pct1RM: parseInt(row.pct, 10) || 0,
+    })),
+  };
+}
+
+/**
+ * Custom Hook per la modellazione VBT e curva Carico-Velocita via API Gateway,
+ * con sincronizzazione su `AthleteContext` e sottoscrizione live alla telemetria BLE.
+ *
+ * @returns Stato completo VBT, telemetria BLE live e azioni CRUD sui punti sperimentali
  */
 export function useVbtAnalysis(): UseVbtAnalysisReturn {
-  const [athleteName, setAthleteName] = useState<string>('Mario Rossi');
+  const { selectedAthlete, athleteFullName } = useAthleteContext();
+  const { dataSilo } = useTier();
+  const {
+    isVbtConnected,
+    isSimulatorActive,
+    connectionStatusLabel,
+    vbtVelocity,
+    vbtPower,
+    latestRepetition,
+    liveTelemetry,
+  } = useBle();
+  const { analyzeVbt, executionSource } = useEngineApi();
+
+  const resolvedAthleteName = athleteFullName.trim() || DEFAULT_FALLBACK_ATHLETE_NAME;
+
+  const [athleteName, setAthleteName] = useState<string>(resolvedAthleteName);
   const [exerciseName, setExerciseNameState] = useState<string>('Squat');
   const [mvt, setMvt] = useState<number>(DEFAULT_MVT_SQUAT);
-  const [regressionModel, setRegressionModel] = useState<'auto_linear' | 'linear' | 'polynomial'>('auto_linear');
+  const [regressionModel, setRegressionModel] = useState<'auto_linear' | 'linear' | 'polynomial'>(
+    'auto_linear'
+  );
   const [points, setPoints] = useState<LoadVelocityPoint[]>(DEMO_VBT_POINTS);
+  const [results, setResults] = useState<VbtCalculatedResults | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [liveBleRepsCount, setLiveBleRepsCount] = useState<number>(0);
+
+  const lastSyncedAthleteIdRef = useRef<string | null>(selectedAthlete?.id ?? null);
+  const lastBleRepKeyRef = useRef<string | null>(null);
+
+  // Sincronizza nome atleta quando cambia l'atleta selezionato nel Selettore Globale
+  useEffect(() => {
+    const nextId = selectedAthlete?.id ?? null;
+    if (nextId !== lastSyncedAthleteIdRef.current) {
+      lastSyncedAthleteIdRef.current = nextId;
+      setLiveBleRepsCount(0);
+    }
+    setAthleteName(athleteFullName.trim() || DEFAULT_FALLBACK_ATHLETE_NAME);
+  }, [selectedAthlete?.id, athleteFullName]);
+
+  // Sottoscrive la sessione VBT alle ripetizioni BLE live/simulate quando un encoder o simulatore e attivo
+  useEffect(() => {
+    if ((!isVbtConnected && !isSimulatorActive) || !latestRepetition) {
+      return;
+    }
+    const repTimestamp = liveTelemetry?.lastUpdatedMs ?? latestRepetition.durationMs;
+    const repKey = `${latestRepetition.repNumber}:${repTimestamp}`;
+    if (lastBleRepKeyRef.current === repKey) {
+      return;
+    }
+    lastBleRepKeyRef.current = repKey;
+
+    const meanForceN = latestRepetition.meanForceN ?? 0;
+    const derivedLoadKg = roundWithFactor(
+      meanForceN / GRAVITY_MPS2,
+      DECIMAL_1_FACTOR
+    );
+    const derivedVelocityMps = roundWithFactor(
+      latestRepetition.meanPropulsiveVelocityMps,
+      DECIMAL_2_FACTOR
+    );
+
+    if (
+      Number.isFinite(derivedLoadKg) &&
+      derivedLoadKg >= MIN_LOAD_KG &&
+      derivedLoadKg <= MAX_LOAD_KG &&
+      Number.isFinite(derivedVelocityMps) &&
+      derivedVelocityMps >= MIN_VELOCITY_MPS &&
+      derivedVelocityMps <= MAX_VELOCITY_MPS
+    ) {
+      setPoints((prev) => {
+        const nextPoint: LoadVelocityPoint = {
+          load: derivedLoadKg,
+          velocity: derivedVelocityMps,
+          exercise: exerciseName,
+          athlete: athleteName,
+          reps: 1,
+          date: new Date().toISOString(),
+        };
+        const updated = [...prev, nextPoint];
+        return updated.length > MAX_BLE_POINTS_WINDOW
+          ? updated.slice(updated.length - MAX_BLE_POINTS_WINDOW)
+          : updated;
+      });
+      setLiveBleRepsCount((prev) => prev + 1);
+    }
+  }, [
+    isVbtConnected,
+    isSimulatorActive,
+    latestRepetition,
+    liveTelemetry?.lastUpdatedMs,
+    exerciseName,
+    athleteName,
+  ]);
+
+  // Esegue la modellazione biomeccanica esclusivamente attraverso l'API Gateway (ADR-01)
+  useEffect(() => {
+    const valid = points.filter((p) => p.load > 0 && p.velocity > 0);
+    if (valid.length < MIN_POINTS_OLS) {
+      setResults(null);
+      setAnalysisError(null);
+      setIsAnalyzing(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsAnalyzing(true);
+    setAnalysisError(null);
+
+    const runAnalysis = async (): Promise<void> => {
+      try {
+        const response = await analyzeVbt({
+          athleteId: selectedAthlete?.id,
+          exerciseName,
+          mvt,
+          points: valid,
+          siloPartition: dataSilo,
+        });
+        if (!cancelled) {
+          setResults(mapApiResponseToVbtResults(response.data));
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setAnalysisError(
+            err instanceof Error ? err.message : 'Errore analisi biomeccanica VBT.'
+          );
+          setResults(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsAnalyzing(false);
+        }
+      }
+    };
+
+    void runAnalysis();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [points, mvt, exerciseName, selectedAthlete?.id, dataSilo, analyzeVbt]);
 
   const setExerciseName = useCallback((newEx: string) => {
     setExerciseNameState(newEx);
@@ -145,7 +387,6 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
 
   /**
    * Effettua l'ingestione e il parsing di file Excel (.xlsx/.xls) o CSV/TSV/TXT da encoder/pedane.
-   * Riconosce automaticamente le colonne Carico/Load (kg) e Velocità/Velocity (m/s).
    *
    * @param file - File caricato dall'utente
    * @returns Oggetto con esito e messaggio di notifica
@@ -172,7 +413,12 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
             if (rowNumber === 1 || (loadColIdx === -1 && velColIdx === -1)) {
               row.eachCell((cell, colNumber) => {
                 const text = String(cell.value || '').toLowerCase();
-                if (text.includes('load') || text.includes('carico') || text.includes('peso') || text.includes('kg')) {
+                if (
+                  text.includes('load') ||
+                  text.includes('carico') ||
+                  text.includes('peso') ||
+                  text.includes('kg')
+                ) {
                   loadColIdx = colNumber;
                 } else if (
                   text.includes('vel') ||
@@ -187,15 +433,27 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
             } else {
               const loadCell = row.getCell(loadColIdx >= 1 ? loadColIdx : 1).value;
               const velCell = row.getCell(velColIdx >= 1 ? velColIdx : 2).value;
-              const l = typeof loadCell === 'number' ? loadCell : parseFloat(String(loadCell || '').replace(',', '.'));
-              const v = typeof velCell === 'number' ? velCell : parseFloat(String(velCell || '').replace(',', '.'));
-              if (!isNaN(l) && !isNaN(v) && l > 0 && l <= 500 && v > 0.05 && v <= 3.5) {
+              const l =
+                typeof loadCell === 'number'
+                  ? loadCell
+                  : parseFloat(String(loadCell || '').replace(',', '.'));
+              const v =
+                typeof velCell === 'number'
+                  ? velCell
+                  : parseFloat(String(velCell || '').replace(',', '.'));
+              if (
+                !isNaN(l) &&
+                !isNaN(v) &&
+                l > 0 &&
+                l <= MAX_LOAD_KG &&
+                v > MIN_VELOCITY_MPS &&
+                v <= MAX_VELOCITY_MPS
+              ) {
                 extractedPoints.push({ load: l, velocity: v });
               }
             }
           });
         } else {
-          // File di testo CSV, TSV o TXT
           const text = await file.text();
           const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
           if (lines.length < 2) {
@@ -206,10 +464,16 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
           const headers = lines[0].split(delimiter).map((h) => h.trim().toLowerCase());
 
           let loadIdx = headers.findIndex(
-            (h) => h.includes('load') || h.includes('carico') || h.includes('peso') || h.includes('kg')
+            (h) =>
+              h.includes('load') || h.includes('carico') || h.includes('peso') || h.includes('kg')
           );
           let velIdx = headers.findIndex(
-            (h) => h.includes('vel') || h.includes('speed') || h.includes('v_mean') || h.includes('vmean') || h.includes('m/s')
+            (h) =>
+              h.includes('vel') ||
+              h.includes('speed') ||
+              h.includes('v_mean') ||
+              h.includes('vmean') ||
+              h.includes('m/s')
           );
 
           const startRow = loadIdx >= 0 && velIdx >= 0 ? 1 : 0;
@@ -223,7 +487,14 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
             if (cols.length > Math.max(loadIdx, velIdx)) {
               const l = parseFloat(cols[loadIdx].replace(',', '.'));
               const v = parseFloat(cols[velIdx].replace(',', '.'));
-              if (!isNaN(l) && !isNaN(v) && l > 0 && l <= 500 && v > 0.05 && v <= 3.5) {
+              if (
+                !isNaN(l) &&
+                !isNaN(v) &&
+                l > 0 &&
+                l <= MAX_LOAD_KG &&
+                v > MIN_VELOCITY_MPS &&
+                v <= MAX_VELOCITY_MPS
+              ) {
                 extractedPoints.push({ load: l, velocity: v });
               }
             }
@@ -234,7 +505,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
           return {
             success: false,
             message:
-              'Trovati meno di 2 punti validi nel file. Assicurati che contenga colonne per Carico (kg) e Velocità (m/s).',
+              'Trovati meno di 2 punti validi nel file. Assicurati che contenga colonne per Carico (kg) e Velocita (m/s).',
           };
         }
 
@@ -260,7 +531,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
 
         return {
           success: true,
-          message: `Acquisiti con successo ${extractedPoints.length} punti Carico-Velocità da "${file.name}".`,
+          message: `Acquisiti con successo ${extractedPoints.length} punti Carico-Velocita da "${file.name}".`,
           count: extractedPoints.length,
         };
       } catch (err) {
@@ -270,211 +541,11 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
         };
       }
     },
-    [setExerciseName, setAthleteName]
+    [setExerciseName]
   );
 
-  // Calcolo matematico biomeccanico OLS puro
-  const results = useMemo<VbtCalculatedResults | null>(() => {
-    const valid = points.filter((p) => p.load > 0 && p.velocity > 0);
-    if (valid.length < MIN_POINTS_OLS) {
-      return null;
-    }
-
-    const n = valid.length;
-    let sumL = 0;
-    let sumV = 0;
-    valid.forEach((p) => {
-      sumL += p.load;
-      sumV += p.velocity;
-    });
-
-    const meanL = sumL / n;
-    const meanV = sumV / n;
-
-    let ssLL = 0;
-    let ssVV = 0;
-    let ssLV = 0;
-
-    valid.forEach((p) => {
-      const dL = p.load - meanL;
-      const dV = p.velocity - meanV;
-      ssLL += dL * dL;
-      ssVV += dV * dV;
-      ssLV += dL * dV;
-    });
-
-    if (ssLL === 0 || ssVV === 0) {
-      return null;
-    }
-
-    // Pendenza a e intercetta b
-    const slope = ssLV / ssLL;
-    const intercept = meanV - slope * meanL;
-
-    // R-quadro e Standard Error of Estimate
-    const rSquared = Math.max(0, Math.min(1, (ssLV * ssLV) / (ssLL * ssVV)));
-    let sumResSq = 0;
-    valid.forEach((p) => {
-      const predictedV = slope * p.load + intercept;
-      const res = p.velocity - predictedV;
-      sumResSq += res * res;
-    });
-
-    const df = Math.max(1, n - 2);
-    const see = Math.sqrt(sumResSq / df);
-
-    // Stima 1RM = (MVT - b) / a
-    let oneRMVal = 0;
-    if (Math.abs(slope) > 0.0001) {
-      oneRMVal = (mvt - intercept) / slope;
-    }
-    oneRMVal = Math.max(0, oneRMVal);
-
-    // Intervallo di confidenza al 95% per 1RM
-    const se1RM = Math.abs(slope) > 0.0001 ? see / Math.abs(slope) : 0;
-    const margin = CONFIDENCE_T_95 * se1RM;
-    const ci95Min = Math.max(0, oneRMVal - margin);
-    const ci95Max = oneRMVal + margin;
-
-    // F0 teorica a v = 0 (in Newton e kg)
-    const f0_kg = Math.abs(slope) > 0.0001 ? Math.max(0, -intercept / slope) : oneRMVal;
-    const f0_N = f0_kg * GRAVITY_MPS2;
-    const v0 = Math.max(0, intercept);
-
-    // Curva di potenza: P(L) = F * v = (L * 9.81) * (a * L + b)
-    // Vertice: L_opt = -b / (2 * a), V_opt = b / 2
-    let pmaxLoad = 0;
-    let pmaxVelocity = 0;
-    let pmax = 0;
-
-    if (Math.abs(slope) > 0.0001) {
-      pmaxLoad = Math.max(0, -intercept / (2 * slope));
-      pmaxVelocity = Math.max(0, intercept / 2);
-      pmax = (pmaxLoad * GRAVITY_MPS2) * pmaxVelocity;
-    }
-
-    // Label di qualità R2
-    let qualityLabel = 'Bassa Affidabilità';
-    if (rSquared >= 0.98) qualityLabel = 'Eccellente (Tier 1)';
-    else if (rSquared >= 0.95) qualityLabel = 'Buona (Tier 2)';
-    else if (rSquared >= 0.90) qualityLabel = 'Moderata (Tier 3)';
-
-    // Sbilanciamento F-V (Sfv in %)
-    const theoreticalOptimumRatio = 1.0;
-    const actualRatio = oneRMVal > 0 ? f0_kg / oneRMVal : 1.0;
-    const sfvPercent = Math.round((actualRatio - theoreticalOptimumRatio) * 100);
-    let imbalanceLabel = 'Profilo Bilanciato';
-    if (sfvPercent > 10) imbalanceLabel = 'Deficit di Velocità';
-    else if (sfvPercent < -10) imbalanceLabel = 'Deficit di Forza';
-
-    // Equazione stringa
-    const eqSign = slope >= 0 ? '+' : '-';
-    const equation = `v = ${intercept.toFixed(2)} ${eqSign} ${Math.abs(slope).toFixed(4)}·L`;
-
-    // 5 Zone Bryan Mann
-    const mannZones: BryanMannZoneRow[] = [
-      {
-        zone: 'Forza Assoluta',
-        pctRange: '>90% 1RM',
-        targetVelocity: '< 0.50 m/s',
-        medianPct: '95%',
-        loadRaw: oneRMVal * 0.95,
-        load2_5kg: Math.round((oneRMVal * 0.95) / 2.5) * 2.5,
-        velocity: Math.max(0, slope * (oneRMVal * 0.95) + intercept),
-        forceN: (oneRMVal * 0.95) * GRAVITY_MPS2,
-        powerW: (oneRMVal * 0.95 * GRAVITY_MPS2) * Math.max(0, slope * (oneRMVal * 0.95) + intercept),
-        color: '#ef4444',
-      },
-      {
-        zone: 'Forza Accelerativa',
-        pctRange: '80-90% 1RM',
-        targetVelocity: '0.50 - 0.75 m/s',
-        medianPct: '85%',
-        loadRaw: oneRMVal * 0.85,
-        load2_5kg: Math.round((oneRMVal * 0.85) / 2.5) * 2.5,
-        velocity: Math.max(0, slope * (oneRMVal * 0.85) + intercept),
-        forceN: (oneRMVal * 0.85) * GRAVITY_MPS2,
-        powerW: (oneRMVal * 0.85 * GRAVITY_MPS2) * Math.max(0, slope * (oneRMVal * 0.85) + intercept),
-        color: '#f97316',
-      },
-      {
-        zone: 'Forza-Potenza',
-        pctRange: '60-80% 1RM',
-        targetVelocity: '0.75 - 1.00 m/s',
-        medianPct: '70%',
-        loadRaw: oneRMVal * 0.70,
-        load2_5kg: Math.round((oneRMVal * 0.70) / 2.5) * 2.5,
-        velocity: Math.max(0, slope * (oneRMVal * 0.70) + intercept),
-        forceN: (oneRMVal * 0.70) * GRAVITY_MPS2,
-        powerW: (oneRMVal * 0.70 * GRAVITY_MPS2) * Math.max(0, slope * (oneRMVal * 0.70) + intercept),
-        color: '#eab308',
-      },
-      {
-        zone: 'Velocità-Forza',
-        pctRange: '40-60% 1RM',
-        targetVelocity: '1.00 - 1.30 m/s',
-        medianPct: '50%',
-        loadRaw: oneRMVal * 0.50,
-        load2_5kg: Math.round((oneRMVal * 0.50) / 2.5) * 2.5,
-        velocity: Math.max(0, slope * (oneRMVal * 0.50) + intercept),
-        forceN: (oneRMVal * 0.50) * GRAVITY_MPS2,
-        powerW: (oneRMVal * 0.50 * GRAVITY_MPS2) * Math.max(0, slope * (oneRMVal * 0.50) + intercept),
-        color: '#3b82f6',
-      },
-      {
-        zone: 'Forza Iniziale / Velocità',
-        pctRange: '<40% 1RM',
-        targetVelocity: '> 1.30 m/s',
-        medianPct: '30%',
-        loadRaw: oneRMVal * 0.30,
-        load2_5kg: Math.round((oneRMVal * 0.30) / 2.5) * 2.5,
-        velocity: Math.max(0, slope * (oneRMVal * 0.30) + intercept),
-        forceN: (oneRMVal * 0.30) * GRAVITY_MPS2,
-        powerW: (oneRMVal * 0.30 * GRAVITY_MPS2) * Math.max(0, slope * (oneRMVal * 0.30) + intercept),
-        color: '#10b981',
-      },
-    ];
-
-    // Scomposizione step di velocità (1.0 m/s down to 0.3 m/s)
-    const velocitySteps: Array<{ velocity: number; loadKg: number; pct1RM: number }> = [];
-    for (let v = 1.0; v >= 0.3; v -= 0.1) {
-      const vClean = parseFloat(v.toFixed(1));
-      const loadForV = Math.abs(slope) > 0.0001 ? Math.max(0, (vClean - intercept) / slope) : 0;
-      const pct = oneRMVal > 0 ? (loadForV / oneRMVal) * 100 : 0;
-      velocitySteps.push({
-        velocity: vClean,
-        loadKg: Math.round(loadForV * 10) / 10,
-        pct1RM: Math.round(pct),
-      });
-    }
-
-    return {
-      oneRM: {
-        value: Math.round(oneRMVal * 10) / 10,
-        ci95Min: Math.round(ci95Min * 10) / 10,
-        ci95Max: Math.round(ci95Max * 10) / 10,
-        margin: Math.round(margin * 10) / 10,
-      },
-      f0_N: Math.round(f0_N),
-      f0_kg: Math.round(f0_kg * 10) / 10,
-      v0: Math.round(v0 * 100) / 100,
-      pmax: Math.round(pmax),
-      pmaxLoad: Math.round(pmaxLoad * 10) / 10,
-      pmaxVelocity: Math.round(pmaxVelocity * 100) / 100,
-      slope,
-      intercept,
-      rSquared,
-      see: Math.round(see * 1000) / 1000,
-      equation,
-      qualityLabel,
-      sfvPercent,
-      imbalanceLabel,
-      mannZones,
-      velocitySteps,
-    };
-  }, [points, mvt]);
-
   return {
+    selectedAthlete,
     athleteName,
     setAthleteName,
     exerciseName,
@@ -494,5 +565,15 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     handleFileUpload,
     results,
     isValid: results !== null,
+    isAnalyzing,
+    analysisError,
+    executionSource,
+    bleConnected: isVbtConnected,
+    bleSimulatorActive: isSimulatorActive,
+    bleStatusLabel: connectionStatusLabel,
+    liveVelocityMps: vbtVelocity,
+    livePowerW: vbtPower,
+    latestRepetition,
+    liveBleRepsCount,
   };
 }

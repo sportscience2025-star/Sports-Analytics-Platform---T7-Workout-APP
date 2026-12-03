@@ -8,10 +8,12 @@
  * - Regola R1: Zero any, tipizzazione con interfacce condivise.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePAPAnalysis } from '../../hooks/usePAPAnalysis';
+import { useAthleteContext } from '../../hooks/useAthleteContext';
 
 export const PAPAnalysisView: React.FC = () => {
+  const { selectedAthlete, athleteFullName } = useAthleteContext();
   const {
     sjHeight,
     setSjHeight,
@@ -42,6 +44,12 @@ export const PAPAnalysisView: React.FC = () => {
     loadPresetResponder,
     loadPresetFatigue
   } = usePAPAnalysis();
+
+  useEffect(() => {
+    if (selectedAthlete?.currentWeightKg && selectedAthlete.currentWeightKg > 0) {
+      setBodyMassKg(selectedAthlete.currentWeightKg);
+    }
+  }, [selectedAthlete?.id, selectedAthlete?.currentWeightKg, setBodyMassKg]);
 
   const [inputPreJump, setInputPreJump] = useState<string>('');
   const [inputPostJump, setInputPostJump] = useState<string>('');
@@ -81,9 +89,26 @@ export const PAPAnalysisView: React.FC = () => {
     <div className="pap-analysis-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header Modulo */}
       <section className="section-header" style={{ borderBottom: '1px solid #1e293b', paddingBottom: '1rem' }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
-          Suite Salto &amp; Potenziamento Post-Attivazione (PAP)
-        </h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+            Suite Salto &amp; Potenziamento Post-Attivazione (PAP)
+          </h2>
+          {athleteFullName && (
+            <span
+              style={{
+                fontSize: '0.75rem',
+                color: '#38bdf8',
+                background: 'rgba(56, 189, 248, 0.1)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                padding: '0.2rem 0.65rem',
+                borderRadius: '999px',
+                fontWeight: 600,
+              }}
+            >
+              Atleta: {athleteFullName}
+            </span>
+          )}
+        </div>
         <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginTop: '0.25rem', marginBottom: 0 }}>
           Valutazione neuromuscolare del ciclo allungamento-accorciato (SSC), EUR, RSI e calcolo statistico del PAP (MDC 95%).
         </p>

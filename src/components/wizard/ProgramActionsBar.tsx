@@ -1,25 +1,32 @@
 /**
  * src/components/wizard/ProgramActionsBar.tsx
  * Barra dei comandi per l'esportazione e gestione della scheda (Excel, PDF/Stampa, Backup, Reset).
- * Utilizzabile sia in cima al report sia in calce.
+ * Protegge l'esportazione Excel (.xlsx) con `FeatureGate` (`canExportRawExcel`, Tier 2+ Staff).
  *
  * Conforme a:
  * - Regola 01: Zero emoji spontanee nell'interfaccia.
- * - Regola 02: Single responsibility e commenti chiari.
+ * - Regola 02: Single responsibility, costanti in MAIUSCOLO e JSDoc completo.
  * - Regola R1: Zero any, TypeScript strict.
  */
 
 import React from 'react';
+import { FeatureGate } from '../common/FeatureGate';
+import { LockNavIcon } from '../layout/navigation-config';
+import { useTier } from '../../hooks/useTier';
+
+export const ACTION_BUTTON_MIN_HEIGHT_PX = 44;
 
 interface ProgramActionsBarProps {
   onExportExcel: () => void;
   onExportPdf: () => void;
   onBackupJson: () => void;
   onReset: () => void;
+  onLockedExcelClick?: () => void;
   position: 'top' | 'bottom';
 }
 
 const BASE_BTN_STYLE: React.CSSProperties = {
+  minHeight: `${ACTION_BUTTON_MIN_HEIGHT_PX}px`,
   padding: '0.5rem 0.9rem',
   borderRadius: '0.375rem',
   fontSize: '0.825rem',
@@ -30,13 +37,15 @@ const BASE_BTN_STYLE: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  whiteSpace: 'nowrap'
+  gap: '0.4rem',
+  whiteSpace: 'nowrap',
 };
 
 /**
  * Componente per la barra dei pulsanti di esportazione (posizionabile in alto o in basso).
+ * Blocca l'esportazione `.xlsx` per piani/ruoli non abilitati tramite `FeatureGate`.
  *
- * @param props - Callback di gestione click e posizione
+ * @param props - Callback di gestione click, callback upgrade opzionale e posizione
  * @returns Elemento JSX della barra azioni
  */
 export const ProgramActionsBar: React.FC<ProgramActionsBarProps> = ({
@@ -44,8 +53,10 @@ export const ProgramActionsBar: React.FC<ProgramActionsBarProps> = ({
   onExportPdf,
   onBackupJson,
   onReset,
-  position
+  onLockedExcelClick,
+  position,
 }) => {
+  const { canExportExcel } = useTier();
 
   const containerStyle: React.CSSProperties = {
     display: 'flex',
@@ -57,9 +68,9 @@ export const ProgramActionsBar: React.FC<ProgramActionsBarProps> = ({
           borderTop: '1px solid #1e293b',
           paddingTop: '1.25rem',
           justifyContent: 'flex-end',
-          marginTop: '0.5rem'
+          marginTop: '0.5rem',
         }
-      : {})
+      : {}),
   };
 
   return (
@@ -69,20 +80,49 @@ export const ProgramActionsBar: React.FC<ProgramActionsBarProps> = ({
       role="toolbar"
       aria-label={`Azioni Programma (${position === 'top' ? 'Superiore' : 'Inferiore'})`}
     >
-      <button
-        type="button"
-        onClick={onExportExcel}
-        className="btn-excel-export"
-        style={{
-          ...BASE_BTN_STYLE,
-          background: '#10b981',
-          color: '#ffffff',
-          fontWeight: 700,
-          boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)',
-        }}
+      <FeatureGate
+        requiredTier="tier2"
+        featureKey="canExportRawExcel"
+        fallback={
+          <button
+            type="button"
+            onClick={onLockedExcelClick}
+            className="btn-excel-export btn-excel-locked"
+            title="Esportazione Excel (.xlsx) riservata a Tier 2 Pro e Tier 3 Staff"
+            style={{
+              ...BASE_BTN_STYLE,
+              background: 'rgba(56, 189, 248, 0.12)',
+              color: '#38bdf8',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              fontWeight: 700,
+            }}
+          >
+            <LockNavIcon />
+            <span>Excel (.xlsx) Pro</span>
+          </button>
+        }
       >
-        Excel (.xlsx)
-      </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (canExportExcel) {
+              onExportExcel();
+            } else {
+              onLockedExcelClick?.();
+            }
+          }}
+          className="btn-excel-export"
+          style={{
+            ...BASE_BTN_STYLE,
+            background: '#10b981',
+            color: '#ffffff',
+            fontWeight: 700,
+            boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)',
+          }}
+        >
+          Excel (.xlsx)
+        </button>
+      </FeatureGate>
 
       <button
         type="button"

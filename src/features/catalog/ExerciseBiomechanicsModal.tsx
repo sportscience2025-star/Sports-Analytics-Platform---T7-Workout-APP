@@ -8,8 +8,9 @@
  * - Regola R1: Strict TypeScript, zero any.
  */
 
-import React, { useEffect, useCallback } from 'react';
+import React from 'react';
 import type { Exercise } from '../../types/exercise';
+import { useModalDialog } from '../../hooks/useModalDialog';
 
 export interface ExerciseBiomechanicsModalProps {
   exercise: Exercise | null;
@@ -18,6 +19,10 @@ export interface ExerciseBiomechanicsModalProps {
   isFavorite?: boolean;
   onToggleFavorite?: (id: string) => void;
 }
+
+const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
+const MODAL_Z_INDEX = 9999;
+const MIN_TOUCH_TARGET_PX = 44;
 
 const QUALITY_COLOR_MAP: Record<string, string> = {
   Forza: '#6366f1',
@@ -35,7 +40,9 @@ const LEVEL_COLOR_MAP: Record<string, string> = {
 };
 
 /**
- * Modale della Scheda Biomeccanica dell'Esercizio.
+ * Modale della Scheda Biomeccanica dell'Esercizio con supporto WAI-ARIA Dialog.
+ * @param props Dati esercizio, stato apertura, callback chiusura e gestione preferiti
+ * @returns Dialog accessibile con dettagli biomeccanici o null quando chiuso
  */
 export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps> = ({
   exercise,
@@ -44,27 +51,13 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
   isFavorite = false,
   onToggleFavorite,
 }) => {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    },
-    [onClose]
-  );
+  const isDialogActive = Boolean(isOpen && exercise);
+  const { dialogRef, titleId } = useModalDialog({
+    isOpen: isDialogActive,
+    onClose,
+  });
 
-  useEffect(() => {
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [isOpen, handleKeyDown]);
-
-  if (!isOpen || !exercise) {
+  if (!isDialogActive || !exercise) {
     return null;
   }
 
@@ -73,53 +66,61 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-biomechanics-title"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(11, 14, 20, 0.88)',
+        backgroundColor: MODAL_BACKDROP_BG,
         backdropFilter: 'blur(8px)',
-        zIndex: 9999,
+        WebkitBackdropFilter: 'blur(8px)',
+        zIndex: MODAL_Z_INDEX,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '1rem',
+        padding: '0.75rem',
+        boxSizing: 'border-box',
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         style={{
           background: 'var(--bg-surface, #111827)',
           border: '1px solid var(--border, #1f293d)',
           borderRadius: '0.75rem',
           maxWidth: '820px',
           width: '100%',
+          minWidth: 0,
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
           overflow: 'hidden',
+          boxSizing: 'border-box',
         }}
       >
         {/* Header modale */}
         <div
           style={{
-            padding: '1.25rem 1.5rem',
+            padding: '1.15rem 1.25rem',
             borderBottom: '1px solid #1f293d',
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
-            background: '#0b0e14',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            background: '#080c16',
           }}
         >
-          <div>
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
               <span
                 style={{
@@ -172,27 +173,29 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               </span>
             </div>
             <h2
-              id="modal-biomechanics-title"
+              id={titleId}
               style={{
-                fontSize: '1.4rem',
+                fontSize: '1.35rem',
                 fontWeight: 700,
                 color: '#f8fafc',
                 margin: 0,
+                overflowWrap: 'anywhere',
               }}
             >
               {exercise.name}
             </h2>
             {exercise.nameEn && (
-              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: '#94a3b8', fontStyle: 'italic' }}>
+              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: '#94a3b8', fontStyle: 'italic', overflowWrap: 'anywhere' }}>
                 {exercise.nameEn}
               </p>
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
             {onToggleFavorite && (
               <button
                 type="button"
+                aria-pressed={isFavorite}
                 onClick={() => onToggleFavorite(exercise.id)}
                 style={{
                   background: isFavorite ? 'rgba(239, 68, 68, 0.15)' : '#1e293b',
@@ -200,11 +203,14 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   border: isFavorite ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid #334155',
                   borderRadius: '0.375rem',
                   padding: '0.45rem 0.85rem',
+                  minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: '0.4rem',
                 }}
               >
@@ -217,6 +223,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  aria-hidden="true"
                 >
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                 </svg>
@@ -225,22 +232,26 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
             )}
             <button
               type="button"
+              className="modal-close-btn"
               onClick={onClose}
               aria-label="Chiudi finestra"
               style={{
                 background: '#1e293b',
-                color: '#94a3b8',
+                color: '#cbd5e1',
                 border: '1px solid #334155',
                 borderRadius: '0.375rem',
-                width: '32px',
-                height: '32px',
+                minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                width: `${MIN_TOUCH_TARGET_PX}px`,
+                height: `${MIN_TOUCH_TARGET_PX}px`,
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
@@ -251,7 +262,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
         {/* Corpo modale con scroll */}
         <div
           style={{
-            padding: '1.5rem',
+            padding: '1.25rem',
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
@@ -279,7 +290,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
               gap: '0.75rem',
             }}
           >
