@@ -19,7 +19,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Quadricipiti', 'Gambe', 'Grande Gluteo', 'Core'],
     type: 'Isometrico',
     level: 'Principiante',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Wall Sit con Palla tra le ginocchia', 'Wall Sit a 45°'],
     quality: 'Stabilità',
     execution: {
@@ -69,7 +69,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Grande Gluteo', 'Glutei', 'Gambe', 'Ischiocrurali'],
     type: 'Isolamento',
     level: 'Principiante',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Ponte Glutei Bilaterale', 'Ponte Glutei con Elastico'],
     quality: 'Stabilità',
     execution: {
@@ -113,7 +113,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Trasverso dell Addome', 'Core', 'Retto dell Addome', 'Glutei'],
     type: 'Isometrico',
     level: 'Principiante',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Plank sulle ginocchia', 'Incline Plank'],
     quality: 'Stabilità',
     execution: {
@@ -249,7 +249,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Quadricipiti', 'Gambe', 'Core'],
     type: 'Isolamento',
     level: 'Principiante',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['SLR con Cavigliera leggera', 'SLR Isometrico'],
     quality: 'Stabilità',
     execution: {
@@ -335,7 +335,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Quadricipiti', 'Gambe', 'Grande Gluteo'],
     type: 'Multiarticolare',
     level: 'Principiante',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Step-up su gradino 5cm', 'Step-down controllato'],
     quality: 'Stabilità',
     execution: {
@@ -675,7 +675,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Stabilizzatori Ginocchio', 'Gambe', 'Gluteo Medio'],
     type: 'Isometrico',
     level: 'Intermedio',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Equilibrio a terra su superficie rigida', 'Equilibrio con lancio palla'],
     quality: 'Stabilità',
     execution: {
@@ -720,7 +720,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Quadricipiti', 'Gambe', 'Gluteo Medio'],
     type: 'Multiarticolare',
     level: 'Intermedio',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Step-down da 10cm', 'Step-down con manubri leggeri'],
     quality: 'Stabilità',
     execution: {
@@ -763,7 +763,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Adduttori', 'Core', 'Gambe'],
     type: 'Isometrico',
     level: 'Intermedio',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Copenhagen Plank con caviglia su panca', 'Side Plank classico'],
     quality: 'Stabilità',
     execution: {
@@ -1231,7 +1231,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Polpacci', 'Gambe'],
     type: 'Isolamento',
     level: 'Principiante',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Mobilizzazione Caviglia con Banda'],
     quality: 'Stabilità',
     execution: {
@@ -1274,7 +1274,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Stabilizzatori Ginocchio', 'Gambe', 'Core'],
     type: 'Isometrico',
     level: 'Intermedio',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Test a occhi aperti', 'Test su pedana instabile'],
     quality: 'Stabilità',
     execution: {
@@ -1317,7 +1317,7 @@ export const kneeClinicalExercises: Exercise[] = [
     muscles: ['Core', 'Ischiocrurali', 'Polpacci', 'Schiena'],
     type: 'Multiarticolare',
     level: 'Principiante',
-    equipment: 'A corpo libero',
+    equipment: 'Corpo Libero',
     variants: ['Downward Dog Statico', 'Pedalata dei talloni a terra'],
     quality: 'Stabilità',
     execution: {

@@ -3,41 +3,134 @@
  * Modulo per la generazione del Dossier di Stampa Professionale A4 e PDF delle schede di allenamento.
  *
  * Conforme a:
- * - Regola 01: Zero emoji spontanee.
- * - Regola 02: Single responsibility, modularita, nessun numero magico.
+ * - Regola 01: Zero emoji spontanee, sicurezza anti-XSS su ogni interpolazione HTML.
+ * - Regola 02: Single responsibility, modularita, nessun numero magico, JSDoc su ogni funzione.
  * - Regola R1: Zero any, TypeScript strict.
- * - Specifiche: piano_miglioramento_pdf_programmazione.md (Dossier A4 compatto 3-5 pagine,
- *   tutte le fasi incluse, layout tabellare puro, box di logging carichi reali, controllo salti pagina).
+ * - Specifiche: Dossier A4 compatto multi-fase, layout tabellare puro, box logging carichi reali,
+ *   controllo salti pagina e invocazione singola garantita della finestra di stampa.
  */
 
-import type { WorkoutProgram } from '../types/program';
+import type { FormattedExercise, WorkoutProgram } from '../types/program';
 import { cleanCitationList } from './citation-cleaner';
 
 const DEFAULT_ESTIMATED_DURATION_MIN = 60;
+const DEFAULT_DURATION_WEEKS = 12;
+const DEFAULT_DAYS_PER_WEEK = 3;
+const FALLBACK_PRINT_DELAY_MS = 400;
+const POPUP_WINDOW_FEATURES = 'width=1020,height=850';
+
+/**
+ * Sanitizza qualsiasi valore dinamico per l'interpolazione sicura in HTML e attributi,
+ * prevenendo vettori XSS mediante conversione delle cinque entita critiche.
+ *
+ * @param value - Valore grezzo da convertire (null e undefined vengono resi come stringa vuota)
+ * @returns Stringa HTML-safe con &, <, >, ", ' sostituiti dalle rispettive entita
+ */
+export function escapeHtml(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Formatta un riferimento temporale del programma in data italiana valida,
+ * ripiegando sulla data corrente qualora il valore risulti assente o malformato.
+ *
+ * @param rawTimestamp - Stringa ISO o data grezza opzionale
+ * @returns Data formattata secondo la convenzione locale it-IT
+ */
+function formatSafeProgramDate(rawTimestamp?: string): string {
+  const candidate = rawTimestamp ? new Date(rawTimestamp) : new Date();
+  const safeDate = Number.isNaN(candidate.getTime()) ? new Date() : candidate;
+  return safeDate.toLocaleDateString('it-IT');
+}
+
+/**
+ * Estrae e formatta in modo sicuro il tempo di recupero di un esercizio,
+ * supportando sia il campo tipizzato restSec sia eventuali varianti testuali runtime.
+ *
+ * @param exercise - Oggetto esercizio formattato della seduta
+ * @returns Stringa HTML-safe pronta per la cella di recupero
+ */
+function formatSafeExerciseRest(exercise: FormattedExercise): string {
+  if (exercise.restSec !== undefined && exercise.restSec !== null) {
+    return `${escapeHtml(exercise.restSec)}s`;
+  }
+  const rawRecord = exercise as unknown as Record<string, unknown>;
+  const legacyRest = rawRecord['rest'];
+  if (legacyRest !== undefined && legacyRest !== null && legacyRest !== '') {
+    const escapedRest = escapeHtml(legacyRest);
+    return typeof legacyRest === 'number' ? `${escapedRest}s` : escapedRest;
+  }
+  return '-';
+}
+
+/**
+ * Formatta in modo sicuro la prescrizione di carico (% 1RM o kg assoluti) dell'esercizio.
+ *
+ * @param exercise - Oggetto esercizio formattato della seduta
+ * @returns Stringa HTML-safe del carico target
+ */
+function formatSafeExerciseLoad(exercise: FormattedExercise): string {
+  if (exercise.loadPct1RM !== undefined && exercise.loadPct1RM !== null && exercise.loadPct1RM !== 0) {
+    return `${escapeHtml(exercise.loadPct1RM)}%`;
+  }
+  if (exercise.loadKg !== undefined && exercise.loadKg !== null && exercise.loadKg !== 0) {
+    return `${escapeHtml(exercise.loadKg)}kg`;
+  }
+  return '-';
+}
 
 /**
  * Costruisce l'intero documento HTML per la stampa ad alta densita A4.
+ * Funzione pura eseguibile anche in ambiente Node (senza dipendenza da window) per test anti-XSS.
  *
- * @param program - Oggetto WorkoutProgram con tutte le fasi e sedute
- * @returns Stringa HTML completa formattata per stampa/salvataggio PDF
+ * @param program - Oggetto WorkoutProgram con tutte le fasi, sedute e razionale scientifico
+ * @returns Stringa HTML completa e sanitizzata pronta per stampa o salvataggio PDF
  */
 export function buildPrintDossierHtml(program: WorkoutProgram): string {
-  const durationWeeks = program.durationWeeks ?? program.totalWeeks ?? 12;
-  const daysPerWeek = program.daysPerWeek ?? program.phases[0]?.sessions.length ?? 3;
-  const formattedDate = new Date(program.createdAt || program.generatedAt || Date.now()).toLocaleDateString('it-IT');
+  const phases = program.phases || [];
+  const durationWeeks = program.durationWeeks ?? program.totalWeeks ?? DEFAULT_DURATION_WEEKS;
+  const daysPerWeek = program.daysPerWeek ?? phases[0]?.sessions?.length ?? DEFAULT_DAYS_PER_WEEK;
+  const formattedDate = formatSafeProgramDate(program.createdAt || program.generatedAt);
   const cleanedCitations = cleanCitationList(program.rationale?.citations || []);
+  const riskNotes = program.riskProfile?.notes || [];
+
+  const safeAthleteTitle = escapeHtml(program.athleteName || 'Atleta');
+  const safeAthleteMeta = escapeHtml(program.athleteName || 'N/D');
+  const safeSport = escapeHtml(program.sport || 'Generale');
+  const safeGoal = escapeHtml(program.goal || '');
+  const safeMethod = escapeHtml(program.periodizationMethod || '');
+  const safeDurationWeeks = escapeHtml(durationWeeks);
+  const safePhasesCount = escapeHtml(phases.length);
+  const safeDaysPerWeek = escapeHtml(daysPerWeek);
+  const safeFormattedDate = escapeHtml(formattedDate);
+  const safeRiskLevel = escapeHtml(String(program.riskProfile?.level || 'low').toUpperCase());
+  const safeRiskScore = escapeHtml(program.riskProfile?.score ?? 0);
+  const safeActivePathologies = escapeHtml(program.riskProfile?.activePathologyCount ?? 0);
+  const safeClinicalStatus = escapeHtml(
+    program.riskProfile?.criticalCategoryPresent ? 'Monitoraggio Alto' : 'Idoneo'
+  );
 
   // Calcolo timeline progressiva delle settimane
   let cumulativeWeek = 1;
-  const phaseTimeline = program.phases.map((phase) => {
+  const phaseTimeline = phases.map((phase) => {
     const startWeek = cumulativeWeek;
     const endWeek = cumulativeWeek + phase.durationWeeks - 1;
     cumulativeWeek = endWeek + 1;
+    const weekLabel =
+      startWeek === endWeek ? `Sett. ${startWeek}` : `Sett. ${startWeek} - ${endWeek}`;
     return {
       phase,
       startWeek,
       endWeek,
-      weekLabel: startWeek === endWeek ? `Sett. ${startWeek}` : `Sett. ${startWeek} - ${endWeek}`
+      weekLabel,
     };
   });
 
@@ -45,7 +138,7 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
 <html lang="it">
 <head>
   <meta charset="UTF-8">
-  <title>Scheda di Allenamento — ${program.athleteName || 'Atleta'}</title>
+  <title>Scheda di Allenamento — ${safeAthleteTitle}</title>
   <style>
     @page {
       size: A4 portrait;
@@ -401,11 +494,11 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
   <!-- Barra di Controllo Schermo (Esclusa dal PDF stampato) -->
   <div class="screen-preview-bar no-print">
     <div>
-      <strong>T7 WORKOUT PLATFORM</strong> &bull; Anteprima Dossier A4 &bull; ${program.athleteName || 'Atleta'}
+      <strong>T7 WORKOUT PLATFORM</strong> &bull; Anteprima Dossier A4 &bull; ${safeAthleteTitle}
     </div>
     <div>
-      <button type="button" onclick="triggerPrintNow()" class="btn-preview-print">Stampa / Salva in PDF</button>
-      <button type="button" onclick="window.close()" class="btn-preview-close">Chiudi</button>
+      <button type="button" onclick="window.focus(); window.print();" class="btn-preview-print">Stampa / Salva in PDF</button>
+      <button type="button" onclick="window.close();" class="btn-preview-close">Chiudi</button>
     </div>
   </div>
 
@@ -418,22 +511,22 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
       <div class="sub-title">Dossier Scientifico di Programmazione e Periodizzazione Biomeccanica</div>
     </div>
     <div class="doc-meta">
-      <div>Data: <strong>${formattedDate}</strong></div>
-      <div>Atleta: <strong>${program.athleteName || 'N/D'}</strong></div>
+      <div>Data: <strong>${safeFormattedDate}</strong></div>
+      <div>Atleta: <strong>${safeAthleteMeta}</strong></div>
     </div>
   </div>
 
   <!-- Passaporto Atleta -->
   <div class="passport-card">
-    <div class="passport-item"><strong>Atleta:</strong> ${program.athleteName || 'Atleta'}</div>
-    <div class="passport-item"><strong>Disciplina:</strong> ${program.sport || 'Generale'}</div>
-    <div class="passport-item"><strong>Obiettivo:</strong> ${program.goal}</div>
-    <div class="passport-item"><strong>Metodo:</strong> ${program.periodizationMethod}</div>
-    <div class="passport-item"><strong>Durata:</strong> ${durationWeeks} Settimane (${program.phases.length} Fasi)</div>
-    <div class="passport-item"><strong>Frequenza:</strong> ${daysPerWeek} Sedute / Settimana</div>
-    <div class="passport-item"><strong>Rischio Clinico:</strong> ${(program.riskProfile?.level || 'low').toUpperCase()} (${program.riskProfile?.score ?? 0} pt)</div>
-    <div class="passport-item"><strong>Condizioni:</strong> ${program.riskProfile?.activePathologyCount ?? 0} attive</div>
-    <div class="passport-item"><strong>Stato Clinico:</strong> ${program.riskProfile?.criticalCategoryPresent ? 'Monitoraggio Alto' : 'Idoneo'}</div>
+    <div class="passport-item"><strong>Atleta:</strong> ${safeAthleteTitle}</div>
+    <div class="passport-item"><strong>Disciplina:</strong> ${safeSport}</div>
+    <div class="passport-item"><strong>Obiettivo:</strong> ${safeGoal}</div>
+    <div class="passport-item"><strong>Metodo:</strong> ${safeMethod}</div>
+    <div class="passport-item"><strong>Durata:</strong> ${safeDurationWeeks} Settimane (${safePhasesCount} Fasi)</div>
+    <div class="passport-item"><strong>Frequenza:</strong> ${safeDaysPerWeek} Sedute / Settimana</div>
+    <div class="passport-item"><strong>Rischio Clinico:</strong> ${safeRiskLevel} (${safeRiskScore} pt)</div>
+    <div class="passport-item"><strong>Condizioni:</strong> ${safeActivePathologies} attive</div>
+    <div class="passport-item"><strong>Stato Clinico:</strong> ${safeClinicalStatus}</div>
   </div>
 
   <!-- Timeline Macrociclo a Settimane -->
@@ -454,12 +547,12 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
         .map(
           ({ phase, weekLabel }) => `
         <tr>
-          <td><strong>${weekLabel}</strong><br><small style="color: #64748b;">(${phase.durationWeeks} sett.)</small></td>
-          <td><strong>Fase ${phase.phaseIndex}: ${phase.name}</strong>${phase.kneeRomLimitDeg ? `<br><small style="color: #059669;">ROM Ginocchio: ${phase.kneeRomLimitDeg} deg</small>` : ''}</td>
-          <td>${phase.volumeTier}</td>
-          <td>${phase.intensityPctRange[0]}% - ${phase.intensityPctRange[1]}% 1RM</td>
-          <td>RPE &le; ${phase.rpeCap}</td>
-          <td>${phase.weeklyFocus}</td>
+          <td><strong>${escapeHtml(weekLabel)}</strong><br><small style="color: #64748b;">(${escapeHtml(phase.durationWeeks)} sett.)</small></td>
+          <td><strong>Fase ${escapeHtml(phase.phaseIndex)}: ${escapeHtml(phase.name)}</strong>${phase.kneeRomLimitDeg ? `<br><small style="color: #059669;">ROM Ginocchio: ${escapeHtml(phase.kneeRomLimitDeg)} deg</small>` : ''}</td>
+          <td>${escapeHtml(phase.volumeTier)}</td>
+          <td>${escapeHtml(phase.intensityPctRange?.[0] ?? 0)}% - ${escapeHtml(phase.intensityPctRange?.[1] ?? 0)}% 1RM</td>
+          <td>RPE &le; ${escapeHtml(phase.rpeCap)}</td>
+          <td>${escapeHtml(phase.weeklyFocus)}</td>
         </tr>
       `
         )
@@ -472,30 +565,30 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
   <div class="rationale-grid">
     <div class="rationale-box">
       <span class="r-title">1. Profilo Atleta &amp; Contesto</span>
-      <div>${program.rationale.athleteProfile}</div>
+      <div>${escapeHtml(program.rationale?.athleteProfile)}</div>
     </div>
     <div class="rationale-box">
       <span class="r-title">2. Architettura di Periodizzazione</span>
-      <div>${program.rationale.periodizationArchitecture}</div>
+      <div>${escapeHtml(program.rationale?.periodizationArchitecture)}</div>
     </div>
     <div class="rationale-box">
       <span class="r-title">3. Prescrizioni Biomeccaniche</span>
-      <div>${program.rationale.biomechanicalPrescriptions}</div>
+      <div>${escapeHtml(program.rationale?.biomechanicalPrescriptions)}</div>
     </div>
     <div class="rationale-box">
       <span class="r-title">4. Strategia Velocity-Based Training</span>
-      <div>${program.rationale.vbtStrategy}</div>
+      <div>${escapeHtml(program.rationale?.vbtStrategy)}</div>
     </div>
   </div>
 
   <!-- Prescrizioni di Sicurezza Clinica (se presenti) -->
   ${
-    program.riskProfile.notes.length > 0
+    riskNotes.length > 0
       ? `
     <div class="clinical-alert-box">
       <strong>Prescrizioni di Sicurezza Clinica e Tutela Articolare:</strong>
       <ul style="margin: 2pt 0 0 0; padding-left: 12pt;">
-        ${program.riskProfile.notes.map((n) => `<li>${n}</li>`).join('')}
+        ${riskNotes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}
       </ul>
     </div>
   `
@@ -512,28 +605,28 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
     .map(
       ({ phase, weekLabel }) => `
     <div class="phase-banner">
-      <h2>FASE ${phase.phaseIndex}: ${phase.name.toUpperCase()} (${weekLabel} &bull; ${phase.durationWeeks} sett.)</h2>
+      <h2>FASE ${escapeHtml(phase.phaseIndex)}: ${escapeHtml(String(phase.name || '').toUpperCase())} (${escapeHtml(weekLabel)} &bull; ${escapeHtml(phase.durationWeeks)} sett.)</h2>
       <div class="phase-meta">
-        Intensita: ${phase.intensityPctRange[0]}% - ${phase.intensityPctRange[1]}% 1RM &bull; Cap RPE: ${phase.rpeCap}
-        ${phase.kneeRomLimitDeg ? `&bull; ROM: ${phase.kneeRomLimitDeg} deg` : ''}
+        Intensita: ${escapeHtml(phase.intensityPctRange?.[0] ?? 0)}% - ${escapeHtml(phase.intensityPctRange?.[1] ?? 0)}% 1RM &bull; Cap RPE: ${escapeHtml(phase.rpeCap)}
+        ${phase.kneeRomLimitDeg ? `&bull; ROM: ${escapeHtml(phase.kneeRomLimitDeg)} deg` : ''}
       </div>
     </div>
 
-    ${phase.sessions
+    ${(phase.sessions || [])
       .map(
         (session) => `
       <div class="day-card">
         <div class="day-header">
-          <div class="day-title">${session.dayName}</div>
-          <div class="day-focus">Focus: <strong>${session.focus}</strong> (~${session.estimatedDurationMin || DEFAULT_ESTIMATED_DURATION_MIN} min)</div>
+          <div class="day-title">${escapeHtml(session.dayName)}</div>
+          <div class="day-focus">Focus: <strong>${escapeHtml(session.focus)}</strong> (~${escapeHtml(session.estimatedDurationMin || DEFAULT_ESTIMATED_DURATION_MIN)} min)</div>
         </div>
 
         ${
-          session.warmup.length > 0
+          (session.warmup || []).length > 0
             ? `
           <div class="aux-routine">
             <strong>Riscaldamento Dinamico:</strong>
-            ${session.warmup.map((w) => `${w.name} (${w.sets}x${w.reps})`).join(' &bull; ')}
+            ${(session.warmup || []).map((w) => `${escapeHtml(w.name)} (${escapeHtml(w.sets)}x${escapeHtml(w.reps)})`).join(' &bull; ')}
           </div>
         `
             : ''
@@ -554,21 +647,21 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
             </tr>
           </thead>
           <tbody>
-            ${session.exercises
+            ${(session.exercises || [])
               .map(
                 (ex) => `
               <tr>
                 <td>
-                  <strong>${ex.name}</strong>
-                  ${ex.notes ? `<div class="ex-note">${ex.notes}</div>` : ''}
+                  <strong>${escapeHtml(ex.name)}</strong>
+                  ${ex.notes ? `<div class="ex-note">${escapeHtml(ex.notes)}</div>` : ''}
                 </td>
-                <td><span class="badge-cat">${ex.category}</span></td>
-                <td class="text-center"><strong>${ex.sets}</strong></td>
-                <td class="text-center">${ex.reps}</td>
-                <td class="text-center">${ex.loadPct1RM ? `${ex.loadPct1RM}%` : (ex.loadKg ? `${ex.loadKg}kg` : '-')}</td>
-                <td class="text-center">${ex.rpe}</td>
-                <td class="text-center">${ex.restSec}s</td>
-                <td class="text-center">${ex.tempo}</td>
+                <td><span class="badge-cat">${escapeHtml(ex.category)}</span></td>
+                <td class="text-center"><strong>${escapeHtml(ex.sets)}</strong></td>
+                <td class="text-center">${escapeHtml(ex.reps)}</td>
+                <td class="text-center">${formatSafeExerciseLoad(ex)}</td>
+                <td class="text-center">${escapeHtml(ex.rpe)}</td>
+                <td class="text-center">${formatSafeExerciseRest(ex)}</td>
+                <td class="text-center">${escapeHtml(ex.tempo)}</td>
                 <td class="text-center"><span class="log-box">[ &nbsp; &nbsp; &nbsp; &nbsp; kg ]</span></td>
               </tr>
             `
@@ -578,11 +671,11 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
         </table>
 
         ${
-          session.cooldown.length > 0
+          (session.cooldown || []).length > 0
             ? `
           <div class="aux-routine">
             <strong>Defaticamento:</strong>
-            ${session.cooldown.map((c) => `${c.name} (${c.sets}x${c.reps})`).join(' &bull; ')}
+            ${(session.cooldown || []).map((c) => `${escapeHtml(c.name)} (${escapeHtml(c.sets)}x${escapeHtml(c.reps)})`).join(' &bull; ')}
           </div>
         `
             : ''
@@ -606,7 +699,7 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
         Riferimenti Scientifici e Pubblicazioni Peer-Reviewed:
       </div>
       <div class="bib-grid">
-        ${cleanedCitations.map((c) => `<div>&bull; ${c}</div>`).join('')}
+        ${cleanedCitations.map((c) => `<div>&bull; ${escapeHtml(c)}</div>`).join('')}
       </div>
     </div>
   `
@@ -615,31 +708,8 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
 
   <div class="dossier-footer">
     <div>T7 Sports Analytics Platform &bull; Documento generato ad uso professionale del preparatore atletico e chinesiologo.</div>
-    <div>${formattedDate}</div>
+    <div>${safeFormattedDate}</div>
   </div>
-
-  <script>
-    function triggerPrintNow() {
-      window.focus();
-      try {
-        window.print();
-      } catch (e) {
-        console.warn('Auto-print prompt error:', e);
-      }
-    }
-
-    // Esegui la stampa in automatico dopo che il DOM e i font sono pronti (gestione readyState per popup)
-    if (document.readyState === 'complete' || document.readyState === 'interactive') {
-      setTimeout(triggerPrintNow, 300);
-    } else {
-      window.addEventListener('DOMContentLoaded', function() {
-        setTimeout(triggerPrintNow, 300);
-      });
-      window.addEventListener('load', function() {
-        setTimeout(triggerPrintNow, 300);
-      });
-    }
-  </script>
 </body>
 </html>`;
 }
@@ -647,31 +717,41 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
 /**
  * Attiva la stampa della scheda corrente generando una finestra standalone
  * formattata con impaginazione A4 pura e layout tabellare multi-fase.
+ * Utilizza il flag di guardia hasPrinted per garantire che print() venga invocato
+ * una sola volta tra l'evento onload e il fallback setTimeout.
  *
  * @param program - Oggetto WorkoutProgram generato
  */
 export function printWorkoutProgram(program: WorkoutProgram): void {
   const html = buildPrintDossierHtml(program);
-  const printWindow = window.open('', '_blank', 'width=1020,height=850');
+  const printWindow = window.open('', '_blank', POPUP_WINDOW_FEATURES);
 
   if (!printWindow) {
-    // Fallback: se la popup e bloccata dal browser, stampa la pagina attiva
+    // Fallback: se la popup e bloccata dal browser, stampa la pagina attiva una sola volta
     window.print();
     return;
   }
 
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
-  printWindow.focus();
-
-  // Fallback trigger da contesto chiamante per browser che inibiscono script inline in popup document.write
-  setTimeout(() => {
+  let hasPrinted = false;
+  const triggerSinglePrint = (): void => {
+    if (hasPrinted) {
+      return;
+    }
+    hasPrinted = true;
     try {
       printWindow.focus();
       printWindow.print();
     } catch {
-      // Ignorato se la finestra e gia stata chiusa o ha gia avviato la stampa
+      // Ignorato se la finestra e gia stata chiusa dall'utente
     }
-  }, 400);
+  };
+
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.onload = triggerSinglePrint;
+  printWindow.document.close();
+  printWindow.focus();
+
+  // Fallback per i browser in cui document.write su about:blank non emette un nuovo evento load
+  setTimeout(triggerSinglePrint, FALLBACK_PRINT_DELAY_MS);
 }

@@ -72,6 +72,12 @@ const INITIAL_FORM_DATA: AthleteFormData = {
   daysPerWeek: 3
 };
 
+/**
+ * Custom hook React per la gestione reattiva del Workout Wizard, delle condizioni cliniche
+ * selezionate, del profilo di rischio e della generazione del macrociclo sicuro.
+ *
+ * @returns Stato del form, condizioni cliniche, profilo di rischio e azioni di generazione programma
+ */
 export function useWorkoutWizard(): UseWorkoutWizardReturn {
   const [formData, setFormData] = useState<AthleteFormData>(INITIAL_FORM_DATA);
   const [selectedConditionIds, setSelectedConditionIds] = useState<string[]>([]);
@@ -86,7 +92,8 @@ export function useWorkoutWizard(): UseWorkoutWizardReturn {
         weeks: INITIAL_FORM_DATA.durationWeeks,
         days: INITIAL_FORM_DATA.daysPerWeek
       },
-      analyzeRiskProfile([])
+      analyzeRiskProfile([]),
+      []
     );
   });
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -181,12 +188,12 @@ export function useWorkoutWizard(): UseWorkoutWizardReturn {
     return PERIODIZATION_DETAILS[periodizationMethod];
   }, [periodizationMethod]);
 
-  // Generazione del programma
+  // Generazione del programma con propagazione rigorosa delle patologie selezionate
   const generateProgram = useCallback(() => {
     setIsGenerating(true);
 
     const effectivePatientType =
-      selectedConditionIds.length > 0 || formData.patientType === 'Clinico' || formData.patientType === 'Clinico_Anziano'
+      selectedConditions.length > 0 || formData.patientType === 'Clinico' || formData.patientType === 'Clinico_Anziano'
         ? 'Clinico'
         : formData.patientType;
 
@@ -200,12 +207,13 @@ export function useWorkoutWizard(): UseWorkoutWizardReturn {
         weeks: formData.durationWeeks,
         days: formData.daysPerWeek
       },
-      riskProfile
+      riskProfile,
+      selectedConditions
     );
 
     setProgram(generated);
     setIsGenerating(false);
-  }, [formData, riskProfile, selectedConditionIds.length]);
+  }, [formData, riskProfile, selectedConditions]);
 
   const resetProgram = useCallback(() => {
     setProgram(null);

@@ -18,6 +18,14 @@ import { sanitizeNumeric } from './metrology-guard';
 /** Locale italiano standard per formattazione numerica con virgola decimale */
 export const LOCALE_IT = 'it-IT';
 
+/** Modalita di raggruppamento ES2023 conforme alla tipografia italiana (4 cifre senza punto, >= 5 cifre con punto) */
+const ITALIAN_GROUPING_MODE = 'min2' as const;
+
+/** Estensione ES2023 di Intl.NumberFormatOptions per supportare useGrouping: 'min2' sotto lib ES2022 */
+interface ExtendedNumberFormatOptions extends Omit<Intl.NumberFormatOptions, 'useGrouping'> {
+  useGrouping?: boolean | 'auto' | 'always' | 'min2';
+}
+
 /** Limiti di precisione decimale supportati dalla cache Intl.NumberFormat */
 export const MIN_FORMAT_DECIMALS = 0;
 export const MAX_FORMAT_DECIMALS = 6;
@@ -65,14 +73,21 @@ export const PLACEHOLDER_CALIBRATING = 'CALIBRATING';
 
 /**
  * Crea un formattatore Intl.NumberFormat con precisione fissa per il locale italiano.
+ * Imposta in modo esplicito il raggruppamento ES2023 ('min2') conforme allo standard tipografico italiano
+ * per garantire output deterministico tra diverse versioni ICU/CLDR di Node.js e browser:
+ * - numeri a 4 cifre (< 10000) senza separatore (es. 2450 -> "2450");
+ * - numeri a 5+ cifre (>= 10000) con separatore delle migliaia (es. 12400 -> "12.400,0").
+ *
  * @param fractionDigits Numero esatto di cifre decimali richieste
- * @returns Istanza Intl.NumberFormat configurata
+ * @returns Istanza Intl.NumberFormat configurata con raggruppamento 'min2'
  */
 function createFixedItFormatter(fractionDigits: number): Intl.NumberFormat {
-  return new Intl.NumberFormat(LOCALE_IT, {
+  const options: ExtendedNumberFormatOptions = {
+    useGrouping: ITALIAN_GROUPING_MODE,
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
-  });
+  };
+  return new Intl.NumberFormat(LOCALE_IT, options as Intl.NumberFormatOptions);
 }
 
 export const FORMATTER_DECIMAL_0 = createFixedItFormatter(0);
@@ -175,8 +190,8 @@ export function formatNumericValue(
  * Formatta un valore di Forza in Newton (N) con precisione intera costante (0 decimali)
  * per azzerare il jitter tipografico durante streaming a 60-120 fps.
  * Supporta valori negativi per forze di taglio orizzontali.
- * Nota it-IT: i valori a 4 cifre (es. 2450) non usano separatore migliaia ("2450\u202FN"),
- * mentre da 5 cifre usano il punto ("12.450\u202FN").
+ * Applica il raggruppamento italiano 'min2' in modo deterministico tra versioni ICU/CLDR
+ * (es. 2450 -> "2450\u202FN"; valori >= 10000 con separatore delle migliaia).
  *
  * @param n Valore della forza in Newton
  * @returns Stringa con unita (es. "2450\u202FN" o "--\u202FN")

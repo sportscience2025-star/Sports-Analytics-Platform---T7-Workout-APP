@@ -12,6 +12,17 @@
  */
 
 import type { PairedTTestResult, RSIDecomposition } from '../types/pap';
+import { SIGNIFICANCE_ALPHA, SQRT_TWO, Z_SCORE_95 } from './pap-stats-engine';
+
+const DEFAULT_COACH_ATHLETE_AGE = 22;
+const DEFAULT_COACH_BODY_MASS_KG = 75;
+const DEFAULT_FALLBACK_MDC95_CM = 1.5;
+const FALLBACK_DELTA_PERCENT_THRESHOLD = 5.0;
+const FATIGUE_COMPONENT_DOMINANCE_PCT = 40;
+const HEAVY_MASS_RECOVERY_CUTOFF_KG = 85;
+const SENIOR_AGE_RECOVERY_CUTOFF = 30;
+const LIGHT_MASS_RECOVERY_CUTOFF_KG = 68;
+const YOUNG_AGE_RECOVERY_CUTOFF = 25;
 
 export type PAPDiagnosis =
   | 'POTENZIAMENTO_REALE'
@@ -57,26 +68,42 @@ export function evaluatePAPCoachState(input: CoachEvaluationInput): CoachPrescri
     rsiDecomposition,
     meanPreHeightCm,
     meanPostHeightCm,
-    athleteAge = 22,
-    bodyMassKg = 75,
+    athleteAge = DEFAULT_COACH_ATHLETE_AGE,
+    bodyMassKg = DEFAULT_COACH_BODY_MASS_KG,
   } = input;
 
-  const deltaPct = meanPreHeightCm > 0
-    ? ((meanPostHeightCm - meanPreHeightCm) / meanPreHeightCm) * 100
+  const safePreHeight = Number.isFinite(meanPreHeightCm) && meanPreHeightCm > 0 ? meanPreHeightCm : 0;
+  const safePostHeight = Number.isFinite(meanPostHeightCm) && meanPostHeightCm >= 0 ? meanPostHeightCm : 0;
+  const safeAge = Number.isFinite(athleteAge) && athleteAge > 0 ? athleteAge : DEFAULT_COACH_ATHLETE_AGE;
+  const safeMassKg = Number.isFinite(bodyMassKg) && bodyMassKg > 0 ? bodyMassKg : DEFAULT_COACH_BODY_MASS_KG;
+
+  const deltaPct = safePreHeight > 0
+    ? ((safePostHeight - safePreHeight) / safePreHeight) * 100
     : 0;
 
-  const meanDifference = tTest.meanDifference ?? tTest.meanDiff ?? 0;
-  const mdc95 = tTest.mdc95 ?? (tTest.sdDiff > 0 ? parseFloat((1.96 * Math.SQRT2 * (tTest.sdDiff / Math.sqrt(Math.max(1, tTest.df + 1)))).toFixed(2)) : 1.5);
+  const rawMeanDiff = tTest.meanDifference ?? tTest.meanDiff ?? 0;
+  const meanDifference = Number.isFinite(rawMeanDiff) ? rawMeanDiff : 0;
+  const safeSdDiff = Number.isFinite(tTest.sdDiff) && tTest.sdDiff > 0 ? tTest.sdDiff : 0;
+  const safeDf = Number.isFinite(tTest.df) && tTest.df >= 0 ? tTest.df : 0;
+  const computedMdc =
+    safeSdDiff > 0
+      ? parseFloat((Z_SCORE_95 * SQRT_TWO * (safeSdDiff / Math.sqrt(Math.max(1, safeDf + 1)))).toFixed(2))
+      : DEFAULT_FALLBACK_MDC95_CM;
+  const mdc95 =
+    tTest.mdc95 !== undefined && Number.isFinite(tTest.mdc95) && tTest.mdc95 >= 0
+      ? tTest.mdc95
+      : computedMdc;
 
-  const isStatisticallySignificant = tTest.isSignificant && tTest.pValue < 0.05;
+  const isStatisticallySignificant =
+    Boolean(tTest.isSignificant) && Number.isFinite(tTest.pValue) && tTest.pValue < SIGNIFICANCE_ALPHA;
   const isAboveMDC = Math.abs(meanDifference) >= mdc95;
 
   let diagnosis: PAPDiagnosis = 'INVARIATO_RUMORE';
   if (isStatisticallySignificant && isAboveMDC) {
     diagnosis = deltaPct > 0 ? 'POTENZIAMENTO_REALE' : 'FATICA_REALE';
-  } else if (deltaPct > 5.0 && meanDifference > 0) {
+  } else if (deltaPct > FALLBACK_DELTA_PERCENT_THRESHOLD && meanDifference > 0) {
     diagnosis = 'POTENZIAMENTO_REALE';
-  } else if (deltaPct < -5.0 && meanDifference < 0) {
+  } else if (deltaPct < -FALLBACK_DELTA_PERCENT_THRESHOLD && meanDifference < 0) {
     diagnosis = 'FATICA_REALE';
   }
 
@@ -86,9 +113,9 @@ export function evaluatePAPCoachState(input: CoachEvaluationInput): CoachPrescri
     if (rsiDecomposition) {
       const stiffnessDeficit = rsiDecomposition.stiffnessDeficitPct ?? (rsiDecomposition.deltaTcPct > 0 ? rsiDecomposition.deltaTcPct : 0);
       const contractileFatigue = rsiDecomposition.contractileFatiguePct ?? (rsiDecomposition.deltaHeightPct < 0 ? Math.abs(rsiDecomposition.deltaHeightPct) : 0);
-      if (rsiDecomposition.mechanism === 'Fatica da stiffness' || stiffnessDeficit > 40) {
+      if (rsiDecomposition.mechanism === 'Fatica da stiffness' || stiffnessDeficit > FATIGUE_COMPONENT_DOMINANCE_PCT) {
         fatigueType = 'FATICA_REATTIVA_STIFFNESS';
-      } else if (rsiDecomposition.mechanism === 'Fatica contrattile' || contractileFatigue > 40) {
+      } else if (rsiDecomposition.mechanism === 'Fatica contrattile' || contractileFatigue > FATIGUE_COMPONENT_DOMINANCE_PCT) {
         fatigueType = 'FATICA_CONCENTRICA';
       } else {
         fatigueType = 'FATICA_AMMORTIZZATIVA';
@@ -100,9 +127,9 @@ export function evaluatePAPCoachState(input: CoachEvaluationInput): CoachPrescri
 
   // Finestra di recupero consigliata
   let optimalRecoveryMinutes: [number, number] = [8, 12];
-  if (bodyMassKg > 85 || athleteAge > 30) {
+  if (safeMassKg > HEAVY_MASS_RECOVERY_CUTOFF_KG || safeAge > SENIOR_AGE_RECOVERY_CUTOFF) {
     optimalRecoveryMinutes = [12, 16];
-  } else if (bodyMassKg < 68 && athleteAge < 25) {
+  } else if (safeMassKg < LIGHT_MASS_RECOVERY_CUTOFF_KG && safeAge < YOUNG_AGE_RECOVERY_CUTOFF) {
     optimalRecoveryMinutes = [6, 10];
   }
 

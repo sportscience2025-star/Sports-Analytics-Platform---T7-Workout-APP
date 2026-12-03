@@ -237,6 +237,8 @@ export type Milliseconds = Brand<number, 'Milliseconds'>;
 export type Seconds = Brand<number, 'Seconds'>;
 
 export const STANDARD_GRAVITY_MPS2 = 9.80665;
+export const CM_PER_METER = 100;
+export const MS_PER_SECOND = 1000;
 export const MIN_VALID_LOAD_KG = 0.0;
 export const MAX_VALID_LOAD_KG = 1000.0;
 export const MIN_VALID_VELOCITY_MPS = 0.0;

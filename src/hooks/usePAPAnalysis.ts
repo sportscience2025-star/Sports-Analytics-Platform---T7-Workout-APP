@@ -9,6 +9,7 @@
  */
 
 import { useState, useMemo, useCallback } from 'react';
+import { CM_PER_METER, MS_PER_SECOND } from '../types/physics';
 import type {
   NeuromuscularProfileResult,
   PotentiationResponse,
@@ -18,8 +19,10 @@ import {
   computeNeuromuscularProfile,
   computeRelativePowerWkg,
   calculatePotentiationResponse,
-  calculateTwoSampleTTest
+  calculateTwoSampleTTest,
+  calculateHedgesG
 } from '../physics/pap-stats-engine';
+import { calculateRSISi } from '../physics/physics-engine';
 
 export interface UsePAPAnalysisReturn {
   // Input profilazione basale
@@ -56,6 +59,11 @@ export interface UsePAPAnalysisReturn {
   loadPresetFatigue: () => void;
 }
 
+/**
+ * Custom Hook per la gestione dello stato e dei calcoli biomeccanici della suite PAP e Salto Verticale.
+ *
+ * @returns Oggetto UsePAPAnalysisReturn con input, metriche SI/statistiche (incluso Cohen's d) e preset.
+ */
 export function usePAPAnalysis(): UsePAPAnalysisReturn {
   // Parametri salto singolo e profilo
   const [sjHeight, setSjHeight] = useState<number>(34.0);
@@ -80,26 +88,38 @@ export function usePAPAnalysis(): UsePAPAnalysisReturn {
 
   // Reactive Strength Index (RSI = altezza volo m / tempo contatto s)
   const rsiValue = useMemo<number>(() => {
-    if (contactTimeMs <= 0 || cmjHeight <= 0) return 0;
-    const heightM = cmjHeight / 100.0;
-    const tcSec = contactTimeMs / 1000.0;
-    return parseFloat((heightM / tcSec).toFixed(2));
+    if (
+      !Number.isFinite(contactTimeMs) ||
+      contactTimeMs <= 0 ||
+      !Number.isFinite(cmjHeight) ||
+      cmjHeight <= 0
+    ) {
+      return 0;
+    }
+    const heightM = cmjHeight / CM_PER_METER;
+    const tcSec = contactTimeMs / MS_PER_SECOND;
+    return parseFloat(calculateRSISi(heightM, tcSec).toFixed(2));
   }, [cmjHeight, contactTimeMs]);
 
-  // Media delle serie e Risultato Potenziamento PAP
+  // Media delle serie e Risultato Potenziamento PAP (con pooledSD per calcolo Cohen's d)
   const meanBaseline = useMemo<number>(() => {
-    if (baselineJumps.length === 0) return 0;
-    return parseFloat((baselineJumps.reduce((a, b) => a + b, 0) / baselineJumps.length).toFixed(2));
+    const valid = baselineJumps.filter((v) => Number.isFinite(v) && v > 0);
+    if (valid.length === 0) return 0;
+    return parseFloat((valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(2));
   }, [baselineJumps]);
 
   const meanPost = useMemo<number>(() => {
-    if (postJumps.length === 0) return 0;
-    return parseFloat((postJumps.reduce((a, b) => a + b, 0) / postJumps.length).toFixed(2));
+    const valid = postJumps.filter((v) => Number.isFinite(v) && v > 0);
+    if (valid.length === 0) return 0;
+    return parseFloat((valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(2));
   }, [postJumps]);
 
   const potentiationResult = useMemo<PotentiationResponse>(() => {
-    return calculatePotentiationResponse(meanBaseline, meanPost);
-  }, [meanBaseline, meanPost]);
+    const hedges = calculateHedgesG(baselineJumps, postJumps);
+    return calculatePotentiationResponse(meanBaseline, meanPost, {
+      pooledSD: hedges.pooledSD > 0 ? hedges.pooledSD : undefined
+    });
+  }, [meanBaseline, meanPost, baselineJumps, postJumps]);
 
   // Statistica inferenziale t-test
   const twoSampleTTest = useMemo<TwoSampleTTestResult>(() => {
@@ -108,11 +128,11 @@ export function usePAPAnalysis(): UsePAPAnalysisReturn {
 
   // Operazioni su vettori PAP
   const addBaselineJump = useCallback((h: number) => {
-    if (h > 0) setBaselineJumps((prev) => [...prev, h]);
+    if (Number.isFinite(h) && h > 0) setBaselineJumps((prev) => [...prev, h]);
   }, []);
 
   const addPostJump = useCallback((h: number) => {
-    if (h > 0) setPostJumps((prev) => [...prev, h]);
+    if (Number.isFinite(h) && h > 0) setPostJumps((prev) => [...prev, h]);
   }, []);
 
   const removeBaselineJump = useCallback((idx: number) => {

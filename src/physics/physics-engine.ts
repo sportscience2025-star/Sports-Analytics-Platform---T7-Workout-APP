@@ -10,30 +10,37 @@
  * - Normalizzazione 1RM: plain object `OneRMResult` senza boxed `new Number()`.
  */
 
-import type {
-  LoadVelocityPoint,
-  LinearRegressionResult,
-  QuadraticRegressionResult,
-  HybridRegressionResult,
-  OneRMResult,
-  ResidualPoint,
-  BryanMannZoneRow,
-  VBTProgressionItem,
-  VBTAnalysisResult,
-  LoadVelocityTableRow,
-  VelocityStepTableRow
+import {
+  STANDARD_GRAVITY_MPS2,
+  CM_PER_METER,
+  MS_PER_SECOND,
+  type LoadVelocityPoint,
+  type LinearRegressionResult,
+  type QuadraticRegressionResult,
+  type HybridRegressionResult,
+  type OneRMResult,
+  type ResidualPoint,
+  type BryanMannZoneRow,
+  type VBTProgressionItem,
+  type VBTAnalysisResult,
+  type LoadVelocityTableRow,
+  type VelocityStepTableRow
 } from '../types/physics';
+
+export { STANDARD_GRAVITY_MPS2, CM_PER_METER, MS_PER_SECOND };
 
 // ============================================================================
 // COSTANTI BIOMECCANICHE E METROLOGICHE
 // ============================================================================
 
-export const GRAVITY_MPS2 = 9.81;
+/** @deprecated Utilizzare STANDARD_GRAVITY_MPS2 (9.80665 m/s²) per coerenza SI. */
+export const GRAVITY_MPS2 = STANDARD_GRAVITY_MPS2;
 export const DEFAULT_MVT = 0.30;
 export const MIN_POINTS_LINEAR = 2;
 export const MIN_POINTS_QUAD = 3;
 export const MIN_POINTS_IQR = 4;
 export const MIN_POINTS_MAD = 4;
+export const MIN_POINTS_OUTLIER_LINEAR = 5;
 export const IQR_MULTIPLIER = 1.5;
 export const MAD_MOD_Z_THRESHOLD = 2.5;
 export const MAD_NORMAL_SCALE = 0.6745;
@@ -41,6 +48,7 @@ export const COLLINEAR_EPSILON = 1e-9;
 export const ZERO_SLOPE_EPSILON = 1e-4;
 export const ZERO_TOLERANCE = 1e-6;
 export const QUAD_C2_EPSILON = 1e-7;
+export const QUAD_PHYSICAL_C2_MAX = 0.0001;
 export const R2_EXCELLENT = 0.98;
 export const R2_GREAT = 0.95;
 export const R2_GOOD = 0.90;
@@ -53,6 +61,21 @@ export const RSI_LOW_THRESHOLD = 1.5;
 export const RSI_MODERATE_THRESHOLD = 2.0;
 export const RSI_HIGH_THRESHOLD = 2.5;
 export const JUMP_HEIGHT_UNIT_CONVERSION_THRESHOLD = 3.0;
+export const MAX_PROGRESSION_WEEKS = 52;
+export const DEFAULT_PROGRESSION_WEEKS = 4;
+export const MIN_CLAMPED_VELOCITY_MPS = 0.05;
+export const DEFAULT_SEE_FALLBACK = 0.01;
+export const DEFAULT_N_FALLBACK = 5;
+export const DEFAULT_MEAN_V_FALLBACK = 0.60;
+export const DEFAULT_SSVV_FALLBACK = 0.10;
+export const MIN_EFFECTIVE_SLOPE = 1e-5;
+export const LARGE_DF_THRESHOLD = 30;
+export const Z_SCORE_95_LARGE_DF = 1.96;
+
+export const QUALITY_LABEL_EXCELLENT = 'ECCELLENTE';
+export const QUALITY_LABEL_GOOD = 'BUONO';
+export const QUALITY_LABEL_ACCEPTABLE = 'ACCETTABILE';
+export const QUALITY_LABEL_POOR = 'SCARSO';
 
 // Tabella t-Student critica a due code (alfa = 0.05) per gradi di libertà da 1 a 10
 const STUDENT_T_TABLE_95: Readonly<Record<number, number>> = {
@@ -78,8 +101,10 @@ const STUDENT_T_TABLE_95: Readonly<Record<number, number>> = {
  * @returns Valore mediano dell'array o 0 se vuoto.
  */
 export function calculateMedian(arr: number[]): number {
-  if (!arr || arr.length === 0) return 0;
-  const sorted = [...arr].sort((a, b) => a - b);
+  if (!Array.isArray(arr) || arr.length === 0) return 0;
+  const finiteValues = arr.filter((v) => typeof v === 'number' && Number.isFinite(v));
+  if (finiteValues.length === 0) return 0;
+  const sorted = [...finiteValues].sort((a, b) => a - b);
   const len = sorted.length;
   const mid = Math.floor(len / 2);
   return len % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
@@ -223,6 +248,7 @@ function findEmpiricalPmaxLoad(data: LoadVelocityPoint[], slope: number, interce
   const loads = data.map((d) => d.load);
   const minLoad = loads.reduce((a, b) => Math.min(a, b), Infinity);
   const maxLoad = loads.reduce((a, b) => Math.max(a, b), -Infinity);
+  if (!Number.isFinite(minLoad) || !Number.isFinite(maxLoad)) return 0;
   let maxP = 0;
   let bestLoad = (minLoad + maxLoad) / 2;
   const step = Math.max(0.1, (maxLoad - minLoad) / 500);
@@ -230,7 +256,7 @@ function findEmpiricalPmaxLoad(data: LoadVelocityPoint[], slope: number, interce
   for (let L = minLoad; L <= maxLoad; L += step) {
     const V = slope * L + intercept;
     if (V <= 0) break;
-    const P = L * GRAVITY_MPS2 * V;
+    const P = L * STANDARD_GRAVITY_MPS2 * V;
     if (P > maxP) {
       maxP = P;
       bestLoad = L;
@@ -258,6 +284,7 @@ function findEmpiricalPmaxLoadQuad(
   const loads = data.map((d) => d.load);
   const minLoad = loads.reduce((a, b) => Math.min(a, b), Infinity);
   const maxLoad = loads.reduce((a, b) => Math.max(a, b), -Infinity);
+  if (!Number.isFinite(minLoad) || !Number.isFinite(maxLoad)) return 0;
   let maxP = 0;
   let bestLoad = (minLoad + maxLoad) / 2;
   const step = Math.max(0.1, (maxLoad - minLoad) / 500);
@@ -265,7 +292,7 @@ function findEmpiricalPmaxLoadQuad(
   for (let L = minLoad; L <= maxLoad; L += step) {
     const V = c2 * L * L + c1 * L + c0;
     if (V <= 0) break;
-    const P = L * GRAVITY_MPS2 * V;
+    const P = L * STANDARD_GRAVITY_MPS2 * V;
     if (P > maxP) {
       maxP = P;
       bestLoad = L;
@@ -275,54 +302,79 @@ function findEmpiricalPmaxLoadQuad(
   return bestLoad;
 }
 
+/**
+ * Filtra un array di punti Carico-Velocità preservando solo i record con numeri finiti.
+ *
+ * @param data - Array di punti Carico-Velocità grezzi.
+ * @returns Array contenente solo punti con load e velocity finiti.
+ */
+function filterValidLoadVelocityPoints(data: LoadVelocityPoint[]): LoadVelocityPoint[] {
+  if (!Array.isArray(data)) return [];
+  return data.filter(
+    (pt) =>
+      pt !== null &&
+      pt !== undefined &&
+      typeof pt.load === 'number' &&
+      Number.isFinite(pt.load) &&
+      typeof pt.velocity === 'number' &&
+      Number.isFinite(pt.velocity)
+  );
+}
+
+/**
+ * Classifica la bontà di adattamento (R² o R² corretto) con etichette italiane in maiuscolo prive di emoji.
+ *
+ * @param r2Metric - Valore di R² o R² corretto compreso in [0, 1].
+ * @returns Etichetta qualitativa ('ECCELLENTE' | 'BUONO' | 'ACCETTABILE' | 'SCARSO').
+ */
+function classifyRegressionQuality(r2Metric: number): string {
+  if (!Number.isFinite(r2Metric)) return QUALITY_LABEL_POOR;
+  if (r2Metric >= R2_EXCELLENT) return QUALITY_LABEL_EXCELLENT;
+  if (r2Metric >= R2_GOOD) return QUALITY_LABEL_GOOD;
+  if (r2Metric >= R2_ACCEPTABLE) return QUALITY_LABEL_ACCEPTABLE;
+  return QUALITY_LABEL_POOR;
+}
+
+/**
+ * Formatta l'indicazione di sbilanciamento Forza-Velocità (SFVP%) senza frecce o simboli decorativi.
+ *
+ * @param sfvp - Scostamento percentuale del profilo Forza-Velocità.
+ * @returns Stringa descrittiva dell'orientamento biomeccanico.
+ */
+function formatForceVelocityBias(sfvp: number): string {
+  const safeSfvp = Number.isFinite(sfvp) ? sfvp : 0;
+  if (safeSfvp > SFVP_THRESHOLD) {
+    return `Orientato alla Forza (+${safeSfvp.toFixed(0)}%) - Lavorare sulla velocita/potenza`;
+  }
+  if (safeSfvp < -SFVP_THRESHOLD) {
+    return `Orientato alla Velocita (${safeSfvp.toFixed(0)}%) - Lavorare sulla forza massimale`;
+  }
+  return `Profilo Bilanciato (${safeSfvp.toFixed(0)}%) - Ottimale per la potenza`;
+}
+
 // ============================================================================
 // REGRESSIONE LINEARE E QUADRATICA VBT
 // ============================================================================
 
 /**
- * Calcola la regressione lineare per il profilo Carico-Velocità (F-V).
- * Modello: V = slope * L + intercept
- * - F0 = -intercept / slope (carico teorico a velocità zero)
- * - V0 = intercept (velocità teorica a carico zero)
- * - Pmax = F0_N * V0 / 4 (potenza teorica di picco)
+ * Esegue il fitting OLS lineare su un insieme di punti già validati e filtrati dagli outlier.
  *
- * @param data - Array di { load: kg, velocity: m/s }.
- * @returns Oggetto LinearRegressionResult o null se dati insufficienti.
+ * @param cleanData - Punti Carico-Velocità puliti (almeno MIN_POINTS_LINEAR).
+ * @param outlierCount - Numero esatto di outlier rimossi a monte.
+ * @returns Risultato LinearRegressionResult.
  */
-export function linearRegressionVBT(data: LoadVelocityPoint[]): LinearRegressionResult | null {
-  if (!data || data.length < MIN_POINTS_LINEAR) return null;
-
-  // Filtraggio valori non validi o non finiti
-  const validData = data.filter(
-    (pt) =>
-      typeof pt.load === 'number' &&
-      isFinite(pt.load) &&
-      typeof pt.velocity === 'number' &&
-      isFinite(pt.velocity)
-  );
-
-  if (validData.length < MIN_POINTS_LINEAR) return null;
-
-  // Rimozione outlier IQR metrologica sui residui per N >= 5
-  let cleanData = validData;
-  if (validData.length >= 5) {
-    cleanData = removeOutliersIQR(validData);
-    if (cleanData.length < 3) cleanData = validData;
-  }
-
+function fitLinearOLS(cleanData: LoadVelocityPoint[], outlierCount: number): LinearRegressionResult {
   const n = cleanData.length;
   let sumX = 0;
   let sumY = 0;
   let sumXY = 0;
   let sumXX = 0;
-  let sumYY = 0;
 
   for (const pt of cleanData) {
     sumX += pt.load;
     sumY += pt.velocity;
     sumXY += pt.load * pt.velocity;
     sumXX += pt.load * pt.load;
-    sumYY += pt.velocity * pt.velocity;
   }
 
   const denominator = n * sumXX - sumX * sumX;
@@ -343,11 +395,11 @@ export function linearRegressionVBT(data: LoadVelocityPoint[]): LinearRegression
       pmaxVelocity: 0,
       sfvp: 0,
       n,
-      outlierCount: data.length - n,
+      outlierCount,
       meanV: 0,
       ssVV: 0,
       equation: 'Dati insufficienti (carichi identici)',
-      qualityLabel: 'Profilo non valido',
+      qualityLabel: QUALITY_LABEL_POOR,
       fvBias: 'Non valutabile',
       residuals: [],
       predictVelocity: () => 0,
@@ -376,35 +428,22 @@ export function linearRegressionVBT(data: LoadVelocityPoint[]): LinearRegression
   }
 
   const rSquared = totalSS < 1e-12 ? 1 : Math.max(0, Math.min(1, 1 - residualSS / totalSS));
-  const see = n > 2 ? Math.sqrt(residualSS / (n - 2)) : 0;
+  const see = n > 2 ? Math.sqrt(Math.max(0, residualSS / (n - 2))) : 0;
 
-  // Parametri biomeccanici
+  // Parametri biomeccanici SI (Forza F0_N in Newton, Carico f0 in kg, Potenza Pmax in Watt)
   const v0 = intercept;
   const f0 = Math.abs(slope) > ZERO_TOLERANCE && intercept > ZERO_TOLERANCE ? -intercept / slope : 0;
-  const f0_N = f0 * GRAVITY_MPS2;
+  const f0_N = f0 * STANDARD_GRAVITY_MPS2;
   const pmax = f0_N > 0 && v0 > 0 ? (f0_N * v0) / 4 : 0;
   const pmaxLoad = f0 / 2;
   const pmaxVelocity = v0 / 2;
 
   const loadAtMaxPower = findEmpiricalPmaxLoad(cleanData, slope, intercept);
-  const sfvp = f0 > 0 ? ((loadAtMaxPower - pmaxLoad) / pmaxLoad) * 100 : 0;
+  let sfvp = pmaxLoad > ZERO_TOLERANCE ? ((loadAtMaxPower - pmaxLoad) / pmaxLoad) * 100 : 0;
+  if (!Number.isFinite(sfvp)) sfvp = 0;
 
-  let qualityLabel: string;
-  if (rSquared >= R2_EXCELLENT) qualityLabel = '⭐ Eccellente (R²≥0.98)';
-  else if (rSquared >= R2_GREAT) qualityLabel = '✅ Ottima (R²≥0.95)';
-  else if (rSquared >= R2_GOOD) qualityLabel = '⚠️ Buona (R²≥0.90)';
-  else if (rSquared >= R2_ACCEPTABLE) qualityLabel = '⚠️ Accettabile (R²≥0.80)';
-  else qualityLabel = '❌ Bassa (R²<0.80) – Rieseguire test';
-
-  let fvBias: string;
-  if (sfvp > SFVP_THRESHOLD) {
-    fvBias = `Orientato alla Forza (+${sfvp.toFixed(0)}%) → Lavorare sulla velocità/potenza`;
-  } else if (sfvp < -SFVP_THRESHOLD) {
-    fvBias = `Orientato alla Velocità (${sfvp.toFixed(0)}%) → Lavorare sulla forza massimale`;
-  } else {
-    fvBias = `Profilo Bilanciato (${sfvp.toFixed(0)}%) → Ottimale per la potenza`;
-  }
-
+  const qualityLabel = classifyRegressionQuality(rSquared);
+  const fvBias = formatForceVelocityBias(sfvp);
   const rSquaredAdj = n > 2 ? Math.max(0, 1 - ((1 - rSquared) * (n - 1)) / (n - 2)) : rSquared;
 
   return {
@@ -423,46 +462,62 @@ export function linearRegressionVBT(data: LoadVelocityPoint[]): LinearRegression
     pmaxVelocity,
     sfvp,
     n,
-    outlierCount: data.length - n,
+    outlierCount,
     meanV: yMean,
     ssVV: totalSS,
-    equation: `V = ${slope.toFixed(4)}·L + ${intercept.toFixed(4)}`,
+    equation: `V = ${slope.toFixed(4)}*L + ${intercept.toFixed(4)}`,
     qualityLabel,
     fvBias,
     residuals,
-    predictVelocity: (load: number): number => slope * load + intercept,
-    predictLoad: (vel: number): number => (Math.abs(slope) < COLLINEAR_EPSILON ? 0 : (vel - intercept) / slope)
+    predictVelocity: (load: number): number => (Number.isFinite(load) ? slope * load + intercept : 0),
+    predictLoad: (vel: number): number =>
+      !Number.isFinite(vel) || Math.abs(slope) < COLLINEAR_EPSILON ? 0 : (vel - intercept) / slope
   };
 }
 
 /**
- * Calcola la regressione polinomiale di 2° grado per il profilo Carico-Velocità.
- * Modello: V = c2 * L^2 + c1 * L + c0
+ * Calcola la regressione lineare per il profilo Carico-Velocità (F-V).
+ * Modello: V = slope * L + intercept
+ * - f0 = -intercept / slope (carico teorico a velocità zero L0 in kg)
+ * - f0_N = f0 * STANDARD_GRAVITY_MPS2 (forza teorica a velocità zero F0 in Newton)
+ * - v0 = intercept (velocità teorica a carico zero in m/s)
+ * - pmax = f0_N * v0 / 4 (potenza teorica di picco in Watt)
  *
- * @param data - Array di punti { load: kg, velocity: m/s }.
- * @returns Oggetto QuadraticRegressionResult o null se dati insufficienti.
+ * @param data - Array di { load: kg, velocity: m/s }.
+ * @returns Oggetto LinearRegressionResult o null se dati insufficienti.
  */
-export function quadraticRegressionVBT(data: LoadVelocityPoint[]): QuadraticRegressionResult | null {
-  if (!data || data.length < MIN_POINTS_QUAD) return null;
+export function linearRegressionVBT(data: LoadVelocityPoint[]): LinearRegressionResult | null {
+  if (!Array.isArray(data) || data.length < MIN_POINTS_LINEAR) return null;
 
-  const validData = data.filter(
-    (pt) =>
-      typeof pt.load === 'number' &&
-      isFinite(pt.load) &&
-      typeof pt.velocity === 'number' &&
-      isFinite(pt.velocity)
-  );
+  const validData = filterValidLoadVelocityPoints(data);
+  if (validData.length < MIN_POINTS_LINEAR) return null;
 
-  if (validData.length < MIN_POINTS_QUAD) return null;
-
+  // Rimozione singola outlier IQR sui residui preliminari OLS per N >= 5
   let cleanData = validData;
-  if (validData.length >= 4) {
-    cleanData = removeOutliersMAD(validData);
-    if (cleanData.length < 3) cleanData = validData;
+  if (validData.length >= MIN_POINTS_OUTLIER_LINEAR) {
+    const filtered = removeOutliersIQR(validData);
+    if (filtered.length >= MIN_POINTS_QUAD) {
+      cleanData = filtered;
+    }
   }
 
+  const outlierCount = validData.length - cleanData.length;
+  return fitLinearOLS(cleanData, outlierCount);
+}
+
+/**
+ * Esegue il fitting polinomiale di 2° grado su punti già validati e filtrati dagli outlier.
+ *
+ * @param cleanData - Punti Carico-Velocità puliti (almeno MIN_POINTS_QUAD).
+ * @param outlierCount - Numero esatto di outlier rimossi a monte.
+ * @returns Oggetto QuadraticRegressionResult o null se la matrice è singolare.
+ */
+function fitQuadraticOLS(
+  cleanData: LoadVelocityPoint[],
+  outlierCount: number
+): QuadraticRegressionResult | null {
   const n = cleanData.length;
-  let sL0 = n;
+  const sL0 = n;
   let sL1 = 0;
   let sL2 = 0;
   let sL3 = 0;
@@ -511,7 +566,7 @@ export function quadraticRegressionVBT(data: LoadVelocityPoint[]): QuadraticRegr
   const rSquared = totalSS < 1e-12 ? 1 : Math.max(0, Math.min(1, 1 - residualSS / totalSS));
   const p = 2;
   const rSquaredAdj = n > p + 1 ? Math.max(0, 1 - ((1 - rSquared) * (n - 1)) / (n - p - 1)) : rSquared;
-  const see = n > p + 1 ? Math.sqrt(residualSS / (n - p - 1)) : 0;
+  const see = n > p + 1 ? Math.sqrt(Math.max(0, residualSS / (n - p - 1))) : 0;
   const v0 = c0;
 
   let f0 = 0;
@@ -520,46 +575,34 @@ export function quadraticRegressionVBT(data: LoadVelocityPoint[]): QuadraticRegr
   } else {
     const disc = c1 * c1 - 4 * c2 * c0;
     if (disc >= 0) {
-      const root1 = (-c1 - Math.sqrt(disc)) / (2 * c2);
-      const root2 = (-c1 + Math.sqrt(disc)) / (2 * c2);
-      const validRoots = [root1, root2].filter((r) => r > 0);
+      const sqrtDisc = Math.sqrt(Math.max(0, disc));
+      const root1 = (-c1 - sqrtDisc) / (2 * c2);
+      const root2 = (-c1 + sqrtDisc) / (2 * c2);
+      const validRoots = [root1, root2].filter((r) => Number.isFinite(r) && r > 0);
       f0 = validRoots.length > 0 ? Math.min(...validRoots) : 0;
     }
   }
-  const f0_N = f0 * GRAVITY_MPS2;
+  const f0_N = f0 * STANDARD_GRAVITY_MPS2;
 
   let pmaxLoad = f0 > 0 ? f0 / 2 : 0;
   const pDisc = 4 * c1 * c1 - 12 * c2 * c0;
   if (Math.abs(c2) > QUAD_C2_EPSILON && pDisc >= 0) {
-    const pr1 = (-2 * c1 - Math.sqrt(pDisc)) / (6 * c2);
-    const pr2 = (-2 * c1 + Math.sqrt(pDisc)) / (6 * c2);
-    const validP = [pr1, pr2].filter((r) => r > 0 && r < (f0 || 1000));
+    const sqrtPDisc = Math.sqrt(Math.max(0, pDisc));
+    const pr1 = (-2 * c1 - sqrtPDisc) / (6 * c2);
+    const pr2 = (-2 * c1 + sqrtPDisc) / (6 * c2);
+    const validP = [pr1, pr2].filter((r) => Number.isFinite(r) && r > 0 && r < (f0 || 1000));
     if (validP.length > 0) pmaxLoad = validP[0];
   }
   const pmaxVel = c2 * pmaxLoad * pmaxLoad + c1 * pmaxLoad + c0;
-  const pmax = f0_N > 0 && pmaxVel > 0 ? pmaxLoad * GRAVITY_MPS2 * pmaxVel : 0;
+  const pmax = f0_N > 0 && pmaxVel > 0 ? pmaxLoad * STANDARD_GRAVITY_MPS2 * pmaxVel : 0;
 
   const loadAtMaxPower = findEmpiricalPmaxLoadQuad(cleanData, c2, c1, c0);
-  let sfvp = f0 > 0 ? ((loadAtMaxPower - pmaxLoad) / pmaxLoad) * 100 : 0;
+  let sfvp = pmaxLoad > ZERO_TOLERANCE ? ((loadAtMaxPower - pmaxLoad) / pmaxLoad) * 100 : 0;
   if (!Number.isFinite(sfvp)) sfvp = 0;
 
-  let qualityLabel: string;
-  if (rSquaredAdj >= R2_EXCELLENT) qualityLabel = '⭐ Eccellente (R²adj≥0.98)';
-  else if (rSquaredAdj >= R2_GREAT) qualityLabel = '✅ Ottima (R²adj≥0.95)';
-  else if (rSquaredAdj >= R2_GOOD) qualityLabel = '⚠️ Buona (R²adj≥0.90)';
-  else if (rSquaredAdj >= R2_ACCEPTABLE) qualityLabel = '⚠️ Accettabile (R²adj≥0.80)';
-  else qualityLabel = '❌ Bassa (R²adj<0.80) – Rieseguire test';
-
-  let fvBias: string;
-  if (sfvp > SFVP_THRESHOLD) {
-    fvBias = `Orientato alla Forza (+${sfvp.toFixed(0)}%) → Lavorare sulla velocità/potenza`;
-  } else if (sfvp < -SFVP_THRESHOLD) {
-    fvBias = `Orientato alla Velocità (${sfvp.toFixed(0)}%) → Lavorare sulla forza massimale`;
-  } else {
-    fvBias = `Profilo Bilanciato (${sfvp.toFixed(0)}%) → Ottimale per la potenza`;
-  }
-
-  const isPhysical = c2 <= 0.0001 && f0 > 0 && v0 > 0;
+  const qualityLabel = classifyRegressionQuality(rSquaredAdj);
+  const fvBias = formatForceVelocityBias(sfvp);
+  const isPhysical = c2 <= QUAD_PHYSICAL_C2_MAX && f0 > 0 && v0 > 0;
 
   return {
     modelType: 'quadratic',
@@ -577,57 +620,93 @@ export function quadraticRegressionVBT(data: LoadVelocityPoint[]): QuadraticRegr
     pmaxVelocity: pmaxVel,
     sfvp,
     n,
-    outlierCount: data.length - n,
+    outlierCount,
     meanV: yMean,
     ssVV: totalSS,
-    equation: `V = ${c2 >= 0 ? '+' : ''}${c2.toFixed(5)}·L² ${c1 >= 0 ? '+' : ''}${c1.toFixed(4)}·L + ${c0.toFixed(4)}`,
+    equation: `V = ${c2 >= 0 ? '+' : ''}${c2.toFixed(5)}*L^2 ${c1 >= 0 ? '+' : ''}${c1.toFixed(4)}*L + ${c0.toFixed(4)}`,
     qualityLabel,
     fvBias,
     residuals,
     isPhysical,
-    predictVelocity: (load: number): number => c2 * load * load + c1 * load + c0,
+    predictVelocity: (load: number): number =>
+      Number.isFinite(load) ? c2 * load * load + c1 * load + c0 : 0,
     predictLoad: (vel: number): number => {
+      if (!Number.isFinite(vel)) return 0;
       if (Math.abs(c2) < QUAD_C2_EPSILON) {
         return Math.abs(c1) < COLLINEAR_EPSILON ? 0 : (vel - c0) / c1;
       }
       const d = c1 * c1 - 4 * c2 * (c0 - vel);
       if (d < 0) return 0;
-      const r1 = (-c1 - Math.sqrt(d)) / (2 * c2);
-      const r2 = (-c1 + Math.sqrt(d)) / (2 * c2);
-      const valid = [r1, r2].filter((r) => r >= 0);
+      const sqrtD = Math.sqrt(Math.max(0, d));
+      const r1 = (-c1 - sqrtD) / (2 * c2);
+      const r2 = (-c1 + sqrtD) / (2 * c2);
+      const valid = [r1, r2].filter((r) => Number.isFinite(r) && r >= 0);
       return valid.length > 0 ? Math.min(...valid) : 0;
     }
   };
 }
 
 /**
+ * Calcola la regressione polinomiale di 2° grado per il profilo Carico-Velocità.
+ * Modello: V = c2 * L^2 + c1 * L + c0
+ *
+ * @param data - Array di punti { load: kg, velocity: m/s }.
+ * @returns Oggetto QuadraticRegressionResult o null se dati insufficienti.
+ */
+export function quadraticRegressionVBT(data: LoadVelocityPoint[]): QuadraticRegressionResult | null {
+  if (!Array.isArray(data) || data.length < MIN_POINTS_QUAD) return null;
+
+  const validData = filterValidLoadVelocityPoints(data);
+  if (validData.length < MIN_POINTS_QUAD) return null;
+
+  let cleanData = validData;
+  if (validData.length >= MIN_POINTS_MAD) {
+    const filtered = removeOutliersMAD(validData);
+    if (filtered.length >= MIN_POINTS_QUAD) {
+      cleanData = filtered;
+    }
+  }
+
+  const outlierCount = validData.length - cleanData.length;
+  return fitQuadraticOLS(cleanData, outlierCount);
+}
+
+/**
  * Seleziona automaticamente il modello di regressione ottimale (Lineare vs Quadratico)
  * in base al guadagno di R² corretto e alla plausibilità biomeccanica (Samozino 2014).
+ * Applica il filtraggio degli outlier una sola volta in modo coerente per entrambi i modelli.
  *
  * @param data - Array di punti { load, velocity }.
  * @returns Modello selezionato (LinearRegressionResult o QuadraticRegressionResult) o null.
  */
 export function autoSelectRegressionVBT(data: LoadVelocityPoint[]): HybridRegressionResult | null {
-  if (!data || data.length < MIN_POINTS_LINEAR) return null;
+  if (!Array.isArray(data) || data.length < MIN_POINTS_LINEAR) return null;
 
-  let cleanData = data;
-  if (data.length >= 4) {
-    cleanData = removeOutliersMAD(data);
-    if (cleanData.length < 3) cleanData = data;
+  const validData = filterValidLoadVelocityPoints(data);
+  if (validData.length < MIN_POINTS_LINEAR) return null;
+
+  // Filtraggio outlier eseguito una sola volta sui punti validi (evita doppia rimozione incoerente)
+  let cleanData = validData;
+  if (validData.length >= MIN_POINTS_MAD) {
+    const filtered = removeOutliersMAD(validData);
+    if (filtered.length >= MIN_POINTS_QUAD) {
+      cleanData = filtered;
+    }
   }
 
+  const outlierCount = validData.length - cleanData.length;
   const n = cleanData.length;
-  const linReg = linearRegressionVBT(cleanData);
+  const linReg = fitLinearOLS(cleanData, outlierCount);
 
-  if (n < 4 || !linReg) {
+  if (n < MIN_POINTS_MAD) {
     return linReg;
   }
 
-  const quadReg = quadraticRegressionVBT(cleanData);
+  const quadReg = fitQuadraticOLS(cleanData, outlierCount);
   if (!quadReg) return linReg;
 
   const r2Gain = quadReg.rSquaredAdj - linReg.rSquaredAdj;
-  const isPhysical = quadReg.coefficients.c2 <= 0.0001 && quadReg.f0 > 0 && quadReg.v0 > 0;
+  const isPhysical = quadReg.coefficients.c2 <= QUAD_PHYSICAL_C2_MAX && quadReg.f0 > 0 && quadReg.v0 > 0;
 
   if (r2Gain > QUAD_R2_GAIN_THRESHOLD && isPhysical) {
     return quadReg;
@@ -671,41 +750,51 @@ export function estimate1RM(
         : 0;
   const v0 = regression.v0 ?? regression.intercept ?? 0;
 
-  if (v0 <= 0 || mvt <= 0 || mvt >= v0) {
+  if (!Number.isFinite(v0) || !Number.isFinite(mvt) || v0 <= 0 || mvt <= 0 || mvt >= v0) {
     return emptyResult;
   }
 
   let est = 0;
   if (typeof regression.predictLoad === 'function') {
     est = Math.max(0, regression.predictLoad(mvt));
-  } else if (Math.abs(slope) > COLLINEAR_EPSILON) {
+  } else if (Number.isFinite(slope) && Math.abs(slope) > COLLINEAR_EPSILON) {
     est = Math.max(0, (mvt - v0) / slope);
   }
 
-  if (isNaN(est) || !isFinite(est) || est <= 0) {
+  if (!Number.isFinite(est) || est <= 0) {
     return emptyResult;
   }
 
-  const see = regression.see || 0.01;
-  const n = regression.n || 5;
-  const meanV = regression.meanV ?? 0.60;
-  const ssVV = regression.ssVV ?? 0.10;
+  const see = Number.isFinite(regression.see) && regression.see > 0 ? regression.see : DEFAULT_SEE_FALLBACK;
+  const n = Number.isFinite(regression.n) && regression.n > 0 ? regression.n : DEFAULT_N_FALLBACK;
+  const meanV =
+    regression.meanV !== undefined && Number.isFinite(regression.meanV)
+      ? regression.meanV
+      : DEFAULT_MEAN_V_FALLBACK;
+  const ssVV =
+    regression.ssVV !== undefined && Number.isFinite(regression.ssVV) && regression.ssVV > 0
+      ? regression.ssVV
+      : DEFAULT_SSVV_FALLBACK;
 
-  let effSlope = Math.abs(slope);
+  let effSlope = Number.isFinite(slope) ? Math.abs(slope) : 0;
   if (regression.modelType === 'quadratic' && regression.coefficients) {
     const { c2, c1 } = regression.coefficients;
-    effSlope = Math.abs(2 * c2 * est + c1) || effSlope;
+    const deriv = Math.abs(2 * c2 * est + c1);
+    if (Number.isFinite(deriv) && deriv > 0) {
+      effSlope = deriv;
+    }
   }
-  if (effSlope < 1e-5) effSlope = 1e-5;
+  if (effSlope < MIN_EFFECTIVE_SLOPE) effSlope = MIN_EFFECTIVE_SLOPE;
 
   const se1RM =
     (see / effSlope) *
-    Math.sqrt(1 + 1 / n + Math.pow(mvt - meanV, 2) / Math.max(1e-6, ssVV));
+    Math.sqrt(Math.max(0, 1 + 1 / n + Math.pow(mvt - meanV, 2) / Math.max(ZERO_TOLERANCE, ssVV)));
 
-  const df = Math.max(1, n - (regression.modelType === 'quadratic' ? 3 : 2));
-  const tCrit = STUDENT_T_TABLE_95[df] ?? (df > 30 ? 1.96 : 2.0 + 2.0 / df);
+  const df = Math.max(1, n - (regression.modelType === 'quadratic' ? MIN_POINTS_QUAD : MIN_POINTS_LINEAR));
+  const tCrit =
+    STUDENT_T_TABLE_95[df] ?? (df > LARGE_DF_THRESHOLD ? Z_SCORE_95_LARGE_DF : 2.0 + 2.0 / df);
 
-  const margin = tCrit * se1RM;
+  const margin = Number.isFinite(tCrit * se1RM) ? tCrit * se1RM : 0;
   const ci95Min = Math.max(0, est - margin);
   const ci95Max = est + margin;
 
@@ -734,7 +823,7 @@ export function generateLoadVelocityTable(
   oneRM: number,
   regression: HybridRegressionResult | null | undefined
 ): LoadVelocityTableRow[] {
-  if (!oneRM || oneRM <= 0 || !regression) return [];
+  if (!Number.isFinite(oneRM) || oneRM <= 0 || !regression) return [];
 
   const zones = [
     { pct: 0.30, zone: 'Potenza Balistica', color: '#06b6d4' },
@@ -757,8 +846,8 @@ export function generateLoadVelocityTable(
     const load5 = Math.round(loadRaw / 2.5) * 2.5;
     const load5kg = Math.round(loadRaw / 5) * 5;
     const vel = regression.predictVelocity(loadRaw);
-    const velClamped = Math.max(0, vel);
-    const forceN = loadRaw * GRAVITY_MPS2;
+    const velClamped = Number.isFinite(vel) ? Math.max(0, vel) : 0;
+    const forceN = loadRaw * STANDARD_GRAVITY_MPS2;
     const power = forceN * velClamped;
 
     return {
@@ -791,9 +880,9 @@ export function generateVelocityStepsTable(
 
   return velocities.map((vTarget) => {
     const rawVal = regression.predictLoad(vTarget);
-    const loadRaw = isNaN(rawVal) || !isFinite(rawVal) ? 0 : Math.max(0, rawVal);
+    const loadRaw = !Number.isFinite(rawVal) ? 0 : Math.max(0, rawVal);
     const load2_5kg = Math.round(loadRaw / 2.5) * 2.5;
-    const pct1RM = oneRM && oneRM > 0 ? (loadRaw / oneRM) * 100 : 0;
+    const pct1RM = Number.isFinite(oneRM) && oneRM > 0 ? (loadRaw / oneRM) * 100 : 0;
 
     return {
       velocity: vTarget.toFixed(1),
@@ -806,29 +895,37 @@ export function generateVelocityStepsTable(
 
 /**
  * Genera una progressione di allenamento settimanale basata su VBT.
+ * Limita il numero di settimane a (0, MAX_PROGRESSION_WEEKS] per prevenire allocazioni non finite.
  *
  * @param oneRM - 1RM stimato in kg.
  * @param regression - Modello di regressione per calcolare la velocità attesa.
- * @param weeks - Numero di settimane (default 4).
+ * @param weeks - Numero di settimane (default DEFAULT_PROGRESSION_WEEKS, massimo MAX_PROGRESSION_WEEKS).
  * @returns Array di elementi VBTProgressionItem.
  */
 export function generateVBTProgression(
   oneRM: number,
   regression: HybridRegressionResult | null | undefined,
-  weeks: number = 4
+  weeks: number = DEFAULT_PROGRESSION_WEEKS
 ): VBTProgressionItem[] {
-  const safeOneRM = isNaN(oneRM) || oneRM <= 0 ? 0 : oneRM;
+  if (!Number.isFinite(weeks) || weeks <= 0 || weeks > MAX_PROGRESSION_WEEKS) {
+    return [];
+  }
+
+  const safeWeeks = Math.floor(weeks);
+  if (safeWeeks <= 0) return [];
+
+  const safeOneRM = Number.isFinite(oneRM) && oneRM > 0 ? oneRM : 0;
   const progression: VBTProgressionItem[] = [];
   const percentages = [0.70, 0.75, 0.80, 0.85, 0.88, 0.90];
 
-  for (let i = 0; i < weeks; i++) {
+  for (let i = 0; i < safeWeeks; i++) {
     const targetPct = percentages[Math.min(i, percentages.length - 1)];
     const rawLoad = safeOneRM * targetPct;
     const roundedLoad = Math.floor(rawLoad / 5) * 5;
     let predictedVel = regression ? regression.predictVelocity(roundedLoad) : 0;
-    if (isNaN(predictedVel)) predictedVel = 0;
-    const clampedVel = Math.max(0.05, predictedVel);
-    const forceN = roundedLoad * GRAVITY_MPS2;
+    if (!Number.isFinite(predictedVel)) predictedVel = 0;
+    const clampedVel = Math.max(MIN_CLAMPED_VELOCITY_MPS, predictedVel);
+    const forceN = roundedLoad * STANDARD_GRAVITY_MPS2;
     const power = forceN * clampedVel;
 
     progression.push({
@@ -851,14 +948,14 @@ export function generateVBTProgression(
 // ============================================================================
 
 /**
- * Calcola la forza peso (Newton) = massa (kg) * g (m/s²).
+ * Calcola la forza peso (Newton) = massa (kg) * STANDARD_GRAVITY_MPS2 (m/s²).
  *
  * @param massKg - Massa in chilogrammi.
  * @returns Forza in Newton.
  */
 export function calculateForce(massKg: number): number {
-  if (typeof massKg !== 'number' || isNaN(massKg) || !isFinite(massKg) || massKg <= 0) return 0;
-  return massKg * GRAVITY_MPS2;
+  if (typeof massKg !== 'number' || !Number.isFinite(massKg) || massKg <= 0) return 0;
+  return massKg * STANDARD_GRAVITY_MPS2;
 }
 
 /**
@@ -869,7 +966,12 @@ export function calculateForce(massKg: number): number {
  * @returns Potenza in Watt.
  */
 export function calculatePower(forceN: number, velocityMs: number): number {
-  if (typeof forceN !== 'number' || typeof velocityMs !== 'number' || isNaN(forceN) || isNaN(velocityMs)) {
+  if (
+    typeof forceN !== 'number' ||
+    typeof velocityMs !== 'number' ||
+    !Number.isFinite(forceN) ||
+    !Number.isFinite(velocityMs)
+  ) {
     return 0;
   }
   return Math.max(0, forceN * velocityMs);
@@ -886,8 +988,8 @@ export function calculateEUR(cmjHeight: number, sjHeight: number): number {
   if (
     typeof cmjHeight !== 'number' ||
     typeof sjHeight !== 'number' ||
-    isNaN(cmjHeight) ||
-    isNaN(sjHeight) ||
+    !Number.isFinite(cmjHeight) ||
+    !Number.isFinite(sjHeight) ||
     cmjHeight <= 0 ||
     sjHeight <= 0
   ) {
@@ -897,26 +999,52 @@ export function calculateEUR(cmjHeight: number, sjHeight: number): number {
 }
 
 /**
- * Calcola il Reactive Strength Index (RSI) = altezza salto (m) / tempo contatto (s).
- * Riconosce automaticamente altezze in cm (se > 3.0) e le converte in metri.
+ * Calcola il Reactive Strength Index (RSI) in unità SI esplicite: altezza salto (m) / tempo contatto (s).
+ * Restituisce 0 se uno degli input non è finito o è <= 0.
  *
- * @param jumpHeight - Altezza salto (cm o m).
+ * @param jumpHeightM - Altezza del salto in metri (m).
+ * @param contactTimeSec - Tempo di contatto a terra in secondi (s).
+ * @returns Indice RSI in m/s (0 se input non validi).
+ */
+export function calculateRSISi(jumpHeightM: number, contactTimeSec: number): number {
+  if (
+    typeof jumpHeightM !== 'number' ||
+    typeof contactTimeSec !== 'number' ||
+    !Number.isFinite(jumpHeightM) ||
+    !Number.isFinite(contactTimeSec) ||
+    jumpHeightM <= 0 ||
+    contactTimeSec <= 0
+  ) {
+    return 0;
+  }
+  return jumpHeightM / contactTimeSec;
+}
+
+/**
+ * Calcola il Reactive Strength Index (RSI) = altezza salto (m) / tempo contatto (s).
+ * Riconosce automaticamente altezze in cm (se > JUMP_HEIGHT_UNIT_CONVERSION_THRESHOLD) e le converte in metri.
+ * Per chiamate con contratto SI rigoroso preferire {@link calculateRSISi}.
+ *
+ * @param jumpHeight - Altezza salto (cm se > 3.0, altrimenti m).
  * @param contactTime - Tempo di contatto (secondi).
- * @returns Indice RSI in m/s.
+ * @returns Indice RSI in m/s (0 se input non validi).
  */
 export function calculateRSI(jumpHeight: number, contactTime: number): number {
   if (
     typeof jumpHeight !== 'number' ||
     typeof contactTime !== 'number' ||
-    isNaN(jumpHeight) ||
-    isNaN(contactTime) ||
+    !Number.isFinite(jumpHeight) ||
+    !Number.isFinite(contactTime) ||
     jumpHeight <= 0 ||
     contactTime <= 0
   ) {
     return 0;
   }
-  const heightM = jumpHeight > JUMP_HEIGHT_UNIT_CONVERSION_THRESHOLD ? jumpHeight / 100 : jumpHeight;
-  return heightM / contactTime;
+  const heightM =
+    jumpHeight > JUMP_HEIGHT_UNIT_CONVERSION_THRESHOLD
+      ? jumpHeight / CM_PER_METER
+      : jumpHeight;
+  return calculateRSISi(heightM, contactTime);
 }
 
 /**
@@ -928,7 +1056,7 @@ export function calculateRSI(jumpHeight: number, contactTime: number): number {
  */
 export function evaluateJumpPerformance(eur: number, rsi: number): string {
   let eurEval = '';
-  if (!eur || eur <= 0) {
+  if (!Number.isFinite(eur) || eur <= 0) {
     eurEval = 'N/A (Dato EUR mancante)';
   } else if (eur < EUR_LOWER_THRESHOLD) {
     eurEval = `Dominanza Concentrica (EUR = ${eur.toFixed(4)}). L'atleta dipende principalmente dalla produzione di forza concentrica e non sfrutta adeguatamente il ciclo di allungamento-accorciamento (SSC). Suggerisce allenamento reattivo e pliometrico per migliorare lo stoccaggio di energia elastica.`;
@@ -939,7 +1067,7 @@ export function evaluateJumpPerformance(eur: number, rsi: number): string {
   }
 
   let rsiEval = '';
-  if (!rsi || rsi <= 0) {
+  if (!Number.isFinite(rsi) || rsi <= 0) {
     rsiEval = 'N/A (Dato RSI mancante)';
   } else if (rsi < RSI_LOW_THRESHOLD) {
     rsiEval = `Basso (RSI = ${rsi.toFixed(4)}). Capacità reattiva e rigidità muscolo-tendinea scarse. Focus su meccanica di atterraggio, pliometria a bassa intensità (pogo hops) e forza generale.`;
@@ -968,7 +1096,7 @@ export function generateBryanMannVBTTable(
   regression: HybridRegressionResult | null | undefined,
   exerciseName: string = ''
 ): BryanMannZoneRow[] {
-  if (typeof oneRM !== 'number' || isNaN(oneRM) || oneRM <= 0 || !regression) {
+  if (typeof oneRM !== 'number' || !Number.isFinite(oneRM) || oneRM <= 0 || !regression) {
     return [];
   }
 
@@ -1021,15 +1149,15 @@ export function generateBryanMannVBTTable(
 
   return zones.map((z) => {
     let loadRaw = oneRM * z.medianPct;
-    if (typeof loadRaw !== 'number' || isNaN(loadRaw) || !isFinite(loadRaw)) loadRaw = 0;
+    if (typeof loadRaw !== 'number' || !Number.isFinite(loadRaw)) loadRaw = 0;
 
     let load2_5kg = Math.round(loadRaw / 2.5) * 2.5;
-    if (typeof load2_5kg !== 'number' || isNaN(load2_5kg) || !isFinite(load2_5kg)) load2_5kg = 0;
+    if (typeof load2_5kg !== 'number' || !Number.isFinite(load2_5kg)) load2_5kg = 0;
 
     let velocity = 0;
     if (regression && typeof regression.predictVelocity === 'function') {
       const pv = regression.predictVelocity(load2_5kg);
-      if (typeof pv === 'number' && !isNaN(pv) && isFinite(pv)) {
+      if (typeof pv === 'number' && Number.isFinite(pv)) {
         velocity = Math.max(0, pv);
       }
     }
@@ -1071,7 +1199,8 @@ export function analyzeLoadVelocity(
   data: LoadVelocityPoint[],
   options: AnalyzeLoadVelocityOptions = {}
 ): VBTAnalysisResult | null {
-  const mvt = typeof options.mvt === 'number' ? options.mvt : DEFAULT_MVT;
+  const mvt =
+    typeof options.mvt === 'number' && Number.isFinite(options.mvt) ? options.mvt : DEFAULT_MVT;
   const regression = autoSelectRegressionVBT(data);
   if (!regression) return null;
 
@@ -1087,10 +1216,17 @@ export function analyzeLoadVelocity(
       (regression.coefficients ? regression.coefficients.c0 : 0),
     r2: regression.rSquared,
     rSquared: regression.rSquared,
+    r2Adj: regression.rSquaredAdj,
     f0: regression.f0,
+    f0_N: regression.f0_N,
     v0: regression.v0,
     pmax: regression.pmax,
+    pmaxLoad: regression.pmaxLoad,
+    pmaxVelocity: regression.pmaxVelocity,
     outlierCount: regression.outlierCount || 0,
+    see: regression.see,
+    equation: regression.equation,
+    qualityLabel: regression.qualityLabel,
     regression,
     rm1
   };
@@ -1115,6 +1251,7 @@ export class PhysicsEngine {
   static calculatePower = calculatePower;
   static calculateEUR = calculateEUR;
   static calculateRSI = calculateRSI;
+  static calculateRSISi = calculateRSISi;
   static evaluateJumpPerformance = evaluateJumpPerformance;
   static generateBryanMannVBTTable = generateBryanMannVBTTable;
   static analyzeLoadVelocity = analyzeLoadVelocity;

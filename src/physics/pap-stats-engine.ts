@@ -71,6 +71,14 @@ export const COHEN_D_TRIVIAL = 0.2;
 export const COHEN_D_SMALL = 0.5;
 export const COHEN_D_MEDIUM = 0.8;
 
+export const MIN_PEARSON_SAMPLES = 3;
+export const MIN_PEARSON_CI_SAMPLES = 4;
+export const PEARSON_R_CLAMP_MAX = 0.9999;
+export const FISHER_Z_CLAMP_MAX = 20;
+export const DEFAULT_REFERENCE_BODY_MASS_KG = 70;
+export const NUMERIC_EPSILON = 1e-12;
+export const VARIANCE_EPSILON = 1e-9;
+
 // ============================================================================
 // FUNZIONI MATEMATICHE E DISTRIBUZIONI STATISTICHE AUSILIARIE
 // ============================================================================
@@ -169,6 +177,28 @@ function incompleteBeta(a: number, b: number, x: number): number {
 // ============================================================================
 
 /**
+ * Estrae solo le coppie (x, y) in cui entrambi i valori sono numeri finiti.
+ *
+ * @param xValues - Vettore X.
+ * @param yValues - Vettore Y (medesima lunghezza di X).
+ * @returns Array di coppie [x, y] finite.
+ */
+function filterFinitePairs(xValues: number[], yValues: number[]): Array<[number, number]> {
+  if (!Array.isArray(xValues) || !Array.isArray(yValues) || xValues.length !== yValues.length) {
+    return [];
+  }
+  const pairs: Array<[number, number]> = [];
+  for (let i = 0; i < xValues.length; i++) {
+    const x = xValues[i];
+    const y = yValues[i];
+    if (typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y)) {
+      pairs.push([x, y]);
+    }
+  }
+  return pairs;
+}
+
+/**
  * Calcola la media aritmetica, deviazione standard campionaria (N-1) e Coefficiente di Variazione (CV%).
  *
  * @param values - Vettore numerico di campioni.
@@ -179,7 +209,7 @@ export function calculateCV(values: number[]): CVResult {
     return { mean: 0, sd: 0, cvPercent: 0, n: 0 };
   }
 
-  const validValues = values.filter((v) => typeof v === 'number' && isFinite(v));
+  const validValues = values.filter((v) => typeof v === 'number' && Number.isFinite(v));
   const n = validValues.length;
   if (n === 0) {
     return { mean: 0, sd: 0, cvPercent: 0, n: 0 };
@@ -193,7 +223,7 @@ export function calculateCV(values: number[]): CVResult {
   }
 
   const varianceSum = validValues.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0);
-  const sd = Math.sqrt(varianceSum / (n - 1));
+  const sd = Math.sqrt(Math.max(0, varianceSum / (n - 1)));
   const cvPercent = mean !== 0 ? (sd / Math.abs(mean)) * 100 : 0;
 
   return {
@@ -212,49 +242,52 @@ export function calculateCV(values: number[]): CVResult {
  * @returns P-value a due code compreso tra 0 e 1.
  */
 export function calculateStudentPValue(tStat: number, df: number): number {
-  if (typeof tStat !== 'number' || isNaN(tStat) || typeof df !== 'number' || df <= 0) {
+  if (
+    typeof tStat !== 'number' ||
+    !Number.isFinite(tStat) ||
+    typeof df !== 'number' ||
+    !Number.isFinite(df) ||
+    df <= 0
+  ) {
     return 1.0;
   }
   const absT = Math.abs(tStat);
   const x = df / (df + absT * absT);
   const p = incompleteBeta(df / 2.0, 0.5, x);
+  if (!Number.isFinite(p)) return 1.0;
   return Math.max(0.0, Math.min(1.0, parseFloat(p.toFixed(5))));
 }
 
 /**
  * Calcola la regressione lineare ordinaria (OLS) y = slope * x + intercept.
- * Include la statistica t e il p-value della pendenza.
+ * Filtra preliminarmente eventuali coppie non finite e include t-stat e p-value della pendenza.
  *
  * @param xValues - Vettore indipendente X.
  * @param yValues - Vettore dipendente Y.
  * @returns Risultato di regressione LinearRegressionSimpleResult.
  */
 export function linearRegression(xValues: number[], yValues: number[]): LinearRegressionSimpleResult {
-  if (
-    !Array.isArray(xValues) ||
-    !Array.isArray(yValues) ||
-    xValues.length < 2 ||
-    xValues.length !== yValues.length
-  ) {
+  const validPairs = filterFinitePairs(xValues, yValues);
+  const n = validPairs.length;
+  if (n < 2) {
     return { slope: 0, intercept: 0, rSquared: 0, pValue: 1.0, tStat: 0, n: 0 };
   }
 
-  const n = xValues.length;
   let sumX = 0;
   let sumY = 0;
   let sumXY = 0;
   let sumXX = 0;
 
-  for (let i = 0; i < n; i++) {
-    sumX += xValues[i];
-    sumY += yValues[i];
-    sumXY += xValues[i] * yValues[i];
-    sumXX += xValues[i] * xValues[i];
+  for (const [x, y] of validPairs) {
+    sumX += x;
+    sumY += y;
+    sumXY += x * y;
+    sumXX += x * x;
   }
 
   const denom = n * sumXX - sumX * sumX;
-  if (Math.abs(denom) < 1e-12) {
-    return { slope: 0, intercept: sumY / n, rSquared: 0, pValue: 1.0, tStat: 0, n };
+  if (Math.abs(denom) < NUMERIC_EPSILON) {
+    return { slope: 0, intercept: parseFloat((sumY / n).toFixed(5)), rSquared: 0, pValue: 1.0, tStat: 0, n };
   }
 
   const slope = (n * sumXY - sumX * sumY) / denom;
@@ -263,21 +296,22 @@ export function linearRegression(xValues: number[], yValues: number[]): LinearRe
   const yMean = sumY / n;
   let ssTot = 0;
   let ssRes = 0;
-  for (let i = 0; i < n; i++) {
-    const yPred = slope * xValues[i] + intercept;
-    ssTot += Math.pow(yValues[i] - yMean, 2);
-    ssRes += Math.pow(yValues[i] - yPred, 2);
+  for (const [x, y] of validPairs) {
+    const yPred = slope * x + intercept;
+    ssTot += Math.pow(y - yMean, 2);
+    ssRes += Math.pow(y - yPred, 2);
   }
 
-  const rSquared = ssTot > 1e-12 ? Math.max(0, 1 - ssRes / ssTot) : 0;
+  const rSquared = ssTot > NUMERIC_EPSILON ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 0;
   const df = n - 2;
   let tStat = 0;
   let pValue = 1.0;
 
-  if (df > 0 && ssTot > 1e-12) {
-    const sResidual = Math.sqrt(ssRes / df);
-    const sSlope = sResidual / Math.sqrt(sumXX - (sumX * sumX) / n);
-    if (sSlope > 1e-12) {
+  if (df > 0 && ssTot > NUMERIC_EPSILON) {
+    const sResidual = Math.sqrt(Math.max(0, ssRes / df));
+    const sxx = Math.max(0, sumXX - (sumX * sumX) / n);
+    const sSlope = sxx > NUMERIC_EPSILON ? sResidual / Math.sqrt(sxx) : 0;
+    if (sSlope > NUMERIC_EPSILON) {
       tStat = slope / sSlope;
       pValue = calculateStudentPValue(tStat, df);
     }
@@ -295,71 +329,80 @@ export function linearRegression(xValues: number[], yValues: number[]): LinearRe
 
 /**
  * Calcola il coefficiente di correlazione di Pearson (r), R^2, p-value e Intervallo di Confidenza al 95% (Fisher z).
+ * Richiede almeno MIN_PEARSON_CI_SAMPLES (4) campioni finiti per il calcolo dell'IC95 via Fisher-z;
+ * per n === 3 restituisce l'intervallo limitato [-1, 1] evitando 1 / Math.sqrt(n - 3) -> NaN.
  *
  * @param xValues - Vettore X.
  * @param yValues - Vettore Y.
- * @returns Oggetto PearsonCorrelationResult.
+ * @returns Oggetto PearsonCorrelationResult privo di NaN/Infinity.
  */
 export function calculatePearsonCorrelation(
   xValues: number[],
   yValues: number[]
 ): PearsonCorrelationResult {
-  if (
-    !Array.isArray(xValues) ||
-    !Array.isArray(yValues) ||
-    xValues.length < 3 ||
-    xValues.length !== yValues.length
-  ) {
-    return { r: 0, rSquared: 0, pValue: 1.0, tStat: 0, ci95: [0, 0], isSignificant: false, n: 0 };
+  const validPairs = filterFinitePairs(xValues, yValues);
+  const n = validPairs.length;
+  if (n < MIN_PEARSON_SAMPLES) {
+    return { r: 0, rSquared: 0, pValue: 1.0, tStat: 0, ci95: [0, 0], isSignificant: false, n };
   }
 
-  const n = xValues.length;
   let sumX = 0;
   let sumY = 0;
   let sumXY = 0;
   let sumXX = 0;
   let sumYY = 0;
 
-  for (let i = 0; i < n; i++) {
-    sumX += xValues[i];
-    sumY += yValues[i];
-    sumXY += xValues[i] * yValues[i];
-    sumXX += xValues[i] * xValues[i];
-    sumYY += yValues[i] * yValues[i];
+  for (const [x, y] of validPairs) {
+    sumX += x;
+    sumY += y;
+    sumXY += x * y;
+    sumXX += x * x;
+    sumYY += y * y;
   }
 
   const numerator = n * sumXY - sumX * sumY;
   const denomX = n * sumXX - sumX * sumX;
   const denomY = n * sumYY - sumY * sumY;
 
-  if (denomX <= 0 || denomY <= 0) {
+  if (denomX <= NUMERIC_EPSILON || denomY <= NUMERIC_EPSILON) {
     return { r: 0, rSquared: 0, pValue: 1.0, tStat: 0, ci95: [0, 0], isSignificant: false, n };
   }
 
-  const r = numerator / Math.sqrt(denomX * denomY);
-  const clampedR = Math.max(-0.9999, Math.min(0.9999, r));
+  const denomSqrt = Math.sqrt(Math.max(0, denomX * denomY));
+  if (denomSqrt <= NUMERIC_EPSILON) {
+    return { r: 0, rSquared: 0, pValue: 1.0, tStat: 0, ci95: [0, 0], isSignificant: false, n };
+  }
+
+  const r = numerator / denomSqrt;
+  const clampedR = Math.max(-PEARSON_R_CLAMP_MAX, Math.min(PEARSON_R_CLAMP_MAX, r));
   const rSquared = clampedR * clampedR;
 
   const df = n - 2;
-  const tStat = (clampedR * Math.sqrt(df)) / Math.sqrt(1 - clampedR * clampedR);
+  const tDenom = Math.sqrt(Math.max(NUMERIC_EPSILON, 1 - clampedR * clampedR));
+  const tStat = (clampedR * Math.sqrt(Math.max(0, df))) / tDenom;
   const pValue = calculateStudentPValue(tStat, df);
 
-  // Trasformazione di Fisher z per intervallo di confidenza al 95%
-  const z = 0.5 * Math.log((1 + clampedR) / (1 - clampedR));
-  const seZ = 1.0 / Math.sqrt(n - 3);
-  const zLower = z - Z_SCORE_95 * seZ;
-  const zUpper = z + Z_SCORE_95 * seZ;
-  const rLower = (Math.exp(2 * zLower) - 1) / (Math.exp(2 * zLower) + 1);
-  const rUpper = (Math.exp(2 * zUpper) - 1) / (Math.exp(2 * zUpper) + 1);
+  // Trasformazione di Fisher z valida esclusivamente per n >= MIN_PEARSON_CI_SAMPLES (4)
+  let ci95: [number, number] = [-1, 1];
+  let isSignificant = false;
 
-  const isSignificant = pValue < SIGNIFICANCE_ALPHA && !(rLower < 0 && rUpper > 0);
+  if (n >= MIN_PEARSON_CI_SAMPLES) {
+    const z = 0.5 * Math.log((1 + clampedR) / (1 - clampedR));
+    const seZ = 1.0 / Math.sqrt(Math.max(1, n - 3));
+    const zLower = Math.max(-FISHER_Z_CLAMP_MAX, Math.min(FISHER_Z_CLAMP_MAX, z - Z_SCORE_95 * seZ));
+    const zUpper = Math.max(-FISHER_Z_CLAMP_MAX, Math.min(FISHER_Z_CLAMP_MAX, z + Z_SCORE_95 * seZ));
+    const rLower = Math.tanh(zLower);
+    const rUpper = Math.tanh(zUpper);
+    ci95 = [parseFloat(rLower.toFixed(3)), parseFloat(rUpper.toFixed(3))];
+    isSignificant = pValue < SIGNIFICANCE_ALPHA && !(rLower < 0 && rUpper > 0);
+  }
 
   return {
     r: parseFloat(clampedR.toFixed(4)),
     rSquared: parseFloat(rSquared.toFixed(4)),
     pValue,
     tStat: parseFloat(tStat.toFixed(4)),
-    ci95: [parseFloat(rLower.toFixed(3)), parseFloat(rUpper.toFixed(3))],
+    ci95,
     isSignificant,
     n
   };
@@ -378,7 +421,12 @@ export function calculateCohensD(
   meanPost: number,
   pooledSD: number
 ): { d: number; label: 'Trascurabile' | 'Piccolo' | 'Medio' | 'Grande' } {
-  if (pooledSD <= 1e-9) {
+  if (
+    !Number.isFinite(meanPre) ||
+    !Number.isFinite(meanPost) ||
+    !Number.isFinite(pooledSD) ||
+    pooledSD <= VARIANCE_EPSILON
+  ) {
     return { d: 0, label: 'Trascurabile' };
   }
   const d = (meanPost - meanPre) / pooledSD;
@@ -416,9 +464,9 @@ export function calculateHedgesG(samplePre: number[], samplePost: number[]): Hed
   const s1Sq = Math.pow(preStats.sd, 2);
   const s2Sq = Math.pow(postStats.sd, 2);
   const pooledVar = ((n1 - 1) * s1Sq + (n2 - 1) * s2Sq) / df;
-  const pooledSD = Math.sqrt(pooledVar);
+  const pooledSD = Math.sqrt(Math.max(0, pooledVar));
 
-  if (pooledSD <= 1e-9) {
+  if (pooledSD <= VARIANCE_EPSILON) {
     return { g: 0, d: 0, correctionJ: 1.0, pooledSD: 0, effectSizeLabel: 'Trascurabile' };
   }
 
@@ -473,10 +521,10 @@ export function calculateTwoSampleTTest(
   const df = n1 + n2 - 2;
   const s1Sq = Math.pow(preStats.sd, 2);
   const s2Sq = Math.pow(postStats.sd, 2);
-  const pooledSD = Math.sqrt(((n1 - 1) * s1Sq + (n2 - 1) * s2Sq) / df);
+  const pooledSD = Math.sqrt(Math.max(0, ((n1 - 1) * s1Sq + (n2 - 1) * s2Sq) / df));
 
-  const seDiff = pooledSD * Math.sqrt(1.0 / n1 + 1.0 / n2);
-  const tStat = seDiff > 1e-9 ? (postStats.mean - preStats.mean) / seDiff : 0;
+  const seDiff = pooledSD * Math.sqrt(Math.max(0, 1.0 / n1 + 1.0 / n2));
+  const tStat = seDiff > VARIANCE_EPSILON ? (postStats.mean - preStats.mean) / seDiff : 0;
   const pValue = calculateStudentPValue(tStat, df);
 
   const deltaPercent = preStats.mean !== 0 ? ((postStats.mean - preStats.mean) / preStats.mean) * 100 : 0;
@@ -495,18 +543,17 @@ export function calculateTwoSampleTTest(
 
 /**
  * Esegue il test t di Student per dati appaiati (paired t-test) sugli stessi soggetti Pre vs Post.
+ * Filtra preliminarmente le coppie non finite e calcola t, df, p-value, meanDiff, sdDiff, cohenD e MDC 95%.
  *
  * @param samplePre - Serie PRE.
  * @param samplePost - Serie POST (medesima dimensione di samplePre).
- * @returns Oggetto PairedTTestResult con t, df, p-value, meanDiff, sdDiff e cohenD.
+ * @returns Oggetto PairedTTestResult privo di NaN/Infinity.
  */
 export function calculatePairedTTest(samplePre: number[], samplePost: number[]): PairedTTestResult {
-  if (
-    !Array.isArray(samplePre) ||
-    !Array.isArray(samplePost) ||
-    samplePre.length < 2 ||
-    samplePre.length !== samplePost.length
-  ) {
+  const validPairs = filterFinitePairs(samplePre, samplePost);
+  const n = validPairs.length;
+
+  if (n < 2) {
     return {
       tStat: 0,
       df: 0,
@@ -520,27 +567,22 @@ export function calculatePairedTTest(samplePre: number[], samplePost: number[]):
     };
   }
 
-  const n = samplePre.length;
-  const diffs: number[] = [];
-
-  for (let i = 0; i < n; i++) {
-    diffs.push(samplePost[i] - samplePre[i]);
-  }
+  const diffs: number[] = validPairs.map(([pre, post]) => post - pre);
 
   const sumDiff = diffs.reduce((acc, d) => acc + d, 0);
   const meanDiff = sumDiff / n;
 
   const varSum = diffs.reduce((acc, d) => acc + Math.pow(d - meanDiff, 2), 0);
-  const sdDiff = Math.sqrt(varSum / (n - 1));
+  const sdDiff = Math.sqrt(Math.max(0, varSum / (n - 1)));
 
-  const seDiff = sdDiff / Math.sqrt(n);
-  const tStat = seDiff > 1e-9 ? meanDiff / seDiff : 0;
+  const seDiff = sdDiff / Math.sqrt(Math.max(1, n));
+  const tStat = seDiff > VARIANCE_EPSILON ? meanDiff / seDiff : 0;
   const df = n - 1;
   const pValue = calculateStudentPValue(tStat, df);
 
-  const cohenD = sdDiff > 1e-9 ? meanDiff / sdDiff : 0;
+  const cohenD = sdDiff > VARIANCE_EPSILON ? meanDiff / sdDiff : 0;
   const isSignificant = pValue < SIGNIFICANCE_ALPHA;
-  const mdc95 = parseFloat((1.96 * Math.SQRT2 * seDiff).toFixed(4));
+  const mdc95 = parseFloat((Z_SCORE_95 * SQRT_TWO * seDiff).toFixed(4));
 
   return {
     tStat: parseFloat(tStat.toFixed(4)),
@@ -591,7 +633,13 @@ export function runInferentialStats(
  * @returns Percentuale di variazione (positiva per incremento, negativa per decremento).
  */
 export function calculatePotentiationPercent(baseline: number, post: number): number {
-  if (typeof baseline !== 'number' || baseline <= 0 || typeof post !== 'number' || !isFinite(post)) {
+  if (
+    typeof baseline !== 'number' ||
+    !Number.isFinite(baseline) ||
+    baseline <= 0 ||
+    typeof post !== 'number' ||
+    !Number.isFinite(post)
+  ) {
     return 0;
   }
   return parseFloat((((post - baseline) / baseline) * 100).toFixed(2));
@@ -611,6 +659,9 @@ export function classifyPotentiationResponse(
   deltaPercent: number,
   thresholdPercent: number = POTENTIATION_THRESHOLD_PERCENT
 ): PotentiationClassification {
+  if (!Number.isFinite(deltaPercent) || !Number.isFinite(thresholdPercent)) {
+    return 'Non-Responder';
+  }
   if (deltaPercent >= thresholdPercent) {
     return 'Responder';
   } else if (deltaPercent <= -thresholdPercent) {
@@ -641,24 +692,33 @@ export function calculatePotentiationResponse(
   post: number,
   options: PotentiationOptions = {}
 ): PotentiationResponse {
-  const threshold = options.thresholdPercent ?? POTENTIATION_THRESHOLD_PERCENT;
-  const deltaAbsolute = parseFloat((post - baseline).toFixed(2));
-  const deltaPercent = calculatePotentiationPercent(baseline, post);
+  const safeBaseline = typeof baseline === 'number' && Number.isFinite(baseline) ? baseline : 0;
+  const safePost = typeof post === 'number' && Number.isFinite(post) ? post : 0;
+  const threshold =
+    options.thresholdPercent !== undefined && Number.isFinite(options.thresholdPercent)
+      ? options.thresholdPercent
+      : POTENTIATION_THRESHOLD_PERCENT;
+  const deltaAbsolute = parseFloat((safePost - safeBaseline).toFixed(2));
+  const deltaPercent = calculatePotentiationPercent(safeBaseline, safePost);
   const classification = classifyPotentiationResponse(deltaPercent, threshold);
   const isResponder = classification === 'Responder';
 
   let cohenD: number | undefined;
   let effectSize: string | undefined;
 
-  if (options.pooledSD && options.pooledSD > 1e-9) {
-    const cd = calculateCohensD(baseline, post, options.pooledSD);
+  if (
+    options.pooledSD !== undefined &&
+    Number.isFinite(options.pooledSD) &&
+    options.pooledSD > VARIANCE_EPSILON
+  ) {
+    const cd = calculateCohensD(safeBaseline, safePost, options.pooledSD);
     cohenD = cd.d;
     effectSize = cd.label;
   }
 
   return {
-    baseline,
-    post,
+    baseline: safeBaseline,
+    post: safePost,
     deltaAbsolute,
     deltaPercent,
     classification,
@@ -699,14 +759,16 @@ export function evaluateSingleJumpMDC(
 
   if (
     typeof preHeight !== 'number' ||
+    !Number.isFinite(preHeight) ||
     preHeight <= 0 ||
     typeof postHeight !== 'number' ||
+    !Number.isFinite(postHeight) ||
     postHeight <= 0
   ) {
     return {
       jumpType,
-      preHeightCm: preHeight || 0,
-      postHeightCm: postHeight || 0,
+      preHeightCm: typeof preHeight === 'number' && Number.isFinite(preHeight) && preHeight > 0 ? preHeight : 0,
+      postHeightCm: typeof postHeight === 'number' && Number.isFinite(postHeight) && postHeight > 0 ? postHeight : 0,
       deltaPercent: 0,
       mdcPercent: mdcThreshold,
       isRealChange: false,
@@ -758,9 +820,13 @@ export function decomposeRSI(
   hPreCm: number,
   hPostCm: number
 ): RSIDecomposition {
-  const deltaRsiPercent = rsiPre > 0 ? ((rsiPost - rsiPre) / rsiPre) * 100 : 0;
-  const deltaTcPercent = tcPreSec > 0 ? ((tcPostSec - tcPreSec) / tcPreSec) * 100 : 0;
-  const deltaHPercent = hPreCm > 0 ? ((hPostCm - hPreCm) / hPreCm) * 100 : 0;
+  const validRsi = Number.isFinite(rsiPre) && rsiPre > 0 && Number.isFinite(rsiPost) && rsiPost >= 0;
+  const validTc = Number.isFinite(tcPreSec) && tcPreSec > 0 && Number.isFinite(tcPostSec) && tcPostSec >= 0;
+  const validH = Number.isFinite(hPreCm) && hPreCm > 0 && Number.isFinite(hPostCm) && hPostCm >= 0;
+
+  const deltaRsiPercent = validRsi ? ((rsiPost - rsiPre) / rsiPre) * 100 : 0;
+  const deltaTcPercent = validTc ? ((tcPostSec - tcPreSec) / tcPreSec) * 100 : 0;
+  const deltaHPercent = validH ? ((hPostCm - hPreCm) / hPreCm) * 100 : 0;
 
   let mechanism:
     | "Potenziamento d'impulso"
@@ -824,7 +890,18 @@ export interface ReboundMeasure {
  * @returns Risultato IntraSetDynamicsResult.
  */
 export function analyzeIntraSetDynamics(rebounds: ReboundMeasure[]): IntraSetDynamicsResult {
-  if (!Array.isArray(rebounds) || rebounds.length < 3) {
+  const validRebounds = Array.isArray(rebounds)
+    ? rebounds.filter(
+        (r) =>
+          r !== null &&
+          r !== undefined &&
+          Number.isFinite(r.rsi) &&
+          Number.isFinite(r.tc) &&
+          Number.isFinite(r.height)
+      )
+    : [];
+
+  if (validRebounds.length < MIN_PEARSON_SAMPLES) {
     return {
       cvRsi: 0,
       cvTc: 0,
@@ -835,14 +912,14 @@ export function analyzeIntraSetDynamics(rebounds: ReboundMeasure[]): IntraSetDyn
       couplingR: 0,
       couplingP: 1.0,
       strategy: 'NEUTRA',
-      reboundCount: rebounds ? rebounds.length : 0
+      reboundCount: validRebounds.length
     };
   }
 
-  const rsiVals = rebounds.map((r) => r.rsi);
-  const tcVals = rebounds.map((r) => r.tc);
-  const hVals = rebounds.map((r) => r.height);
-  const indices = rebounds.map((_, i) => i + 1);
+  const rsiVals = validRebounds.map((r) => r.rsi);
+  const tcVals = validRebounds.map((r) => r.tc);
+  const hVals = validRebounds.map((r) => r.height);
+  const indices = validRebounds.map((_, i) => i + 1);
 
   const statsRsi = calculateCV(rsiVals);
   const statsTc = calculateCV(tcVals);
@@ -876,7 +953,7 @@ export function analyzeIntraSetDynamics(rebounds: ReboundMeasure[]): IntraSetDyn
     couplingR: coupling.r,
     couplingP: coupling.pValue,
     strategy,
-    reboundCount: rebounds.length
+    reboundCount: validRebounds.length
   };
 }
 
@@ -894,7 +971,14 @@ export function computeNeuromuscularProfile(
   cmjHeight: number,
   abkHeight?: number
 ): NeuromuscularProfileResult {
-  if (!sjHeight || sjHeight <= 0 || !cmjHeight || cmjHeight <= 0) {
+  if (
+    typeof sjHeight !== 'number' ||
+    !Number.isFinite(sjHeight) ||
+    sjHeight <= 0 ||
+    typeof cmjHeight !== 'number' ||
+    !Number.isFinite(cmjHeight) ||
+    cmjHeight <= 0
+  ) {
     return {
       eurRatio: 0,
       eurPercent: 0,
@@ -922,7 +1006,7 @@ export function computeNeuromuscularProfile(
   let armsContributionCm = 0;
   let armsTransferQuality: 'ECCELLENTE_COORDINATIVO' | 'BUONO' | 'RIDOTTO_LIMITATO' | 'INVARIATO' | 'NON_DETERMINATO' =
     'INVARIATO';
-  if (abkHeight && abkHeight > 0) {
+  if (typeof abkHeight === 'number' && Number.isFinite(abkHeight) && abkHeight > 0) {
     armsContributionCm = abkHeight - cmjHeight;
     if (armsContributionCm >= 8.0) {
       armsTransferQuality = 'ECCELLENTE_COORDINATIVO';
@@ -963,7 +1047,7 @@ export interface AthleteMassRsiInput {
 export function correlateBodyMassWithRsi(
   athletesData: AthleteMassRsiInput[]
 ): PearsonCorrelationResult {
-  if (!Array.isArray(athletesData) || athletesData.length < 3) {
+  if (!Array.isArray(athletesData) || athletesData.length < MIN_PEARSON_SAMPLES) {
     return { r: 0, rSquared: 0, pValue: 1.0, tStat: 0, ci95: [0, 0], isSignificant: false, n: 0 };
   }
 
@@ -989,7 +1073,7 @@ export function correlateBodyMassWithRsi(
             ? parseFloat(a.rsi)
             : 0;
 
-    if (rawMass > 0 && rawRsi > 0 && isFinite(rawMass) && isFinite(rawRsi)) {
+    if (Number.isFinite(rawMass) && rawMass > 0 && Number.isFinite(rawRsi) && rawRsi > 0) {
       masses.push(rawMass);
       rsis.push(rawRsi);
     }
@@ -1012,15 +1096,15 @@ export function computeRelativePowerWkg(
   bodyMassKg: number,
   peakPowerWatts?: number | null
 ): number {
-  if (typeof bodyMassKg !== 'number' || bodyMassKg <= 0 || !isFinite(bodyMassKg)) {
+  if (typeof bodyMassKg !== 'number' || !Number.isFinite(bodyMassKg) || bodyMassKg <= 0) {
     return 0;
   }
 
-  if (typeof peakPowerWatts === 'number' && peakPowerWatts > 0 && isFinite(peakPowerWatts)) {
+  if (typeof peakPowerWatts === 'number' && Number.isFinite(peakPowerWatts) && peakPowerWatts > 0) {
     return parseFloat((peakPowerWatts / bodyMassKg).toFixed(2));
   }
 
-  if (typeof jumpHeightCm !== 'number' || jumpHeightCm <= 0 || !isFinite(jumpHeightCm)) {
+  if (typeof jumpHeightCm !== 'number' || !Number.isFinite(jumpHeightCm) || jumpHeightCm <= 0) {
     return 0;
   }
 
@@ -1047,10 +1131,18 @@ export function evaluatePowerVsRsiMatrix(
   rsiPeak: number,
   bodyMassKg: number
 ): PowerVsRsiMatrixResult {
-  const pWkg = typeof relativePowerWkg === 'number' && relativePowerWkg > 0 ? relativePowerWkg : 0;
-  const meanRsi = typeof rsiMean === 'number' && rsiMean > 0 ? rsiMean : 0;
-  const peakRsi = typeof rsiPeak === 'number' && rsiPeak > 0 ? rsiPeak : meanRsi;
-  const massKg = typeof bodyMassKg === 'number' && bodyMassKg > 0 ? bodyMassKg : 70;
+  const pWkg =
+    typeof relativePowerWkg === 'number' && Number.isFinite(relativePowerWkg) && relativePowerWkg > 0
+      ? relativePowerWkg
+      : 0;
+  const meanRsi =
+    typeof rsiMean === 'number' && Number.isFinite(rsiMean) && rsiMean > 0 ? rsiMean : 0;
+  const peakRsi =
+    typeof rsiPeak === 'number' && Number.isFinite(rsiPeak) && rsiPeak > 0 ? rsiPeak : meanRsi;
+  const massKg =
+    typeof bodyMassKg === 'number' && Number.isFinite(bodyMassKg) && bodyMassKg > 0
+      ? bodyMassKg
+      : DEFAULT_REFERENCE_BODY_MASS_KG;
 
   const efficiencyMean = pWkg > 0 ? meanRsi / pWkg : 0;
   const efficiencyPeak = pWkg > 0 ? peakRsi / pWkg : 0;

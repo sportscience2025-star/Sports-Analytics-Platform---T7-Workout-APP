@@ -1,8 +1,10 @@
 /**
  * src/types/rag.ts
  * Interfacce condivise per il Knowledge Hub, le Fonti Scientifiche e il RAG in-browser.
- * Rispetta la Regola R1 (Divieto di any) e Regola R2 (Interfacce condivise).
+ * Rispetta la Regola R1 (Divieto di any), Regola R2 (Interfacce condivise) e Regola 04.
  */
+
+import type { CebmEvidenceLevel, JcrQuartile, SourceAccessTier } from './sources';
 
 export interface ScientificSourceRules {
   patientTypes?: string[];
@@ -22,6 +24,14 @@ export interface ScientificSource {
   url: string;
   rules?: ScientificSourceRules;
   studyType?: string;
+  pmid?: string;
+  doi?: string;
+  isOpenAccess?: boolean;
+  accessTier?: SourceAccessTier;
+  cebmLevel?: CebmEvidenceLevel;
+  jcrQuartile?: JcrQuartile;
+  keyFindings?: string[];
+  practicalTakeaways?: string[];
 }
 
 export interface DocumentChunk {
@@ -78,4 +88,3 @@ export interface RagDocument {
   rawText: string;
   chunksCount: number;
 }
-

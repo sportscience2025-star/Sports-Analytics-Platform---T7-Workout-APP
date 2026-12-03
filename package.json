@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
+    "depcheck": "depcruise src --config .dependency-cruiser.json",
     "build:diagrams": "node -e \"const fs=require('fs'),cp=require('child_process'),p='architecture-blueprint/02-miro-zones-and-swimlanes';fs.readdirSync(p).filter(f=>f.endsWith('.mmd')).forEach(f=>cp.execSync('npx mmdc -i '+p+'/'+f+' -o '+p+'/'+f.replace('.mmd','.svg'),{stdio:'inherit'}))\""
   },
   "dependencies": {
@@ -25,6 +26,7 @@
     "@vitejs/plugin-react": "^4.3.0",
     "dependency-cruiser": "^18.6.0",
     "repomix": "^1.18.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.4.5",
     "vite": "^5.2.11",
     "vite-plugin-pwa": "^0.20.0"

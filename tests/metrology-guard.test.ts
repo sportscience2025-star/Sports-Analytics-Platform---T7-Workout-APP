@@ -257,6 +257,8 @@ assert.strictEqual(formatNumericValue(1.23456, 4), '1,2346', '4 decimals uses it
 assert.strictEqual(formatNumericValue(1.23456, -2), '1', 'negative decimals clamped to 0 without RangeError');
 assert.strictEqual(formatNumericValue(1.23456789, 200), formatNumericValue(1.23456789, MAX_FORMAT_DECIMALS), 'huge decimals clamped to MAX_FORMAT_DECIMALS without RangeError');
 assert.strictEqual(formatNumericValue(1.23, NaN), '1', 'NaN decimals defaults to 0');
+assert.strictEqual(formatNumericValue(2450, 0), '2450', '4-digit numbers omit thousands separator under Italian min2 grouping');
+assert.strictEqual(formatNumericValue(12400, 1), '12.400,0', '5+-digit numbers include thousands separator under Italian min2 grouping');
 
 // 6. Test SI Formatters
 console.log('[6/7] Testing SI Formatters...');

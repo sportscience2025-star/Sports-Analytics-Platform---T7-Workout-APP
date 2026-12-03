@@ -1,12 +1,180 @@
 /**
  * src/data/sources.ts
  * Database tipizzato delle 322 evidenze scientifiche peer-reviewed per RAG e Knowledge Hub.
- * Rispetta le Regole R1 (Zero any) e R2 (Tipi condivisi).
+ * Rispetta le Regole R1 (Zero any), R2 (Tipi condivisi) e Regola 04 (Rigore Scientifico CEBM).
  */
 
 import type { ScientificSource } from '../types/rag';
+import type { CebmEvidenceLevel, SourceAccessTier } from '../types/sources';
 
-export const scientificSources: ScientificSource[] = [
+const PUBMED_URL_PMID_PATTERN = /(?:pubmed\.ncbi\.nlm\.nih\.gov\/|ncbi\.nlm\.nih\.gov\/pubmed\/)(\d+)/i;
+const OPEN_ACCESS_URL_PATTERN =
+  /(?:ncbi\.nlm\.nih\.gov\/pmc\/articles\/|europepmc\.org|plos\.org|frontiersin\.org|mdpi\.com|peerj\.com)/i;
+
+const GOLD_OPEN_ACCESS_JOURNALS: ReadonlySet<string> = new Set<string>([
+  'bmj',
+  'bmj (clinical research ed.)',
+  'frontiers in physiology',
+  'frontiers in psychology',
+  'frontiers in sports and active living',
+  'international journal of environmental research and public health',
+  'international journal of sports physical therapy',
+  'journal of athletic training',
+  'journal of cachexia, sarcopenia and muscle',
+  'journal of sports science & medicine',
+  'journal of the international society of sports nutrition',
+  'peerj',
+  'plos one',
+  'sports medicine - open',
+]);
+
+/**
+ * Estrae deterministicamente l'identificativo numerico PMID da un URL PubMed ufficiale.
+ *
+ * @param url - URL bibliografico della pubblicazione
+ * @returns Stringa numerica PMID se rilevata nell'URL PubMed, altrimenti undefined
+ */
+export function extractPmidFromUrl(url: string): string | undefined {
+  if (!url || typeof url !== 'string') {
+    return undefined;
+  }
+  const match = PUBMED_URL_PMID_PATTERN.exec(url.trim());
+  return match?.[1] ? match[1] : undefined;
+}
+
+/**
+ * Deriva il livello di evidenza Oxford CEBM dalla tipologia metodologica dello studio.
+ * Supporta etichette sia in lingua inglese sia in lingua italiana senza confusione con i Tier commerciali.
+ *
+ * @param studyType - Classificazione metodologica dello studio
+ * @returns Livello CEBM strutturato ('1a' | '1b' | '2a' | '2b' | '3a' | '3b' | '4' | '5')
+ */
+export function deriveCebmLevel(studyType?: string): CebmEvidenceLevel {
+  if (!studyType || typeof studyType !== 'string') {
+    return '5';
+  }
+  const normalized = studyType.trim().toLowerCase();
+  if (!normalized) {
+    return '5';
+  }
+
+  if (
+    normalized.includes('systematic review of cohort') ||
+    normalized.includes('cohort review') ||
+    normalized.includes('revisione di coorte')
+  ) {
+    return '2a';
+  }
+
+  if (normalized.includes('systematic review of case-control')) {
+    return '3a';
+  }
+
+  if (
+    normalized.includes('meta-analysis') ||
+    normalized.includes('meta-analisi') ||
+    normalized.includes('metanalisi') ||
+    normalized.includes('systematic review') ||
+    normalized.includes('revisione sistematica') ||
+    normalized.includes('consensus') ||
+    normalized.includes('guideline') ||
+    normalized.includes('linee guida') ||
+    normalized.includes('position stand')
+  ) {
+    return '1a';
+  }
+
+  if (
+    normalized === 'rct' ||
+    normalized.includes('randomized') ||
+    normalized.includes('randomised') ||
+    normalized.includes('randomizzato')
+  ) {
+    return '1b';
+  }
+
+  if (
+    normalized.includes('cohort') ||
+    normalized.includes('coorte') ||
+    normalized.includes('longitudinal') ||
+    normalized.includes('prospective') ||
+    normalized.includes('controlled')
+  ) {
+    return '2b';
+  }
+
+  if (
+    normalized.includes('case-control') ||
+    normalized.includes('caso-controllo') ||
+    normalized.includes('cross-sectional') ||
+    normalized.includes('trasversale')
+  ) {
+    return '3b';
+  }
+
+  if (
+    normalized.includes('case series') ||
+    normalized.includes('case report') ||
+    normalized.includes('serie di casi')
+  ) {
+    return '4';
+  }
+
+  return '5';
+}
+
+/**
+ * Determina se una pubblicazione appartiene a una rivista Gold/Diamond Open Access
+ * o a un archivio ad accesso aperto verificato.
+ *
+ * @param journal - Nome della rivista scientifica
+ * @param url - URL della pubblicazione
+ * @returns true se la fonte e Open Access verificata, false altrimenti
+ */
+export function isOpenAccessPublication(journal: string, url: string): boolean {
+  const normalizedJournal = (journal || '').trim().toLowerCase();
+  if (GOLD_OPEN_ACCESS_JOURNALS.has(normalizedJournal)) {
+    return true;
+  }
+  if (url && OPEN_ACCESS_URL_PATTERN.test(url)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Arricchisce in modo deterministico un record ScientificSource con PMID, livello CEBM
+ * e stato Open Access senza mai inventare codici DOI fittizi.
+ *
+ * @param source - Record grezzo della pubblicazione scientifica
+ * @returns Record arricchito e retrocompatibile con ScientificSource
+ */
+export function enrichScientificSource(source: ScientificSource): ScientificSource {
+  const extractedPmid = source.pmid ?? extractPmidFromUrl(source.url);
+  const openAccess = source.isOpenAccess ?? isOpenAccessPublication(source.journal, source.url);
+  const accessTier: SourceAccessTier =
+    source.accessTier ?? (openAccess ? 'open_access' : 'premium_synthesis');
+  const cebmLevel: CebmEvidenceLevel = source.cebmLevel ?? deriveCebmLevel(source.studyType);
+  const verifiedDoi = source.doi && source.doi.trim().length > 0 ? source.doi.trim() : undefined;
+
+  const enriched: ScientificSource = {
+    ...source,
+    isOpenAccess: openAccess,
+    accessTier,
+    cebmLevel,
+  };
+
+  if (extractedPmid !== undefined) {
+    enriched.pmid = extractedPmid;
+  }
+  if (verifiedDoi !== undefined) {
+    enriched.doi = verifiedDoi;
+  }
+
+  return enriched;
+}
+
+const RAW_SCIENTIFIC_SOURCES: readonly ScientificSource[] = [
   {
     "id": "sci_sprint_morin_2011",
     "title": "Technical ability of elite sprinters: ground force application orientation",
@@ -7719,3 +7887,10 @@ export const scientificSources: ScientificSource[] = [
     }
   }
 ];
+
+/**
+ * Catalogo canonico delle 322 pubblicazioni scientifiche peer-reviewed arricchite con PMID,
+ * classificazione Oxford CEBM e stato Open Access verificato (zero DOI inventati).
+ */
+export const scientificSources: ScientificSource[] = RAW_SCIENTIFIC_SOURCES.map(enrichScientificSource);
+

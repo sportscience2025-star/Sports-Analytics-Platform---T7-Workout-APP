@@ -23,6 +23,19 @@
  * Rispetta la Regola 01 (Zero emoji) e Regola R1 (Zero any, TypeScript strict).
  */
 
+import { MS_PER_SECOND } from '../types/physics';
+
+export const CONTACT_TIME_MIN_MS = 50;
+export const CONTACT_TIME_MAX_MS = 1000;
+export const CONTACT_TIME_SECONDS_HEURISTIC_MAX = 5.0;
+
+const SECONDS_CONTACT_TIME_ALIASES: ReadonlyArray<string> = [
+  'tc (s)',
+  'tc(s)',
+  'contact time (s)',
+  'tempo contatto (s)',
+];
+
 export type BiomechanicalTestId =
   | 'VBT'
   | 'FORCE_PLATE'
@@ -69,7 +82,64 @@ export interface ValidationResult {
 }
 
 /**
+ * Converte un valore grezzo in numero finito senza applicare clamping.
+ *
+ * @param value - Valore grezzo proveniente da input utente o CSV/Excel.
+ * @returns Numero finito o null se mancante/non valido.
+ */
+function parseFiniteNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const num =
+    typeof value === 'number'
+      ? value
+      : parseFloat(String(value).trim().replace(',', '.'));
+  return Number.isFinite(num) ? num : null;
+}
+
+/**
+ * Normalizza un tempo di contatto in millisecondi (ms) prima del clamping [50, 1000] ms.
+ * Converte automaticamente i valori in secondi (`unit === 's'` oppure `<= 5.0` s) moltiplicando per MS_PER_SECOND (1000).
+ *
+ * @param value - Tempo di contatto grezzo (in s o ms).
+ * @param unit - Unità esplicita di origine ('s' | 'ms'), opzionale.
+ * @returns Tempo di contatto normalizzato in ms nell'intervallo [50, 1000], o null se non valido.
+ */
+export function normalizeContactTimeToMs(
+  value: number,
+  unit?: 's' | 'ms'
+): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+  const isSeconds =
+    unit === 's' || (unit !== 'ms' && value <= CONTACT_TIME_SECONDS_HEURISTIC_MAX);
+  const valueMs = isSeconds ? value * MS_PER_SECOND : value;
+  return Math.max(CONTACT_TIME_MIN_MS, Math.min(CONTACT_TIME_MAX_MS, valueMs));
+}
+
+/**
+ * Converte un tempo di contatto da millisecondi (ms) a secondi (s) per la compatibilità SI con `calculateRSI` / `calculateRSISi`.
+ *
+ * @param contactTimeMs - Tempo di contatto in millisecondi.
+ * @returns Tempo di contatto in secondi (0 se non finito o <= 0).
+ */
+export function convertContactTimeMsToSec(contactTimeMs: number): number {
+  if (typeof contactTimeMs !== 'number' || !Number.isFinite(contactTimeMs) || contactTimeMs <= 0) {
+    return 0;
+  }
+  return contactTimeMs / MS_PER_SECOND;
+}
+
+/**
  * Pulisce un valore numerico controllando min, max e conversioni con virgola.
+ *
+ * @param value - Valore grezzo da sanificare.
+ * @param min - Limite minimo ammesso (o null).
+ * @param max - Limite massimo ammesso (o null).
+ * @param fallback - Valore di ripiego se non valido.
+ * @returns Numero sanificato o fallback.
  */
 function sanitizeNumber(
   value: unknown,
@@ -77,14 +147,8 @@ function sanitizeNumber(
   max: number | null = null,
   fallback: number | null = null
 ): number | null {
-  if (value === null || value === undefined || value === '') {
-    return fallback;
-  }
-  let num =
-    typeof value === 'number'
-      ? value
-      : parseFloat(String(value).trim().replace(',', '.'));
-  if (isNaN(num) || !isFinite(num)) {
+  let num = parseFiniteNumber(value);
+  if (num === null) {
     return fallback;
   }
   if (min !== null && num < min) {
@@ -500,20 +564,92 @@ class TestRegistryManager {
   }
 
   /**
-   * Valida e pulisce un record di prova rispetto allo schema del test.
+   * Rileva le unità di misura esplicite dalle intestazioni raw di CSV/Excel (es. 'tc (s)' -> 's', 'tc (ms)' -> 'ms').
+   *
+   * @param rawHeaders - Intestazioni raw del file.
+   * @param testId - Identificatore del test biomeccanico.
+   * @returns Mappa chiave canonica -> unità rilevata ('s' | 'ms').
    */
-  public validateRecord(record: Record<string, unknown>, testId: string): ValidationResult {
-    const schema = this.getSchema(testId);
+  public detectHeaderUnits(rawHeaders: string[], testId: string): Record<string, 's' | 'ms'> {
+    const mapping = this.mapRawHeaders(rawHeaders, testId);
+    const units: Record<string, 's' | 'ms'> = {};
+
+    for (const [colIdxStr, canonicalKey] of Object.entries(mapping)) {
+      const colIdx = Number(colIdxStr);
+      const cleanHeader = (rawHeaders[colIdx] ?? '').trim().toLowerCase();
+      if (canonicalKey === 'contactTime') {
+        if (
+          SECONDS_CONTACT_TIME_ALIASES.some((alias) => cleanHeader === alias || cleanHeader.includes(alias)) ||
+          /\(s\)\s*$/.test(cleanHeader)
+        ) {
+          units[canonicalKey] = 's';
+        } else if (cleanHeader.includes('(ms)') || cleanHeader.includes('[ms]')) {
+          units[canonicalKey] = 'ms';
+        }
+      }
+    }
+
+    return units;
+  }
+
+  /**
+   * Valida e pulisce un record di prova rispetto allo schema del test.
+   * Per JUMP_TEST converte automaticamente `contactTime` espresso in secondi (es. alias 'tc (s)') in millisecondi
+   * moltiplicando per 1000 prima di applicare il clamping [50, 1000] ms.
+   *
+   * @param record - Record grezzo di prova.
+   * @param testId - Identificatore del test biomeccanico.
+   * @param headerUnits - Unità opzionali rilevate dalle intestazioni raw (es. `{ contactTime: 's' }`).
+   * @returns Risultato di validazione ValidationResult con record sanificato.
+   */
+  public validateRecord(
+    record: Record<string, unknown>,
+    testId: string,
+    headerUnits?: Record<string, string>
+  ): ValidationResult {
+    const normalizedId = this.normalizeId(testId);
+    const schema = this.getSchema(normalizedId);
     const errors: string[] = [];
     const sanitized: Record<string, unknown> = {};
 
     schema.columns.forEach((col) => {
-      const rawVal = record[col.key];
+      let rawVal = record[col.key];
+      let detectedUnit: 's' | 'ms' | undefined =
+        headerUnits?.[col.key] === 's' || headerUnits?.[col.key] === 'ms'
+          ? (headerUnits[col.key] as 's' | 'ms')
+          : undefined;
+
+      // Supporto diretto per chiavi alias in secondi (es. 'tc (s)' / 'tc(s)') su JUMP_TEST
+      if (normalizedId === 'JUMP_TEST' && col.key === 'contactTime' && (rawVal === undefined || rawVal === null || rawVal === '')) {
+        for (const [recKey, recVal] of Object.entries(record)) {
+          const recKeyLower = recKey.trim().toLowerCase();
+          if (SECONDS_CONTACT_TIME_ALIASES.includes(recKeyLower)) {
+            rawVal = recVal;
+            detectedUnit = 's';
+            break;
+          }
+        }
+      }
 
       if (col.type === 'number') {
-        const num = sanitizeNumber(rawVal, col.min ?? null, col.max ?? null, (col.default as number | null) ?? null);
+        let num: number | null;
+        if (normalizedId === 'JUMP_TEST' && col.key === 'contactTime') {
+          const parsedRaw = parseFiniteNumber(rawVal);
+          if (parsedRaw === null) {
+            num = (col.default as number | null) ?? null;
+          } else {
+            const isSeconds =
+              detectedUnit === 's' ||
+              (detectedUnit !== 'ms' && parsedRaw > 0 && parsedRaw <= CONTACT_TIME_SECONDS_HEURISTIC_MAX);
+            const scaledValue = isSeconds ? parsedRaw * MS_PER_SECOND : parsedRaw;
+            num = sanitizeNumber(scaledValue, col.min ?? null, col.max ?? null, (col.default as number | null) ?? null);
+          }
+        } else {
+          num = sanitizeNumber(rawVal, col.min ?? null, col.max ?? null, (col.default as number | null) ?? null);
+        }
+
         sanitized[col.key] = num;
-        if (col.required && (num === null || isNaN(num))) {
+        if (col.required && (num === null || !Number.isFinite(num))) {
           errors.push(`Campo obbligatorio "${col.label}" mancante o non numerico`);
         }
       } else {
