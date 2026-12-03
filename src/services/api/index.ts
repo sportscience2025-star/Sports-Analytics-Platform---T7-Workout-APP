@@ -1,0 +1,15 @@
+/**
+ * src/services/api/index.ts
+ * Barrel file ordinato per il confine Thin-Client / API Gateway (ADR-01).
+ * Esporta contratti DTO, interfaccia T7EngineAdapter, implementazioni locale/HTTP,
+ * factory client, SyncDrainWorker e hook React useEngineApi.
+ *
+ * Conforme a Regola 02 (barrel index.ts ordinato per cartella).
+ */
+
+export * from './contracts';
+export * from './engine-adapter';
+export * from './local-simulation-adapter';
+export * from './http-engine-adapter';
+export * from './api-client';
+export * from './useEngineApi';

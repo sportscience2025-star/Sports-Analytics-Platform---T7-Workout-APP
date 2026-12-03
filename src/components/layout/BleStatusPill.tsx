@@ -1,12 +1,14 @@
 /**
  * src/components/layout/BleStatusPill.tsx
  * Pillola compatta per il monitoraggio dello stato della sensoristica hardware Bluetooth (BLE).
- * Mostra stato connessione, telemetria SI in tempo reale a 10 Hz (`tabular-nums`) e controllo dispositivi.
+ * Mostra stato connessione, telemetria SI in tempo reale a 10 Hz (`tabular-nums`), ripetizioni VBT mock
+ * e controllo dispositivi conforme al Tier Gating (Tier 1 bloccato, Tier 2 T7-only, Tier 3 universale).
  * Conforme ad ADR-03 (Rigore Metrologico SI), Regola 01 (zero emoji, solo SVG) e Regola 02.
  */
 
 import React, { useState, useCallback, useId } from 'react';
 import { useBle } from '../../hooks/useBle';
+import { isDeviceAllowedForTier } from '../../context/BleContext';
 import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { BleDeviceInfo, BleDeviceType } from '../../types';
 import {
@@ -17,11 +19,12 @@ import {
 } from '../../utils/number-format';
 
 export const Z_INDEX_BLE_POPOVER = 60;
-export const BLE_POPOVER_WIDTH_PX = 280;
+export const BLE_POPOVER_WIDTH_PX = 300;
 export const BLE_POPOVER_VIEWPORT_MARGIN_PX = 24;
 export const BLE_POPOVER_OFFSET_PX = 8;
 export const BLE_POPOVER_BLUR_PX = 20;
-export const BLE_PILL_MIN_HEIGHT_PX = 32;
+export const BLE_PILL_MIN_HEIGHT_PX = 44;
+export const BLE_ACTION_MIN_HEIGHT_PX = 44;
 export const BLE_ICON_SIZE_PX = 12;
 export const BLE_STATUS_DOT_SIZE_PX = 6;
 export const BLE_TRANSITION_MS = 150;
@@ -34,13 +37,15 @@ export const BLE_DISABLED_OPACITY = 0.55;
 export const BLE_STATUS_COLOR_IDLE = '#64748b';
 export const BLE_STATUS_COLOR_CONNECTED = '#10b981';
 export const BLE_STATUS_COLOR_ACTIVE = '#f59e0b';
-export const BLE_PILL_BG = 'rgba(15, 23, 42, 0.75)';
-export const BLE_POPOVER_GLASS_BG = 'rgba(15, 23, 42, 0.88)';
-export const BLE_TELEMETRY_CARD_BG = 'rgba(15, 23, 42, 0.72)';
-export const BLE_DEVICE_ROW_BG = 'rgba(30, 41, 59, 0.5)';
+export const BLE_PILL_BG = 'rgba(15, 23, 42, 0.78)';
+export const BLE_POPOVER_GLASS_BG = 'rgba(15, 23, 42, 0.98)';
+export const BLE_TELEMETRY_CARD_BG = 'rgba(11, 14, 20, 0.85)';
+export const BLE_DEVICE_ROW_BG = 'rgba(30, 41, 59, 0.65)';
 export const BLE_FOCUS_RING_OUTLINE = '2px solid #38bdf8';
 export const BLE_FOCUS_RING_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 export const BLE_ACTION_ERROR_FALLBACK = 'Operazione BLE non riuscita. Riprova.';
+export const BLE_TIER1_GATING_NOTICE =
+  'Sensori BLE e wearable richiedono Tier 2 (Dispositivi T7) o Tier 3 (Hub Universale Any-Device).';
 
 export type BleExtendedDeviceType = BleDeviceType | 't7_wearable';
 
@@ -79,14 +84,22 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
 }) => {
   const {
     devices,
+    connectedDevices,
     isAnyConnected,
+    isVbtConnected,
+    isHeartRateConnected,
     isScanning,
     isSimulatorActive,
+    isBleAllowedForTier,
+    allowedTier,
+    connectionError,
     connectionStatusLabel,
     vbtVelocity,
     vbtPower,
     vbtForce,
     heartRateBpm,
+    latestRepetition,
+    repetitionCount,
     startScan,
     connectDevice,
     disconnectDevice,
@@ -144,7 +157,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
    * Avvia in sicurezza la scansione BLE gestendo eventuali promise rifiutate.
    */
   const handleStartScan = useCallback(async (): Promise<void> => {
-    if (isScanning) {
+    if (isScanning || !isBleAllowedForTier) {
       return;
     }
     setActionError(null);
@@ -154,7 +167,23 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
       const message = err instanceof Error ? err.message : BLE_ACTION_ERROR_FALLBACK;
       setActionError(message);
     }
-  }, [isScanning, startScan]);
+  }, [isScanning, isBleAllowedForTier, startScan]);
+
+  /**
+   * Commuta il simulatore 10 Hz pulendo eventuali errori operativi locali.
+   */
+  const handleToggleSimulator = useCallback((): void => {
+    setActionError(null);
+    toggleSimulator();
+  }, [toggleSimulator]);
+
+  /**
+   * Genera una ripetizione VBT mock aggiornando immediatamente la telemetria visibile.
+   */
+  const handleGenerateMockRep = useCallback((): void => {
+    setActionError(null);
+    generateMockRepetition();
+  }, [generateMockRepetition]);
 
   /**
    * Evidenzia il controllo con anello focus visibile solo su navigazione da tastiera.
@@ -197,11 +226,36 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
     [focusedElementId]
   );
 
+  const effectiveVelocity = vbtVelocity ?? latestRepetition?.meanPropulsiveVelocityMps ?? null;
+  const effectivePower = vbtPower ?? latestRepetition?.peakPowerW ?? null;
+  const effectiveForce = vbtForce ?? latestRepetition?.meanForceN ?? null;
+  const showTelemetryCard = isSimulatorActive || isAnyConnected || latestRepetition !== null;
+  const displayError = actionError ?? connectionError;
+
   let statusColor = BLE_STATUS_COLOR_IDLE;
   if (isAnyConnected) {
     statusColor = BLE_STATUS_COLOR_CONNECTED;
-  } else if (isScanning || isSimulatorActive) {
+  } else if (isScanning || isSimulatorActive || repetitionCount > 0) {
     statusColor = BLE_STATUS_COLOR_ACTIVE;
+  }
+
+  let effectiveStatusLabel = connectionStatusLabel;
+  if (!isBleAllowedForTier) {
+    effectiveStatusLabel = 'Richiede Tier 2+';
+  } else if (isAnyConnected && !isVbtConnected && !isHeartRateConnected) {
+    const primaryDevice = connectedDevices[0];
+    effectiveStatusLabel = primaryDevice ? `${primaryDevice.name} connesso` : 'Sensore connesso';
+  }
+
+  let pillText = 'BLE';
+  if (isSimulatorActive) {
+    pillText = 'SIM 10Hz';
+  } else if (isAnyConnected) {
+    pillText = 'BLE ATTIVO';
+  } else if (repetitionCount > 0) {
+    pillText = `VBT #${repetitionCount}`;
+  } else if (!isBleAllowedForTier) {
+    pillText = 'BLE (T2+)';
   }
 
   return (
@@ -222,7 +276,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
           alignItems: 'center',
           gap: '0.45rem',
           minHeight: `${BLE_PILL_MIN_HEIGHT_PX}px`,
-          padding: '0.25rem 0.65rem',
+          padding: '0.3rem 0.75rem',
           backgroundColor: BLE_PILL_BG,
           border: `1px solid ${statusColor}44`,
           borderRadius: `${BLE_BORDER_RADIUS_PILL_PX}px`,
@@ -259,7 +313,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
           }}
         />
 
-        <span>{isSimulatorActive ? 'SIM 10Hz' : isAnyConnected ? 'BLE ATTIVO' : 'BLE'}</span>
+        <span>{pillText}</span>
       </button>
 
       {/* Popover Dettaglio Telemetria & Controllo Dispositivi */}
@@ -275,48 +329,71 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
             width: `min(${BLE_POPOVER_WIDTH_PX}px, calc(100vw - ${BLE_POPOVER_VIEWPORT_MARGIN_PX}px))`,
             maxWidth: `calc(100vw - ${BLE_POPOVER_VIEWPORT_MARGIN_PX}px)`,
             backgroundColor: BLE_POPOVER_GLASS_BG,
-            border: '1px solid rgba(255, 255, 255, 0.15)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
             borderRadius: `${BLE_BORDER_RADIUS_POPOVER_PX}px`,
-            boxShadow: '0 16px 36px rgba(0, 0, 0, 0.7)',
-            padding: '0.75rem',
+            boxShadow: '0 16px 36px rgba(0, 0, 0, 0.78)',
+            padding: '0.8rem',
             zIndex: Z_INDEX_BLE_POPOVER,
             backdropFilter: `blur(${BLE_POPOVER_BLUR_PX}px)`,
             WebkitBackdropFilter: `blur(${BLE_POPOVER_BLUR_PX}px)`
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Telemetria Hardware
             </span>
             <span style={{ fontSize: '0.7rem', color: statusColor, fontWeight: 600, textAlign: 'right' }}>
-              {connectionStatusLabel}
+              {effectiveStatusLabel}
             </span>
           </div>
 
-          {/* Messaggio di errore operativo se una chiamata BLE fallisce */}
-          {actionError && (
+          {/* Nota informativa Tier Gating in Tier 1 */}
+          {!isBleAllowedForTier && (
+            <div
+              role="note"
+              style={{
+                marginBottom: '0.6rem',
+                padding: '0.5rem 0.6rem',
+                borderRadius: `${BLE_BORDER_RADIUS_CARD_PX}px`,
+                backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
+                color: '#bae6fd',
+                fontSize: '0.72rem',
+                lineHeight: 1.4
+              }}
+            >
+              {BLE_TIER1_GATING_NOTICE}
+            </div>
+          )}
+
+          {/* Messaggio di errore operativo da azione locale o BleContext */}
+          {displayError && (
             <div
               role="alert"
               style={{
-                marginBottom: '0.5rem',
-                padding: '0.35rem 0.5rem',
+                marginBottom: '0.55rem',
+                padding: '0.45rem 0.55rem',
                 borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
                 backgroundColor: 'rgba(244, 63, 94, 0.16)',
                 border: '1px solid rgba(244, 63, 94, 0.35)',
                 color: '#fda4af',
-                fontSize: '0.7rem'
+                fontSize: '0.72rem',
+                lineHeight: 1.35
               }}
             >
-              {actionError}
+              {displayError}
             </div>
           )}
 
           {/* Elenco Dispositivi */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.75rem' }}>
             {devices.map((dev) => {
               const isConnected = dev.connectionStatus === 'connected';
               const isTransitioning =
                 dev.connectionStatus === 'connecting' || dev.connectionStatus === 'disconnecting';
+              const isDeviceAllowed = isDeviceAllowedForTier(dev, allowedTier);
+              const isButtonDisabled = isTransitioning || !isDeviceAllowed;
+              const requiredTierBadge = dev.isT7Proprietary ? 'Tier 2+' : 'Tier 3';
               const controlId = `ble-dev-${dev.id}`;
 
               return (
@@ -327,7 +404,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '0.5rem',
-                    padding: '0.4rem 0.5rem',
+                    padding: '0.45rem 0.55rem',
                     backgroundColor: BLE_DEVICE_ROW_BG,
                     borderRadius: `${BLE_BORDER_RADIUS_CARD_PX}px`,
                     fontSize: '0.75rem'
@@ -337,86 +414,122 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
                     <span style={{ fontWeight: 600, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {dev.name}
                     </span>
-                    <span style={{ fontSize: '0.65rem', color: '#94a3b8' }}>
+                    <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
                       {getBleDeviceTypeLabel(dev.type)}
+                      {isConnected && typeof dev.batteryLevel === 'number'
+                        ? ` • ${dev.batteryLevel}%`
+                        : ''}
                     </span>
                   </div>
 
                   <button
                     type="button"
-                    disabled={isTransitioning}
+                    disabled={isButtonDisabled}
+                    aria-disabled={isButtonDisabled ? 'true' : undefined}
+                    title={
+                      !isDeviceAllowed
+                        ? `Dispositivo disponibile dal piano ${requiredTierBadge}`
+                        : undefined
+                    }
                     onClick={() => {
                       void handleDeviceToggle(dev);
                     }}
                     onFocus={(e) => handleControlFocus(controlId, e)}
                     onBlur={() => handleControlBlur(controlId)}
                     style={{
-                      padding: '0.2rem 0.5rem',
-                      fontSize: '0.7rem',
+                      minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
+                      padding: '0.25rem 0.65rem',
+                      fontSize: '0.72rem',
                       fontWeight: 600,
                       borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
-                      border: 'none',
+                      border: !isDeviceAllowed ? '1px solid rgba(148, 163, 184, 0.25)' : 'none',
                       flexShrink: 0,
-                      backgroundColor: isConnected ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                      color: isConnected ? '#ef4444' : '#10b981',
+                      backgroundColor: !isDeviceAllowed
+                        ? 'rgba(148, 163, 184, 0.14)'
+                        : isConnected
+                        ? 'rgba(239, 68, 68, 0.2)'
+                        : 'rgba(16, 185, 129, 0.2)',
+                      color: !isDeviceAllowed
+                        ? '#94a3b8'
+                        : isConnected
+                        ? '#f87171'
+                        : '#34d399',
                       opacity: isTransitioning ? BLE_DISABLED_OPACITY : 1,
-                      cursor: isTransitioning ? 'not-allowed' : 'pointer',
+                      cursor: isButtonDisabled ? 'not-allowed' : 'pointer',
                       ...getFocusStyle(controlId)
                     }}
                   >
-                    {isTransitioning ? '...' : isConnected ? 'Disconnetti' : 'Connetti'}
+                    {isTransitioning
+                      ? '...'
+                      : !isDeviceAllowed
+                      ? requiredTierBadge
+                      : isConnected
+                      ? 'Disconnetti'
+                      : 'Connetti'}
                   </button>
                 </div>
               );
             })}
           </div>
 
-          {/* Telemetria Live SI a 10 Hz con cifre tabellari anti-jitter */}
-          {(isSimulatorActive || isAnyConnected) && (
+          {/* Telemetria Live SI a 10 Hz e Ripetizione VBT Mock con cifre tabellari anti-jitter */}
+          {showTelemetryCard && (
             <div
               style={{
-                padding: '0.5rem',
+                padding: '0.55rem 0.65rem',
                 backgroundColor: BLE_TELEMETRY_CARD_BG,
                 borderRadius: `${BLE_BORDER_RADIUS_CARD_PX}px`,
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
                 marginBottom: '0.75rem',
-                fontSize: '0.72rem'
+                fontSize: '0.74rem'
               }}
             >
-              <div style={{ fontWeight: 600, color: '#38bdf8', marginBottom: '0.3rem' }}>Metriche Live:</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                <span style={{ fontWeight: 700, color: '#38bdf8' }}>Metriche Live</span>
+                {repetitionCount > 0 && (
+                  <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#10b981', fontVariantNumeric: 'tabular-nums' }}>
+                    Rep #{repetitionCount}
+                  </span>
+                )}
+              </div>
               <div
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
-                  gap: '0.3rem',
-                  fontVariantNumeric: 'tabular-nums'
+                  gap: '0.35rem',
+                  fontVariantNumeric: 'tabular-nums',
+                  color: '#e2e8f0'
                 }}
               >
-                <div>Velocita: <strong>{formatVelocity(vbtVelocity)}</strong></div>
-                <div>Potenza: <strong>{formatPower(vbtPower)}</strong></div>
-                <div>Forza: <strong>{formatForce(vbtForce)}</strong></div>
+                <div>Velocita: <strong>{formatVelocity(effectiveVelocity)}</strong></div>
+                <div>Potenza: <strong>{formatPower(effectivePower)}</strong></div>
+                <div>Forza: <strong>{formatForce(effectiveForce)}</strong></div>
                 <div>Cardio: <strong>{formatHeartRate(heartRateBpm)}</strong></div>
               </div>
             </div>
           )}
 
           {/* Azioni rapide di testing / simulazione */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <button
               type="button"
-              onClick={() => toggleSimulator()}
+              disabled={!isBleAllowedForTier}
+              aria-disabled={!isBleAllowedForTier ? 'true' : undefined}
+              onClick={handleToggleSimulator}
               onFocus={(e) => handleControlFocus('btn-sim', e)}
               onBlur={() => handleControlBlur('btn-sim')}
               style={{
                 width: '100%',
-                padding: '0.35rem',
+                minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
+                padding: '0.45rem 0.6rem',
                 fontSize: '0.75rem',
                 fontWeight: 600,
-                backgroundColor: isSimulatorActive ? 'rgba(245, 158, 11, 0.2)' : 'rgba(56, 189, 248, 0.15)',
-                color: isSimulatorActive ? '#f59e0b' : '#38bdf8',
-                border: 'none',
+                backgroundColor: isSimulatorActive ? 'rgba(245, 158, 11, 0.22)' : 'rgba(56, 189, 248, 0.16)',
+                color: isSimulatorActive ? '#fbbf24' : '#38bdf8',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
                 borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
-                cursor: 'pointer',
+                opacity: !isBleAllowedForTier ? BLE_DISABLED_OPACITY : 1,
+                cursor: !isBleAllowedForTier ? 'not-allowed' : 'pointer',
                 ...getFocusStyle('btn-sim')
               }}
             >
@@ -425,19 +538,23 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
 
             <button
               type="button"
-              onClick={() => generateMockRepetition()}
+              disabled={!isBleAllowedForTier}
+              aria-disabled={!isBleAllowedForTier ? 'true' : undefined}
+              onClick={handleGenerateMockRep}
               onFocus={(e) => handleControlFocus('btn-mock-rep', e)}
               onBlur={() => handleControlBlur('btn-mock-rep')}
               style={{
                 width: '100%',
-                padding: '0.35rem',
+                minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
+                padding: '0.45rem 0.6rem',
                 fontSize: '0.75rem',
                 fontWeight: 600,
-                backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                color: '#10b981',
-                border: 'none',
+                backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                color: '#34d399',
+                border: '1px solid rgba(16, 185, 129, 0.25)',
                 borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
-                cursor: 'pointer',
+                opacity: !isBleAllowedForTier ? BLE_DISABLED_OPACITY : 1,
+                cursor: !isBleAllowedForTier ? 'not-allowed' : 'pointer',
                 ...getFocusStyle('btn-mock-rep')
               }}
             >
@@ -446,7 +563,8 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
 
             <button
               type="button"
-              disabled={isScanning}
+              disabled={isScanning || !isBleAllowedForTier}
+              aria-disabled={isScanning || !isBleAllowedForTier ? 'true' : undefined}
               onClick={() => {
                 void handleStartScan();
               }}
@@ -454,14 +572,15 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
               onBlur={() => handleControlBlur('btn-scan')}
               style={{
                 width: '100%',
-                padding: '0.35rem',
+                minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
+                padding: '0.45rem 0.6rem',
                 fontSize: '0.75rem',
                 backgroundColor: 'transparent',
-                color: '#94a3b8',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                color: '#cbd5e1',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
                 borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
-                opacity: isScanning ? BLE_DISABLED_OPACITY : 1,
-                cursor: isScanning ? 'not-allowed' : 'pointer',
+                opacity: isScanning || !isBleAllowedForTier ? BLE_DISABLED_OPACITY : 1,
+                cursor: isScanning || !isBleAllowedForTier ? 'not-allowed' : 'pointer',
                 ...getFocusStyle('btn-scan')
               }}
             >

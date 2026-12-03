@@ -11,3 +11,4 @@ export * from './EmptyState';
 export * from './LoadingSkeleton';
 export * from './ErrorFallback';
 export * from './ViewStateContainer';
+export * from './FeatureGate';

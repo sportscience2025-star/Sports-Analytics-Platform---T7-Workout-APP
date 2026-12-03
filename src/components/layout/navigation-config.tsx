@@ -1,7 +1,7 @@
 /**
  * src/components/layout/navigation-config.tsx
- * Configurazione centralizzata dei 7 moduli canonici, costanti dimensionali responsive,
- * iconografia SVG minimale (zero emoji) e helper puri per badge e focus ring (WCAG 2.1).
+ * Configurazione centralizzata dei moduli canonici della piattaforma, costanti dimensionali responsive,
+ * iconografia SVG minimale (zero emoji), mappatura hash URL e helper puri per badge e focus ring (WCAG 2.1).
  * Conforme a Regola 01 (zero emoji, strict TS) e Regola 02 (zero duplicazioni, costanti in MAIUSCOLO).
  */
 
@@ -12,7 +12,9 @@ import {
   AVAILABILITY_CAUTION,
   AVAILABILITY_INJURED,
   AVAILABILITY_REHAB,
-  TierLevel
+  DataSiloPartition,
+  TierLevel,
+  UserRole
 } from '../../types';
 
 export const SIDEBAR_WIDTH_PX = 240;
@@ -34,8 +36,8 @@ export const NAV_BLUR_PX = 20;
 export const NAV_TRANSITION_MS = 150;
 
 export const SAFE_AREA_BOTTOM_CSS = 'env(safe-area-inset-bottom, 0px)';
-export const NAV_GLASS_BG = 'rgba(11, 14, 20, 0.88)';
-export const NAV_SHEET_GLASS_BG = 'rgba(15, 23, 42, 0.94)';
+export const NAV_GLASS_BG = 'rgba(11, 14, 20, 0.92)';
+export const NAV_SHEET_GLASS_BG = 'rgba(15, 23, 42, 0.98)';
 export const NAV_BORDER_SUBTLE = 'rgba(255, 255, 255, 0.08)';
 export const NAV_ACTIVE_BG = 'rgba(56, 189, 248, 0.14)';
 export const NAV_ACTIVE_COLOR = '#38bdf8';
@@ -52,11 +54,34 @@ export const OVERFLOW_SHEET_ID = 't7-bottom-nav-more-sheet';
 
 const SVG_VIEWBOX = '0 0 24 24';
 const SVG_STROKE_WIDTH = 2;
+const HASH_PREFIX_REGEX = /^#/;
+
+export const USER_ROLE_LABELS: Readonly<Record<UserRole, string>> = Object.freeze({
+  athlete: 'Atleta',
+  head_coach: 'Head Coach',
+  sc_coach: 'Preparatore Atletico (S&C)',
+  physiotherapist: 'Fisioterapista',
+  team_doctor: 'Medico Sociale',
+  sports_doctor: 'Medico dello Sport',
+  clinical_nutritionist: 'Biologo Nutrizionista',
+  dietitian: 'Dietista',
+  match_analyst: 'Match Analyst',
+  researcher: 'Ricercatore (Silo 3)',
+  admin: 'Amministratore Club'
+});
+
+export const DATA_SILO_LABELS: Readonly<Record<DataSiloPartition, string>> = Object.freeze({
+  silo1_consumer: 'Silo 1 — Consumer',
+  silo1_pro: 'Silo 1 — Pro Coach',
+  silo2_club_bunker: 'Silo 2 — Club Bunker KMS',
+  silo3_research: 'Silo 3 — Research Warehouse'
+});
 
 export interface CanonicalModuleItem {
   readonly id: AppModuleId;
   readonly label: string;
   readonly shortLabel: string;
+  readonly hash: string;
   readonly description: string;
   readonly requiredTier: TierLevel;
   readonly isMobilePrimary: boolean;
@@ -68,6 +93,7 @@ export const CANONICAL_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
     id: 'cockpit',
     label: 'Cockpit Dashboard',
     shortLabel: 'Cockpit',
+    hash: '#cockpit',
     description: 'Panoramica readiness, carico giornaliero e segnalazioni prioritarie.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
@@ -77,15 +103,17 @@ export const CANONICAL_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
     id: 'catalog',
     label: 'Catalogo Esercizi & Anamnesi',
     shortLabel: 'Catalogo',
-    description: 'Archivio tecnico 296 esercizi, varianti biomeccaniche e triage 119 condizioni.',
+    hash: '#catalogo',
+    description: 'Archivio tecnico 328 esercizi, varianti biomeccaniche e triage 119 condizioni.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
-    upgradeBenefits: Object.freeze(['Catalogo esercizi 3D', 'Filtro clinico per limitazioni articolari'])
+    upgradeBenefits: Object.freeze(['Catalogo completo 328 esercizi', 'Filtro clinico per limitazioni articolari'])
   },
   {
     id: 'programming',
     label: 'Programmazione & Workout',
     shortLabel: 'Workout',
+    hash: '#programmazione',
     description: 'Creazione schede personalizzate, progressioni periodizzate e player sessione.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
@@ -95,28 +123,41 @@ export const CANONICAL_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
     id: 'analysis',
     label: 'Data Analisi, Wearable & VBT',
     shortLabel: 'Analisi',
+    hash: '#analisi',
     description: 'Telemetria encoder lineare, potenza meccanica, curva forza-velocita e wearable.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
     upgradeBenefits: Object.freeze(['Metriche SI forza/potenza/velocita', 'Storico sessioni VBT'])
   },
   {
-    id: 'community',
-    label: 'Fonti Scientifiche & AI Studio',
+    id: 'sources',
+    label: 'Libreria Fonti',
+    shortLabel: 'Fonti',
+    hash: '#fonti',
+    description: 'Archivio scientifico peer-reviewed di 322 fonti, linee guida cliniche e citazioni.',
+    requiredTier: 'tier1',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze(['Consultazione 322 fonti peer-reviewed', 'Filtri per livello di evidenza'])
+  },
+  {
+    id: 'rag',
+    label: 'AI Studio & RAG',
     shortLabel: 'AI Studio',
-    description: 'Spazio collaborativo coach-ricerca, confronto evidenze peer-reviewed e AI Studio.',
-    requiredTier: 'tier2',
+    hash: '#rag',
+    description: 'Assistente AI con Knowledge RAG privato, fonti tierizzate e sintesi scientifica avanzata.',
+    requiredTier: 'tier3',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Accesso completo ad AI Studio ed evidenze guidate',
-      'Gestione fino a 50 atleti attivi con export Excel sbloccati',
-      'Profilazione avanzata VBT, carico-velocita e condivisione staff'
+      'Knowledge RAG privato su Silo 2 Club Bunker crittografato',
+      'Pesatura gerarchica evidenze (Tier 1 x1.3, Tier 2 x1.1, Tier 3 x1.0)',
+      'Gestione multi-staff illimitata, hub BLE universale ed export avanzati'
     ])
   },
   {
     id: 'favorites',
     label: 'Preferiti Multi-Tier',
     shortLabel: 'Preferiti',
+    hash: '#preferiti',
     description: 'Raccolta rapida di esercizi salvati, varianti personalizzate e protocolli rapidi.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
@@ -126,12 +167,88 @@ export const CANONICAL_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
     id: 'nutrition',
     label: 'Diario Nutrizione & Stile di Vita',
     shortLabel: 'Nutrizione',
+    hash: '#nutrizione',
     description: 'Educazione alimentare, idratazione, timing peri-workout e monitoraggio massa.',
     requiredTier: 'tier1',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze(['Diario alimentare e idratazione', 'Monitoraggio peso corporeo'])
   }
 ]);
+
+/**
+ * Restituisce l'etichetta leggibile in italiano per un ruolo RBAC utente.
+ * @param role Codice ruolo RBAC
+ * @returns Etichetta localizzata leggibile
+ */
+export function formatUserRoleLabel(role: UserRole): string {
+  return USER_ROLE_LABELS[role] ?? role;
+}
+
+/**
+ * Restituisce l'etichetta leggibile in italiano per una partizione Data Silo ADR-02.
+ * @param silo Codice partizione Silo dati
+ * @returns Etichetta descrittiva della partizione
+ */
+export function formatDataSiloLabel(silo: DataSiloPartition): string {
+  return DATA_SILO_LABELS[silo] ?? silo;
+}
+
+/**
+ * Ricerca un modulo canonico per identificativo all'interno di CANONICAL_MODULES.
+ * @param moduleId Identificativo del modulo applicativo
+ * @returns Configurazione del modulo canonico oppure undefined se non presente
+ */
+export function getCanonicalModuleById(moduleId: AppModuleId): CanonicalModuleItem | undefined {
+  return CANONICAL_MODULES.find((mod) => mod.id === moduleId);
+}
+
+/**
+ * Mappa un hash URL nel corrispondente AppModuleId canonico supportando sinonimi IT/EN.
+ * @param hash Stringa hash letta da window.location.hash
+ * @returns Modulo canonico corrispondente (default: 'cockpit')
+ */
+export function resolveModuleFromHash(hash: string): AppModuleId {
+  const cleanHash = hash.replace(HASH_PREFIX_REGEX, '').toLowerCase().trim();
+  switch (cleanHash) {
+    case '':
+    case 'home':
+    case 'cockpit':
+    case 'dashboard':
+      return 'cockpit';
+    case 'catalogo':
+    case 'catalog':
+      return 'catalog';
+    case 'programmazione':
+    case 'programming':
+    case 'wizard':
+    case 'scheda':
+    case 'workout':
+      return 'programming';
+    case 'analisi':
+    case 'analysis':
+    case 'vbt':
+      return 'analysis';
+    case 'fonti':
+    case 'sources':
+    case 'paper':
+      return 'sources';
+    case 'rag':
+    case 'chat':
+    case 'ai':
+    case 'ai-studio':
+      return 'rag';
+    case 'preferiti':
+    case 'favorites':
+    case 'fav':
+      return 'favorites';
+    case 'nutrizione':
+    case 'nutrition':
+    case 'diario':
+      return 'nutrition';
+    default:
+      return 'cockpit';
+  }
+}
 
 /**
  * Formatta un contatore badge applicando il tetto visivo a 99+ per evitare overflow grafici.
@@ -209,7 +326,7 @@ export interface ModuleNavIconProps {
 }
 
 /**
- * Icona SVG geometrica minimale per ciascuno dei 7 moduli canonici (zero emoji).
+ * Icona SVG geometrica minimale per ciascuno degli 8 moduli canonici (zero emoji).
  * @param props Identificativo del modulo e dimensione opzionale in pixel
  * @returns Elemento SVG vettoriale inline accessibile
  */
@@ -259,6 +376,20 @@ export const ModuleNavIcon: React.FC<ModuleNavIconProps> = ({
       return (
         <svg {...commonProps}>
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+      );
+    case 'sources':
+      return (
+        <svg {...commonProps}>
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        </svg>
+      );
+    case 'rag':
+      return (
+        <svg {...commonProps}>
+          <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04" />
+          <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04" />
         </svg>
       );
     case 'community':

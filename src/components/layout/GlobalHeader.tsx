@@ -1,60 +1,94 @@
 /**
  * src/components/layout/GlobalHeader.tsx
  * Testata fissa superiore Dark Cockpit ispirata al design industriale Apple.
- * ZONA 3 Schema 5: Brand, TierBadgeSwitcher, ContextSelectorDropdown a 2 click, BleStatusPill e menu utente.
+ * ZONA 3 Schema 5: Brand, TierBadgeSwitcher, ContextSelectorDropdown a 2 click, BleStatusPill
+ * e pulsante profilo accessibile (>= 44x44px) con popover informativo di sessione in sola lettura.
  * Conforme a Regola 01 (zero emoji spontanee, solo SVG) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useId } from 'react';
 import { ContextSelectorDropdown } from './ContextSelectorDropdown';
-import { TierBadgeSwitcher } from './TierBadgeSwitcher';
+import { TierBadgeSwitcher, TIER_STYLES } from './TierBadgeSwitcher';
 import { BleStatusPill } from './BleStatusPill';
-import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
+import { formatUserRoleLabel, formatDataSiloLabel } from './navigation-config';
+import { useTier } from '../../hooks/useTier';
+import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 
 export const HEADER_HEIGHT_PX = 64;
 export const Z_INDEX_HEADER = 50;
+export const Z_INDEX_PROFILE_POPOVER = 60;
 export const HEADER_BLUR_PX = 20;
 export const LOGO_BADGE_SIZE_PX = 32;
 export const LOGO_BADGE_RADIUS_PX = 8;
-export const PROFILE_BUTTON_SIZE_PX = 36;
+export const PROFILE_BUTTON_SIZE_PX = 44;
 export const PROFILE_ICON_SIZE_PX = 18;
+export const PROFILE_POPOVER_WIDTH_PX = 250;
+export const PROFILE_POPOVER_OFFSET_PX = 8;
 export const PROFILE_TRANSITION_MS = 150;
 export const SAFE_AREA_TOP_CSS = 'env(safe-area-inset-top, 0px)';
-export const HEADER_GLASS_BG = 'rgba(11, 14, 20, 0.85)';
-export const PROFILE_BUTTON_BG = 'rgba(30, 41, 59, 0.6)';
+export const HEADER_GLASS_BG = 'rgba(11, 14, 20, 0.92)';
+export const PROFILE_POPOVER_BG = 'rgba(15, 23, 42, 0.98)';
+export const PROFILE_BUTTON_BG = 'rgba(30, 41, 59, 0.65)';
 export const HEADER_FOCUS_OUTLINE = '2px solid #38bdf8';
 export const HEADER_FOCUS_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 export const PROFILE_BUTTON_LABEL = 'Menu profilo e impostazioni utente';
-
-/**
- * Gestore di ripiego no-op quando il consumer non fornisce `onProfileClick`.
- */
-const DEFAULT_PROFILE_CLICK = (): void => {};
+export const PROFILE_POPOVER_NOTE = 'Impostazioni complete profilo in arrivo.';
 
 export interface GlobalHeaderProps {
   /** Callback opzionale invocata al click sul pulsante profilo utente. */
   onProfileClick?: () => void;
   /** Stato opzionale di apertura del menu profilo associato per `aria-expanded`. */
   isProfileMenuOpen?: boolean;
+  /** Ref opzionale inoltrato all'elemento `<header>` per la misura dinamica via ResizeObserver. */
+  headerRef?: React.RefObject<HTMLElement>;
 }
 
 /**
  * Barra fissa superiore della Global Navigation Shell con supporto safe-area e wrap mobile.
- * @param props Proprieta della testata (`onProfileClick` e `isProfileMenuOpen` opzionali)
+ * @param props Proprieta della testata (`onProfileClick`, `isProfileMenuOpen`, `headerRef`)
  * @returns Elemento `<header>` fisso ad alto contrasto con selettore di contesto e stato hardware
  */
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
-  onProfileClick = DEFAULT_PROFILE_CLICK,
-  isProfileMenuOpen
+  onProfileClick,
+  isProfileMenuOpen,
+  headerRef
 }) => {
+  const { tier, role, dataSilo } = useTier();
   const [isProfileFocused, setIsProfileFocused] = useState<boolean>(false);
+  const profilePopoverId = useId();
+
+  const handleSessionPopoverClose = useCallback((): void => {
+    setIsProfileFocused(false);
+  }, []);
+
+  const {
+    isOpen: isSessionPopoverOpen,
+    toggle: toggleSessionPopover,
+    containerRef: profileContainerRef,
+    triggerRef: profileTriggerRef
+  } = useDismissiblePopover({
+    initialOpen: false,
+    onClose: handleSessionPopoverClose
+  });
+
+  const hasCustomProfileHandler = typeof onProfileClick === 'function';
+  const effectiveProfileExpanded =
+    isProfileMenuOpen !== undefined
+      ? isProfileMenuOpen
+      : hasCustomProfileHandler
+      ? undefined
+      : isSessionPopoverOpen;
 
   /**
-   * Inoltra l'evento di attivazione del pulsante profilo al callback configurato.
+   * Inoltra l'evento di attivazione al callback esterno oppure apre il popover informativo di sessione.
    */
   const handleProfileButtonClick = useCallback((): void => {
-    onProfileClick();
-  }, [onProfileClick]);
+    if (hasCustomProfileHandler) {
+      onProfileClick();
+      return;
+    }
+    toggleSessionPopover();
+  }, [hasCustomProfileHandler, onProfileClick, toggleSessionPopover]);
 
   /**
    * Attiva l'anello di focus accessibile solo su navigazione da tastiera (`:focus-visible`).
@@ -73,8 +107,11 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     setIsProfileFocused(false);
   }, []);
 
+  const tierStyle = TIER_STYLES[tier];
+
   return (
     <header
+      ref={headerRef}
       className="t7-global-header"
       style={{
         position: 'fixed',
@@ -162,52 +199,100 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: 'auto' }}>
         <BleStatusPill />
 
-        {/* Pulsante Menu Profilo / Impostazioni */}
-        <button
-          type="button"
-          onClick={handleProfileButtonClick}
-          onFocus={handleProfileFocus}
-          onBlur={handleProfileBlur}
-          title={PROFILE_BUTTON_LABEL}
-          aria-label={PROFILE_BUTTON_LABEL}
-          aria-expanded={isProfileMenuOpen}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: `${PROFILE_BUTTON_SIZE_PX}px`,
-            height: `${PROFILE_BUTTON_SIZE_PX}px`,
-            borderRadius: '999px',
-            backgroundColor: PROFILE_BUTTON_BG,
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            color: '#94a3b8',
-            cursor: 'pointer',
-            transition: `all ${PROFILE_TRANSITION_MS}ms ease-in-out`,
-            ...(isProfileFocused
-              ? {
-                  outline: HEADER_FOCUS_OUTLINE,
-                  outlineOffset: '2px',
-                  boxShadow: HEADER_FOCUS_SHADOW
-                }
-              : {})
-          }}
-        >
-          {/* Icona Utente SVG */}
-          <svg
-            width={PROFILE_ICON_SIZE_PX}
-            height={PROFILE_ICON_SIZE_PX}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        {/* Pulsante Menu Profilo / Sessione Utente (>= 44x44px) */}
+        <div ref={profileContainerRef} style={{ position: 'relative', display: 'inline-block' }}>
+          <button
+            ref={profileTriggerRef}
+            type="button"
+            onClick={handleProfileButtonClick}
+            onFocus={handleProfileFocus}
+            onBlur={handleProfileBlur}
+            title={PROFILE_BUTTON_LABEL}
+            aria-label={PROFILE_BUTTON_LABEL}
+            aria-haspopup={hasCustomProfileHandler ? undefined : 'dialog'}
+            aria-expanded={effectiveProfileExpanded}
+            aria-controls={!hasCustomProfileHandler && isSessionPopoverOpen ? profilePopoverId : undefined}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: `${PROFILE_BUTTON_SIZE_PX}px`,
+              minHeight: `${PROFILE_BUTTON_SIZE_PX}px`,
+              width: `${PROFILE_BUTTON_SIZE_PX}px`,
+              height: `${PROFILE_BUTTON_SIZE_PX}px`,
+              borderRadius: '999px',
+              backgroundColor: PROFILE_BUTTON_BG,
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              color: '#cbd5e1',
+              cursor: 'pointer',
+              transition: `all ${PROFILE_TRANSITION_MS}ms ease-in-out`,
+              ...(isProfileFocused
+                ? {
+                    outline: HEADER_FOCUS_OUTLINE,
+                    outlineOffset: '2px',
+                    boxShadow: HEADER_FOCUS_SHADOW
+                  }
+                : {})
+            }}
           >
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </button>
+            {/* Icona Utente SVG */}
+            <svg
+              width={PROFILE_ICON_SIZE_PX}
+              height={PROFILE_ICON_SIZE_PX}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </button>
+
+          {!hasCustomProfileHandler && isSessionPopoverOpen && (
+            <div
+              id={profilePopoverId}
+              role="dialog"
+              aria-label="Riepilogo sessione utente"
+              style={{
+                position: 'absolute',
+                top: `calc(100% + ${PROFILE_POPOVER_OFFSET_PX}px)`,
+                right: 0,
+                width: `min(${PROFILE_POPOVER_WIDTH_PX}px, calc(100vw - 24px))`,
+                backgroundColor: PROFILE_POPOVER_BG,
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                borderRadius: '12px',
+                boxShadow: '0 16px 36px rgba(0, 0, 0, 0.78)',
+                padding: '0.8rem',
+                zIndex: Z_INDEX_PROFILE_POPOVER,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.35rem',
+                fontSize: '0.75rem',
+                color: '#cbd5e1'
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.15rem' }}>
+                Sessione Attiva
+              </div>
+              <div>
+                Piano: <strong style={{ color: tierStyle.textColor }}>{tierStyle.label} • {tierStyle.sublabel}</strong>
+              </div>
+              <div>
+                Ruolo: <strong style={{ color: '#f8fafc' }}>{formatUserRoleLabel(role)}</strong>
+              </div>
+              <div>
+                Partizione: <strong style={{ color: '#38bdf8' }}>{formatDataSiloLabel(dataSilo)}</strong>
+              </div>
+              <div style={{ marginTop: '0.35rem', paddingTop: '0.45rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '0.7rem', color: '#94a3b8' }}>
+                {PROFILE_POPOVER_NOTE}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

@@ -7,9 +7,11 @@
 
 import React, { useState, useMemo, useCallback, useId } from 'react';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
+import { useTier } from '../../hooks/useTier';
 import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { AthleticAvailabilityStatus, TacticalRole, Athlete, Team } from '../../types';
 import { formatLoad } from '../../utils/number-format';
+import { LockNavIcon } from './navigation-config';
 
 export const Z_INDEX_DROPDOWN = 60;
 export const DROPDOWN_WIDTH_PX = 320;
@@ -17,7 +19,8 @@ export const POPOVER_VIEWPORT_MARGIN_PX = 24;
 export const POPOVER_OFFSET_PX = 6;
 export const POPOVER_BLUR_PX = 20;
 export const TRIGGER_BLUR_PX = 12;
-export const TRIGGER_MIN_HEIGHT_PX = 40;
+export const TRIGGER_MIN_HEIGHT_PX = 44;
+export const CONTROL_MIN_HEIGHT_PX = 44;
 export const LIST_MAX_HEIGHT_PX = 240;
 export const TRANSITION_DURATION_MS = 150;
 export const ITEM_TRANSITION_MS = 100;
@@ -32,7 +35,9 @@ export const BORDER_RADIUS_ITEM_PX = 6;
 export const BORDER_RADIUS_PILL_PX = 999;
 export const SELECTED_BORDER_WIDTH_PX = 3;
 
-export const POPOVER_GLASS_BG = 'rgba(15, 23, 42, 0.88)';
+export const POPOVER_GLASS_BG = 'rgba(15, 23, 42, 0.98)';
+export const SINGLE_ATHLETE_LOCK_TOOLTIP =
+  'Gestione multi-atleta e squadre disponibile dal piano Tier 2 Pro Coach';
 export const TRIGGER_BG_CLOSED = 'rgba(15, 23, 42, 0.75)';
 export const TRIGGER_BG_OPEN = 'rgba(30, 41, 59, 0.9)';
 export const SEARCH_INPUT_BG = 'rgba(30, 41, 59, 0.6)';
@@ -79,6 +84,8 @@ export type ContextSelectorTab = 'athletes' | 'teams';
 export interface ContextSelectorDropdownProps {
   /** Permette di aprire il popover gia al primo render (utile per test SSR/statici). */
   defaultOpen?: boolean;
+  /** Override esplicito del blocco singolo atleta (default derivato da `useTier().isTier1`). */
+  enforceSingleAthlete?: boolean;
 }
 
 /**
@@ -168,8 +175,10 @@ export function filterTeamsByQuery(
  * @returns Componente React accessibile del selettore globale
  */
 export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = ({
-  defaultOpen = false
+  defaultOpen = false,
+  enforceSingleAthlete
 }) => {
+  const { isTier1 } = useTier();
   const {
     selectedTeam,
     selectedAthlete,
@@ -181,10 +190,15 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
     selectTeamAndMode
   } = useAthleteContext();
 
+  const isSingleAthleteLocked = enforceSingleAthlete ?? isTier1;
+  const hasTeams = teams.length > 0;
+
   const [activeTab, setActiveTab] = useState<ContextSelectorTab>('athletes');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeIndex, setActiveIndex] = useState<number>(UNSET_INDEX);
   const [focusedElementId, setFocusedElementId] = useState<string | null>(null);
+
+  const effectiveTab: ContextSelectorTab = hasTeams ? activeTab : 'athletes';
 
   const baseId = useId();
   const popoverId = `${baseId}-popover`;
@@ -206,9 +220,21 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
     containerRef,
     triggerRef
   } = useDismissiblePopover({
-    initialOpen: defaultOpen,
+    initialOpen: defaultOpen && !isSingleAthleteLocked,
     onClose: handlePopoverClose
   });
+
+  const isPopoverVisible = isOpen && !isSingleAthleteLocked;
+
+  /**
+   * Gestisce il click sul trigger impedendo l'apertura quando il selettore e bloccato in Tier 1.
+   */
+  const handleTriggerClick = useCallback((): void => {
+    if (isSingleAthleteLocked) {
+      return;
+    }
+    toggle();
+  }, [isSingleAthleteLocked, toggle]);
 
   /**
    * Mappa rapida per risolvere il nome/codice squadra associato a ciascun atleta cross-team.
@@ -250,7 +276,7 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
     return filterTeamsByQuery(teams, searchQuery);
   }, [teams, searchQuery]);
 
-  const currentItemCount = activeTab === 'athletes' ? filteredAthletes.length : filteredTeams.length;
+  const currentItemCount = effectiveTab === 'athletes' ? filteredAthletes.length : filteredTeams.length;
 
   /**
    * Cambia tab azzerando ricerca e cursore tastiera per evitare risultati incoerenti.
@@ -332,7 +358,7 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
         }
 
         event.preventDefault();
-        if (activeTab === 'athletes') {
+        if (effectiveTab === 'athletes') {
           const targetAthlete = filteredAthletes[safeIndex];
           if (targetAthlete) {
             handleSelectAthlete(targetAthlete.id);
@@ -348,7 +374,7 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
     [
       currentItemCount,
       activeIndex,
-      activeTab,
+      effectiveTab,
       filteredAthletes,
       filteredTeams,
       handleSelectAthlete,
@@ -403,7 +429,7 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
 
   const activeOptionId =
     activeIndex >= 0 && activeIndex < currentItemCount
-      ? `${baseId}-option-${activeTab}-${activeIndex}`
+      ? `${baseId}-option-${effectiveTab}-${activeIndex}`
       : undefined;
 
   return (
@@ -412,13 +438,19 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
       <button
         ref={triggerRef}
         type="button"
-        onClick={toggle}
+        onClick={handleTriggerClick}
         onFocus={(e) => handleControlFocus('trigger', e)}
         onBlur={() => handleControlBlur('trigger')}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? popoverId : undefined}
-        aria-label="Selettore globale contesto atleta o squadra"
+        aria-haspopup={isSingleAthleteLocked ? undefined : 'dialog'}
+        aria-expanded={isSingleAthleteLocked ? undefined : isPopoverVisible}
+        aria-controls={isPopoverVisible ? popoverId : undefined}
+        aria-disabled={isSingleAthleteLocked ? 'true' : undefined}
+        title={isSingleAthleteLocked ? SINGLE_ATHLETE_LOCK_TOOLTIP : undefined}
+        aria-label={
+          isSingleAthleteLocked
+            ? 'Profilo atleta singolo bloccato nel piano Tier 1'
+            : 'Selettore globale contesto atleta o squadra'
+        }
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -426,11 +458,12 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
           minHeight: `${TRIGGER_MIN_HEIGHT_PX}px`,
           maxWidth: '100%',
           padding: '0.45rem 0.85rem',
-          backgroundColor: isOpen ? TRIGGER_BG_OPEN : TRIGGER_BG_CLOSED,
+          backgroundColor: isPopoverVisible ? TRIGGER_BG_OPEN : TRIGGER_BG_CLOSED,
           border: '1px solid rgba(255, 255, 255, 0.12)',
           borderRadius: `${BORDER_RADIUS_TRIGGER_PX}px`,
           color: '#f8fafc',
-          cursor: 'pointer',
+          cursor: isSingleAthleteLocked ? 'default' : 'pointer',
+          opacity: isSingleAthleteLocked ? 0.92 : 1,
           backdropFilter: `blur(${TRIGGER_BLUR_PX}px)`,
           WebkitBackdropFilter: `blur(${TRIGGER_BLUR_PX}px)`,
           transition: `all ${TRANSITION_DURATION_MS}ms ease-in-out`,
@@ -467,7 +500,11 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
               letterSpacing: '0.05em'
             }}
           >
-            {isTeamMode ? 'Squadra Attiva' : 'Atleta Attivo'}
+            {isSingleAthleteLocked
+              ? 'Profilo Personale'
+              : isTeamMode
+              ? 'Squadra Attiva'
+              : 'Atleta Attivo'}
           </span>
           <span
             style={{
@@ -480,7 +517,7 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
               maxWidth: '180px'
             }}
           >
-            {isTeamMode
+            {isTeamMode && !isSingleAthleteLocked
               ? selectedTeam?.name || 'Tutte le Squadre'
               : selectedAthlete
               ? `${selectedAthlete.name} ${selectedAthlete.surname}`
@@ -488,30 +525,52 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
           </span>
         </div>
 
-        {/* Icona Chevron SVG */}
-        <svg
-          width={CHEVRON_ICON_SIZE_PX}
-          height={CHEVRON_ICON_SIZE_PX}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          style={{
-            marginLeft: '0.25rem',
-            flexShrink: 0,
-            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: `transform ${TRANSITION_DURATION_MS}ms ease`
-          }}
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        {/* Badge Blocco Tier 1 oppure Icona Chevron SVG */}
+        {isSingleAthleteLocked ? (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              marginLeft: '0.2rem',
+              padding: '0.15rem 0.45rem',
+              borderRadius: `${BORDER_RADIUS_PILL_PX}px`,
+              backgroundColor: 'rgba(148, 163, 184, 0.14)',
+              border: '1px solid rgba(148, 163, 184, 0.28)',
+              color: '#cbd5e1',
+              fontSize: '0.65rem',
+              fontWeight: 700,
+              flexShrink: 0
+            }}
+          >
+            <LockNavIcon />
+            <span>Solo Atleta</span>
+          </span>
+        ) : (
+          <svg
+            width={CHEVRON_ICON_SIZE_PX}
+            height={CHEVRON_ICON_SIZE_PX}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            style={{
+              marginLeft: '0.25rem',
+              flexShrink: 0,
+              transform: isPopoverVisible ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: `transform ${TRANSITION_DURATION_MS}ms ease`
+            }}
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        )}
       </button>
 
       {/* Popover Dialog Selettore Contesto */}
-      {isOpen && (
+      {isPopoverVisible && (
         <div
           id={popoverId}
           role="dialog"
@@ -524,71 +583,75 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
             width: `min(${DROPDOWN_WIDTH_PX}px, calc(100vw - ${POPOVER_VIEWPORT_MARGIN_PX}px))`,
             maxWidth: `calc(100vw - ${POPOVER_VIEWPORT_MARGIN_PX}px)`,
             backgroundColor: POPOVER_GLASS_BG,
-            border: '1px solid rgba(255, 255, 255, 0.15)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
             borderRadius: `${BORDER_RADIUS_POPOVER_PX}px`,
-            boxShadow: '0 16px 36px rgba(0, 0, 0, 0.65)',
+            boxShadow: '0 16px 36px rgba(0, 0, 0, 0.78)',
             zIndex: Z_INDEX_DROPDOWN,
             overflow: 'hidden',
             backdropFilter: `blur(${POPOVER_BLUR_PX}px)`,
             WebkitBackdropFilter: `blur(${POPOVER_BLUR_PX}px)`
           }}
         >
-          {/* Selettore Tab sempre disponibile (Atleti / Squadre) */}
-          <div
-            role="tablist"
-            aria-label="Modalita contesto"
-            style={{
-              display: 'flex',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-              padding: '0.35rem',
-              gap: '0.25rem'
-            }}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'athletes'}
-              onClick={() => handleTabChange('athletes')}
-              onFocus={(e) => handleControlFocus('tab-athletes', e)}
-              onBlur={() => handleControlBlur('tab-athletes')}
+          {/* Selettore Tab: mostra Squadre solo quando esistono squadre configurate */}
+          {hasTeams && (
+            <div
+              role="tablist"
+              aria-label="Modalita contesto"
               style={{
-                flex: 1,
-                padding: '0.4rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                backgroundColor: activeTab === 'athletes' ? TAB_ACTIVE_BG : 'transparent',
-                color: activeTab === 'athletes' ? '#38bdf8' : '#94a3b8',
-                border: 'none',
-                borderRadius: `${BORDER_RADIUS_ITEM_PX}px`,
-                cursor: 'pointer',
-                ...getFocusStyle('tab-athletes')
+                display: 'flex',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                padding: '0.35rem',
+                gap: '0.25rem'
               }}
             >
-              Atleti ({allAthletes.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'teams'}
-              onClick={() => handleTabChange('teams')}
-              onFocus={(e) => handleControlFocus('tab-teams', e)}
-              onBlur={() => handleControlBlur('tab-teams')}
-              style={{
-                flex: 1,
-                padding: '0.4rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                backgroundColor: activeTab === 'teams' ? TAB_ACTIVE_BG : 'transparent',
-                color: activeTab === 'teams' ? '#38bdf8' : '#94a3b8',
-                border: 'none',
-                borderRadius: `${BORDER_RADIUS_ITEM_PX}px`,
-                cursor: 'pointer',
-                ...getFocusStyle('tab-teams')
-              }}
-            >
-              Squadre ({teams.length})
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === 'athletes'}
+                onClick={() => handleTabChange('athletes')}
+                onFocus={(e) => handleControlFocus('tab-athletes', e)}
+                onBlur={() => handleControlBlur('tab-athletes')}
+                style={{
+                  flex: 1,
+                  minHeight: `${CONTROL_MIN_HEIGHT_PX}px`,
+                  padding: '0.4rem',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  backgroundColor: effectiveTab === 'athletes' ? TAB_ACTIVE_BG : 'transparent',
+                  color: effectiveTab === 'athletes' ? '#38bdf8' : '#94a3b8',
+                  border: 'none',
+                  borderRadius: `${BORDER_RADIUS_ITEM_PX}px`,
+                  cursor: 'pointer',
+                  ...getFocusStyle('tab-athletes')
+                }}
+              >
+                Atleti ({allAthletes.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === 'teams'}
+                onClick={() => handleTabChange('teams')}
+                onFocus={(e) => handleControlFocus('tab-teams', e)}
+                onBlur={() => handleControlBlur('tab-teams')}
+                style={{
+                  flex: 1,
+                  minHeight: `${CONTROL_MIN_HEIGHT_PX}px`,
+                  padding: '0.4rem',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  backgroundColor: effectiveTab === 'teams' ? TAB_ACTIVE_BG : 'transparent',
+                  color: effectiveTab === 'teams' ? '#38bdf8' : '#94a3b8',
+                  border: 'none',
+                  borderRadius: `${BORDER_RADIUS_ITEM_PX}px`,
+                  cursor: 'pointer',
+                  ...getFocusStyle('tab-teams')
+                }}
+              >
+                Squadre ({teams.length})
+              </button>
+            </div>
+          )}
 
           {/* Campo di Ricerca Istantanea (senza autoFocus trap) */}
           <div style={{ padding: '0.5rem 0.65rem', borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
@@ -612,12 +675,13 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
                 onChange={handleSearchChange}
                 onFocus={(e) => handleControlFocus('search-input', e)}
                 onBlur={() => handleControlBlur('search-input')}
-                aria-label={activeTab === 'athletes' ? 'Cerca atleta per nome o ruolo' : 'Cerca squadra'}
+                aria-label={effectiveTab === 'athletes' ? 'Cerca atleta per nome o ruolo' : 'Cerca squadra'}
                 aria-controls={listboxId}
                 aria-activedescendant={activeOptionId}
-                placeholder={activeTab === 'athletes' ? 'Cerca per nome o ruolo...' : 'Cerca squadra...'}
+                placeholder={effectiveTab === 'athletes' ? 'Cerca per nome o ruolo...' : 'Cerca squadra...'}
                 style={{
                   width: '100%',
+                  minHeight: `${CONTROL_MIN_HEIGHT_PX}px`,
                   boxSizing: 'border-box',
                   padding: '0.4rem 0.5rem 0.4rem 2rem',
                   fontSize: '0.8rem',
@@ -635,10 +699,10 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
           <div
             id={listboxId}
             role="listbox"
-            aria-label={activeTab === 'athletes' ? 'Elenco atleti' : 'Elenco squadre'}
+            aria-label={effectiveTab === 'athletes' ? 'Elenco atleti' : 'Elenco squadre'}
             style={{ maxHeight: `${LIST_MAX_HEIGHT_PX}px`, overflowY: 'auto', padding: '0.25rem 0' }}
           >
-            {activeTab === 'athletes' ? (
+            {effectiveTab === 'athletes' ? (
               filteredAthletes.length === 0 ? (
                 <div style={{ padding: '1rem', textAlign: 'center', color: '#64748b', fontSize: '0.8rem' }}>
                   Nessun atleta trovato

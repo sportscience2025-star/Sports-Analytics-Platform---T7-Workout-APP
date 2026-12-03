@@ -2,13 +2,9 @@
  * src/App.tsx
  * Contenitore principale dell'applicazione React per T7 Workout Platform.
  * Monta i Provider globali (TierProvider, AthleteProvider con lock Tier 1, BleProvider)
- * e la GlobalNavigationShell con barra di sotto-navigazione desktop a 6 schede e bottom-nav mobile:
- * 1. Catalogo (src/features/catalog/)
- * 2. Programmazione (src/features/programming/)
- * 3. Data Analisi (src/features/analysis/)
- * 4. Libreria Fonti (src/features/sources/)
- * 5. Knowledge RAG (src/features/rag/)
- * 6. Preferiti (src/features/favorites/)
+ * e la GlobalNavigationShell unificata (`SidebarNav` desktop + `BottomNav` mobile)
+ * con Single Source of Truth in `navigation-config.tsx`, code-splitting `React.lazy`,
+ * Control Room Cockpit come landing predefinita e Feature Gating rigoroso anche sui deep-link URL.
  *
  * Conforme a:
  * - Regola 01: Zero emoji spontanee.
@@ -17,315 +13,349 @@
  * - Regola R3: Architettura Feature-Driven.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import { AppModuleId, TierLevel } from './types';
 import { TierProvider, AthleteProvider, BleProvider } from './context';
 import { useTier } from './hooks/useTier';
-import { GlobalNavigationShell } from './components/layout';
-import { CatalogView } from './features/catalog';
-import { ProgrammingView } from './features/programming';
-import { AnalysisView } from './features/analysis';
-import { SourcesView } from './features/sources';
-import { RagView } from './features/rag';
-import { FavoritesView, useFavorites } from './features/favorites';
+import { useAthleteContext } from './hooks/useAthleteContext';
+import { useFavorites } from './hooks/useFavorites';
+import {
+  GlobalNavigationShell,
+  TierUpgradeModal,
+  DEFAULT_ACTIVE_MODULE,
+  CanonicalModuleItem,
+  computeRosterAlertCount,
+  getCanonicalModuleById,
+  resolveModuleFromHash
+} from './components/layout';
+import { LoadingSkeleton, FeatureGate, EmptyState } from './components/common';
 
-export type ActiveTab = 'catalog' | 'wizard' | 'analysis' | 'sources' | 'rag' | 'favorites';
+const NUTRITION_MODULE_ID: AppModuleId = 'nutrition';
+const RAG_MODULE_ID: AppModuleId = 'rag';
+const PROGRAMMING_MODULE_ID: AppModuleId = 'programming';
+const RAG_REQUIRED_TIER: TierLevel = 'tier3';
+const SUSPENSE_SKELETON_ROWS = 4;
 
-interface TabDefinition {
-  readonly id: ActiveTab;
-  readonly label: string;
-  readonly hash: string;
-}
+const LazyControlRoomView = lazy(() =>
+  import('./features/home/ControlRoomView').then((module) => ({
+    default: module.ControlRoomView
+  }))
+);
 
-const DEFAULT_ACTIVE_TAB: ActiveTab = 'catalog';
-const FAVORITES_TAB_ID: ActiveTab = 'favorites';
-const HASH_PREFIX_REGEX = /^#/;
-const MOBILE_BREAKPOINT_PX = 768;
-const MOBILE_MEDIA_QUERY = `(max-width: ${MOBILE_BREAKPOINT_PX}px)`;
-const SUBNAV_Z_INDEX = 10;
-const SUBNAV_BG_COLOR = 'rgba(11, 14, 20, 0.78)';
-const SUBNAV_BORDER_COLOR = 'rgba(255, 255, 255, 0.08)';
-const SUBNAV_PADDING = '0.65rem 1.5rem';
-const SVG_VIEWBOX = '0 0 24 24';
-const SVG_STROKE_WIDTH = 2;
+const LazyCatalogView = lazy(() =>
+  import('./features/catalog/CatalogView').then((module) => ({
+    default: module.CatalogView
+  }))
+);
 
-const TABS: readonly TabDefinition[] = Object.freeze([
-  { id: 'catalog', label: 'Catalogo', hash: '#catalogo' },
-  { id: 'wizard', label: 'Programmazione', hash: '#programmazione' },
-  { id: 'analysis', label: 'Data Analisi', hash: '#analisi' },
-  { id: 'sources', label: 'Libreria Fonti', hash: '#fonti' },
-  { id: 'rag', label: 'RAG', hash: '#rag' },
-  { id: 'favorites', label: 'Preferiti', hash: '#preferiti' }
-]);
+const LazyProgrammingView = lazy(() =>
+  import('./features/programming/ProgrammingView').then((module) => ({
+    default: module.ProgrammingView
+  }))
+);
 
-/**
- * Mappa un hash URL nella rispettiva scheda attiva con supporto a sinonimi italiani e inglesi.
- * @param hash Stringa hash letta da window.location.hash
- * @returns Identificativo tipizzato della scheda corrispondente
- */
-function resolveTabFromHash(hash: string): ActiveTab {
-  const cleanHash = hash.replace(HASH_PREFIX_REGEX, '').toLowerCase().trim();
-  switch (cleanHash) {
-    case 'programmazione':
-    case 'wizard':
-    case 'scheda':
-      return 'wizard';
-    case 'analisi':
-    case 'analysis':
-    case 'vbt':
-      return 'analysis';
-    case 'fonti':
-    case 'sources':
-    case 'paper':
-      return 'sources';
-    case 'rag':
-    case 'chat':
-    case 'ai':
-      return 'rag';
-    case 'preferiti':
-    case 'favorites':
-    case 'fav':
-      return 'favorites';
-    case 'catalogo':
-    case 'catalog':
-    default:
-      return DEFAULT_ACTIVE_TAB;
-  }
-}
+const LazyAnalysisView = lazy(() =>
+  import('./features/analysis/AnalysisView').then((module) => ({
+    default: module.AnalysisView
+  }))
+);
+
+const LazySourcesView = lazy(() =>
+  import('./features/sources/SourcesView').then((module) => ({
+    default: module.SourcesView
+  }))
+);
+
+const LazyRagView = lazy(() =>
+  import('./features/rag/RagView').then((module) => ({
+    default: module.RagView
+  }))
+);
+
+const LazyFavoritesView = lazy(() =>
+  import('./features/favorites/FavoritesView').then((module) => ({
+    default: module.FavoritesView
+  }))
+);
 
 /**
- * Determina in modo SSR-safe la scheda iniziale leggendo l'hash URL corrente.
- * @returns Scheda attiva iniziale
+ * Determina in modo SSR-safe il modulo candidato iniziale leggendo `window.location.hash`.
+ * @returns Identificativo AppModuleId risolto dall'hash oppure DEFAULT_ACTIVE_MODULE ('cockpit')
  */
-function getInitialActiveTab(): ActiveTab {
+function getInitialCandidateModule(): AppModuleId {
   if (typeof window !== 'undefined' && window.location.hash) {
-    return resolveTabFromHash(window.location.hash);
+    return resolveModuleFromHash(window.location.hash);
   }
-  return DEFAULT_ACTIVE_TAB;
+  return DEFAULT_ACTIVE_MODULE;
 }
 
 /**
- * Rileva in modo SSR-safe se il viewport corrente rientra nel breakpoint mobile.
- * @returns true se la larghezza del viewport soddisfa MOBILE_MEDIA_QUERY
+ * Aggiorna l'hash URL nel browser tramite History API senza provocare reload di pagina.
+ * @param moduleId Modulo canonico di destinazione
+ * @param replace Se true usa `replaceState`, altrimenti `pushState`
  */
-function getInitialIsMobileViewport(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
+function syncBrowserHash(moduleId: AppModuleId, replace: boolean = false): void {
+  if (typeof window === 'undefined') {
+    return;
   }
-  return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+  const canonical = getCanonicalModuleById(moduleId);
+  if (!canonical || window.location.hash === canonical.hash) {
+    return;
+  }
+  if (replace) {
+    window.history.replaceState(null, '', canonical.hash);
+  } else {
+    window.history.pushState(null, '', canonical.hash);
+  }
 }
 
-interface BottomNavIconProps {
-  readonly tabId: ActiveTab;
+interface NutritionWorkspacePlaceholderProps {
+  /** Flag normativo Art. 348 c.p. per abilitazione prescrizioni dietetiche grammate. */
+  readonly canPrescribeDiet: boolean;
+  /** Handler per tornare alla Control Room Cockpit. */
+  readonly onReturnToCockpit: () => void;
 }
 
 /**
- * Renderizza l'icona vettoriale SVG associata alla scheda nella barra inferiore mobile.
- * @param props Proprieta contenenti l'identificativo della scheda
- * @returns Elemento SVG coerente con la scheda richiesta
+ * Vista informativa per il modulo Diario Nutrizione & Stile di Vita conforme ad Art. 348 c.p.
+ * @param props Stato abilitazione clinica nutrizionale e callback di navigazione rapida
+ * @returns Card strutturata Dark Cockpit senza emoji
  */
-const BottomNavIcon: React.FC<BottomNavIconProps> = ({ tabId }) => {
-  switch (tabId) {
-    case 'catalog':
-      return (
-        <svg viewBox={SVG_VIEWBOX} fill="none" stroke="currentColor" strokeWidth={SVG_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7" />
-          <rect x="14" y="3" width="7" height="7" />
-          <rect x="14" y="14" width="7" height="7" />
-          <rect x="3" y="14" width="7" height="7" />
-        </svg>
-      );
-    case 'wizard':
-      return (
-        <svg viewBox={SVG_VIEWBOX} fill="none" stroke="currentColor" strokeWidth={SVG_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-          <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
-          <path d="M9 12h6" />
-          <path d="M9 16h6" />
-        </svg>
-      );
-    case 'analysis':
-      return (
-        <svg viewBox={SVG_VIEWBOX} fill="none" stroke="currentColor" strokeWidth={SVG_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-        </svg>
-      );
-    case 'sources':
-      return (
-        <svg viewBox={SVG_VIEWBOX} fill="none" stroke="currentColor" strokeWidth={SVG_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-        </svg>
-      );
-    case 'rag':
-      return (
-        <svg viewBox={SVG_VIEWBOX} fill="none" stroke="currentColor" strokeWidth={SVG_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04" />
-          <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04" />
-        </svg>
-      );
-    case 'favorites':
-      return (
-        <svg viewBox={SVG_VIEWBOX} fill="none" stroke="currentColor" strokeWidth={SVG_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-        </svg>
-      );
-  }
+const NutritionWorkspacePlaceholder: React.FC<NutritionWorkspacePlaceholderProps> = ({
+  canPrescribeDiet,
+  onReturnToCockpit
+}) => {
+  return (
+    <div style={{ width: '100%', maxWidth: '960px', margin: '1.5rem auto', padding: '0 1rem', boxSizing: 'border-box' }}>
+      <EmptyState
+        title="Diario Nutrizione & Stile di Vita"
+        description={
+          canPrescribeDiet
+            ? 'Profilo abilitato alla gestione nutrizionale clinica (Art. 348 c.p.). Il modulo diario e timing peri-workout e in preparazione.'
+            : 'Modalita educazione alimentare e idratazione attiva. La prescrizione di diete grammate richiede ruolo clinico abilitato e licenza attiva (Art. 348 c.p.).'
+        }
+        checklist={[
+          { id: 'nut-hydration', label: 'Monitoraggio idratazione giornaliera e peso corporeo', completed: true },
+          { id: 'nut-peri', label: 'Timing energetico peri-workout sincronizzato con la scheda', completed: false }
+        ]}
+        actionLabel="Torna al Cockpit"
+        onAction={onReturnToCockpit}
+      />
+    </div>
+  );
 };
 
 /**
- * Shell applicativa interna connessa a TierContext, AthleteProvider, BleProvider e GlobalNavigationShell.
- * Gestisce il routing a 6 schede, la sincronizzazione con l'hash URL e la barra di navigazione responsive.
- * @returns Albero JSX della shell completa con viste Feature-Driven
+ * Workspace interno connesso ad AthleteContext, BleContext e TierContext.
+ * Gestisce routing hash canonico, deep-link gating con TierUpgradeModal e lazy loading delle viste.
+ * @returns GlobalNavigationShell completa con vista attiva protetta da Suspense e FeatureGate
  */
-export const T7AppShell: React.FC = () => {
-  const { tier, isTier1 } = useTier();
-  const [activeTab, setActiveTabState] = useState<ActiveTab>(getInitialActiveTab);
-  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(getInitialIsMobileViewport);
+const T7WorkspaceShell: React.FC = () => {
+  const { isModuleAllowed, canPrescribeDiet } = useTier();
+  const { roster } = useAthleteContext();
   const { favoritesCount } = useFavorites();
 
+  const [activeModule, setActiveModule] = useState<AppModuleId>(() => {
+    const candidate = getInitialCandidateModule();
+    return isModuleAllowed(candidate) ? candidate : DEFAULT_ACTIVE_MODULE;
+  });
+
+  const [lockedDeepLinkModule, setLockedDeepLinkModule] = useState<CanonicalModuleItem | null>(() => {
+    const candidate = getInitialCandidateModule();
+    if (!isModuleAllowed(candidate)) {
+      return getCanonicalModuleById(candidate) ?? null;
+    }
+    return null;
+  });
+
+  const alertCount = useMemo<number>(() => computeRosterAlertCount(roster), [roster]);
+
   /**
-   * Attiva la scheda selezionata e aggiorna l'hash URL tramite History API.
-   * @param tabId Identificativo della scheda selezionata dall'utente
-   * @returns void
+   * Naviga verso un modulo canonico verificando rigorosamente il Feature Gating del Tier attivo.
+   * Se bloccato apre la TierUpgradeModal invece di esporre viste riservate.
+   * @param moduleId Identificativo del modulo di destinazione
    */
-  const handleSelectTab = useCallback((tabId: ActiveTab): void => {
-    setActiveTabState(tabId);
-    const tabDef = TABS.find((t) => t.id === tabId);
-    if (tabDef && typeof window !== 'undefined' && window.location.hash !== tabDef.hash) {
-      window.history.pushState(null, '', tabDef.hash);
+  const handleSelectModule = useCallback(
+    (moduleId: AppModuleId): void => {
+      if (!isModuleAllowed(moduleId)) {
+        const lockedItem = getCanonicalModuleById(moduleId) ?? null;
+        if (lockedItem) {
+          setLockedDeepLinkModule(lockedItem);
+        }
+        return;
+      }
+      setLockedDeepLinkModule(null);
+      setActiveModule(moduleId);
+      syncBrowserHash(moduleId, false);
+    },
+    [isModuleAllowed]
+  );
+
+  /**
+   * Avvia una sessione di allenamento dalla Control Room reindirizzando al modulo Programmazione.
+   * @param _workoutId Identificativo della scheda giornaliera selezionata
+   */
+  const handleStartSession = useCallback(
+    (_workoutId: string): void => {
+      handleSelectModule(PROGRAMMING_MODULE_ID);
+    },
+    [handleSelectModule]
+  );
+
+  /**
+   * Apre la TierUpgradeModal per il modulo AI Studio & RAG su richiesta del FeatureGate interno.
+   */
+  const handleOpenRagUpgradeModal = useCallback((): void => {
+    const ragItem = getCanonicalModuleById(RAG_MODULE_ID) ?? null;
+    if (ragItem) {
+      setLockedDeepLinkModule(ragItem);
     }
   }, []);
 
-  // Ascolto eventi back/forward della cronologia browser (hashchange e popstate)
+  /**
+   * Chiude la modale di upgrade aperta da un deep-link protetto.
+   */
+  const handleCloseDeepLinkModal = useCallback((): void => {
+    setLockedDeepLinkModule(null);
+  }, []);
+
+  /**
+   * Completa la navigazione verso il modulo appena sbloccato dallo switch simulato di Tier.
+   * @param _upgradedTier Nuovo livello Tier attivato
+   * @param unlockedModuleId Modulo precedentemente bloccato ora accessibile
+   */
+  const handleDeepLinkUpgradeSuccess = useCallback(
+    (_upgradedTier: TierLevel, unlockedModuleId: AppModuleId): void => {
+      setLockedDeepLinkModule(null);
+      setActiveModule(unlockedModuleId);
+      syncBrowserHash(unlockedModuleId, false);
+    },
+    []
+  );
+
+  // Protezione downgrade runtime: se il Tier cambia e blocca il modulo corrente, torna al Cockpit.
+  // Normalizza inoltre l'hash URL iniziale qualora l'app sia stata aperta su un deep-link protetto.
+  useEffect(() => {
+    if (!isModuleAllowed(activeModule)) {
+      setActiveModule(DEFAULT_ACTIVE_MODULE);
+      syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
+      return;
+    }
+    if (lockedDeepLinkModule && typeof window !== 'undefined' && window.location.hash === lockedDeepLinkModule.hash) {
+      syncBrowserHash(activeModule, true);
+    }
+  }, [activeModule, isModuleAllowed, lockedDeepLinkModule]);
+
+  // Ascolto eventi History API (hashchange e popstate) con enforcement rigoroso del Feature Gating
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
     }
 
     /**
-     * Allinea lo stato della scheda attiva al cambio di hash URL o navigazione avanti/indietro.
-     * @returns void
+     * Risolve l'hash URL corrente e verifica il permesso del Tier prima di cambiare vista.
      */
-    const handleHashChange = (): void => {
-      const resolved = resolveTabFromHash(window.location.hash);
-      setActiveTabState(resolved);
+    const handleHashNavigation = (): void => {
+      const resolved = resolveModuleFromHash(window.location.hash);
+      if (!isModuleAllowed(resolved)) {
+        const lockedItem = getCanonicalModuleById(resolved) ?? null;
+        if (lockedItem) {
+          setLockedDeepLinkModule(lockedItem);
+        }
+        syncBrowserHash(activeModule, true);
+        return;
+      }
+      setLockedDeepLinkModule(null);
+      setActiveModule(resolved);
     };
 
-    window.addEventListener('hashchange', handleHashChange);
-    window.addEventListener('popstate', handleHashChange);
+    window.addEventListener('hashchange', handleHashNavigation);
+    window.addEventListener('popstate', handleHashNavigation);
     return () => {
-      window.removeEventListener('hashchange', handleHashChange);
-      window.removeEventListener('popstate', handleHashChange);
+      window.removeEventListener('hashchange', handleHashNavigation);
+      window.removeEventListener('popstate', handleHashNavigation);
     };
-  }, []);
+  }, [activeModule, isModuleAllowed]);
 
-  // Monitoraggio breakpoint mobile per nascondere la sub-navigazione desktop sotto 768px
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
+  const effectiveModule: AppModuleId = isModuleAllowed(activeModule)
+    ? activeModule
+    : DEFAULT_ACTIVE_MODULE;
 
-    const mediaQuery = window.matchMedia(MOBILE_MEDIA_QUERY);
+  return (
+    <GlobalNavigationShell
+      showNavigation={true}
+      activeModule={effectiveModule}
+      onModuleChange={handleSelectModule}
+      favoritesCount={favoritesCount}
+      alertCount={alertCount}
+    >
+      <div
+        className="app-container"
+        id="app-container"
+        style={{ width: '100%', boxSizing: 'border-box', flex: 1 }}
+      >
+        <Suspense
+          fallback={
+            <div style={{ maxWidth: '1280px', margin: '1.25rem auto', padding: '0 1.25rem', boxSizing: 'border-box' }}>
+              <LoadingSkeleton
+                variant="card"
+                rows={SUSPENSE_SKELETON_ROWS}
+                label="Caricamento modulo in corso..."
+              />
+            </div>
+          }
+        >
+          {effectiveModule === 'cockpit' && (
+            <LazyControlRoomView
+              onNavigateModule={handleSelectModule}
+              onStartSession={handleStartSession}
+            />
+          )}
+          {effectiveModule === 'catalog' && <LazyCatalogView />}
+          {effectiveModule === 'programming' && <LazyProgrammingView />}
+          {effectiveModule === 'analysis' && <LazyAnalysisView />}
+          {effectiveModule === 'sources' && <LazySourcesView />}
+          {effectiveModule === RAG_MODULE_ID && (
+            <FeatureGate
+              moduleId={RAG_MODULE_ID}
+              requiredTier={RAG_REQUIRED_TIER}
+              onUpgradeClick={handleOpenRagUpgradeModal}
+            >
+              <LazyRagView />
+            </FeatureGate>
+          )}
+          {effectiveModule === 'favorites' && <LazyFavoritesView />}
+          {effectiveModule === NUTRITION_MODULE_ID && (
+            <NutritionWorkspacePlaceholder
+              canPrescribeDiet={canPrescribeDiet}
+              onReturnToCockpit={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
+            />
+          )}
+        </Suspense>
+      </div>
 
-    /**
-     * Aggiorna il flag mobile quando la larghezza della finestra attraversa il breakpoint.
-     * @param event Evento di cambio stato della media query
-     * @returns void
-     */
-    const handleMediaChange = (event: MediaQueryListEvent): void => {
-      setIsMobileViewport(event.matches);
-    };
+      {/* Modale di Upgrade dedicata ai deep-link URL bloccati (es. #rag in Tier 1/2) */}
+      <TierUpgradeModal
+        isOpen={lockedDeepLinkModule !== null}
+        targetModule={lockedDeepLinkModule}
+        onClose={handleCloseDeepLinkModal}
+        onUpgradeSuccess={handleDeepLinkUpgradeSuccess}
+      />
+    </GlobalNavigationShell>
+  );
+};
 
-    setIsMobileViewport(mediaQuery.matches);
-    mediaQuery.addEventListener('change', handleMediaChange);
-    return () => {
-      mediaQuery.removeEventListener('change', handleMediaChange);
-    };
-  }, []);
+/**
+ * Shell applicativa connessa a TierContext che istanzia AthleteProvider (con lock Tier 1) e BleProvider.
+ * @returns Albero Provider di dominio e workspace applicativo unificato
+ */
+export const T7AppShell: React.FC = () => {
+  const { tier, isTier1 } = useTier();
 
   return (
     <AthleteProvider enforceSingleAthlete={isTier1}>
       <BleProvider allowedTier={tier}>
-        <GlobalNavigationShell showNavigation={false}>
-          <div className="t7-app-root" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-            {/* Barra di Sotto-Navigazione Desktop a 6 Schede sotto GlobalHeader (senza logo duplicato ne sticky overlap) */}
-            {!isMobileViewport && (
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  padding: SUBNAV_PADDING,
-                  backgroundColor: SUBNAV_BG_COLOR,
-                  borderBottom: `1px solid ${SUBNAV_BORDER_COLOR}`,
-                  position: 'relative',
-                  zIndex: SUBNAV_Z_INDEX
-                }}
-              >
-                <nav className="main-nav" aria-label="Navigazione principale">
-                  {TABS.map((tab) => {
-                    const isActive = activeTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        className={`nav-btn ${isActive ? 'active' : ''}`}
-                        onClick={() => handleSelectTab(tab.id)}
-                        aria-current={isActive ? 'page' : undefined}
-                      >
-                        <span>{tab.label}</span>
-                        {tab.id === FAVORITES_TAB_ID && favoritesCount > 0 && (
-                          <span className="nav-badge" aria-label={`${favoritesCount} preferiti salvati`}>
-                            {favoritesCount}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
-              </div>
-            )}
-
-            {/* Contenitore Principale con Switcher di Rendering Feature-Driven */}
-            <div
-              className="app-container"
-              id="app-container"
-              style={{ width: '100%', boxSizing: 'border-box' }}
-            >
-              {activeTab === 'catalog' && <CatalogView />}
-              {activeTab === 'wizard' && <ProgrammingView />}
-              {activeTab === 'analysis' && <AnalysisView />}
-              {activeTab === 'sources' && <SourcesView />}
-              {activeTab === 'rag' && <RagView />}
-              {activeTab === 'favorites' && <FavoritesView />}
-            </div>
-
-            {/* Barra di Navigazione Mobile Inferiore (visibile sotto 768px via media query) */}
-            <nav className="bottom-nav" aria-label="Navigazione mobile">
-              {TABS.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={`bottom-${tab.id}`}
-                    type="button"
-                    className={`bottom-nav-item ${isActive ? 'active' : ''}`}
-                    onClick={() => handleSelectTab(tab.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    title={tab.label}
-                  >
-                    <BottomNavIcon tabId={tab.id} />
-                    <span>{tab.label}</span>
-                    {tab.id === FAVORITES_TAB_ID && favoritesCount > 0 && (
-                      <span className="bottom-nav-badge" aria-label={`${favoritesCount} preferiti salvati`}>
-                        {favoritesCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </GlobalNavigationShell>
+        <T7WorkspaceShell />
       </BleProvider>
     </AthleteProvider>
   );

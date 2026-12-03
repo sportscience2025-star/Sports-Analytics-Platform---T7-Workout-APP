@@ -1,8 +1,9 @@
 /**
  * tests/navigation-bars.test.ts
- * Suite di test unitari per Adaptive Multi-Tier Navigation Bars (TASK-008):
+ * Suite di test unitari per Adaptive Multi-Tier Navigation Bars (TASK-008 / Wave 2):
  * SidebarNav, BottomNav, TierUpgradeModal, GlobalNavigationShell e helper di navigazione.
- * Verifica Tier 1/2/3 feature gating, zero emoji, accessibilita WAI-ARIA, contatori 99+ e safe-area.
+ * Verifica separazione 'sources' (Tier 1) vs 'rag' (Tier 3), catalogo 328 esercizi,
+ * hash routing canonico, zero emoji, accessibilita WAI-ARIA, contatori 99+ e safe-area.
  */
 
 import assert from 'node:assert';
@@ -29,7 +30,9 @@ import {
   MAX_BADGE_COUNT,
   formatBadgeCount,
   computeRosterAlertCount,
-  getModuleBadgeCount
+  getModuleBadgeCount,
+  resolveModuleFromHash,
+  getCanonicalModuleById
 } from '../src/components/layout';
 import { TierLevel } from '../src/types';
 
@@ -38,7 +41,7 @@ console.log('--- STARTING ADAPTIVE MULTI-TIER NAVIGATION BARS TEST SUITE ---');
 // -------------------------------------------------------------
 // 1. Validazione Costanti Dimensionali, Z-Index e Moduli Canonici
 // -------------------------------------------------------------
-console.log('[Test 1] Testing navigation constants and canonical modules configuration...');
+console.log('[Test 1] Testing navigation constants, canonical modules (sources vs rag), and hash resolution...');
 assert.strictEqual(SIDEBAR_WIDTH_PX, 240);
 assert.strictEqual(BOTTOM_NAV_HEIGHT_PX, 60);
 assert.strictEqual(BREAKPOINT_DESKTOP_PX, 1024);
@@ -48,13 +51,48 @@ assert.strictEqual(Z_INDEX_MODAL, 70);
 assert.strictEqual(MIN_TOUCH_TARGET_PX, 44);
 assert.strictEqual(MOBILE_PRIMARY_TAB_COUNT, 5);
 assert.strictEqual(MAX_BADGE_COUNT, 99);
-assert.strictEqual(CANONICAL_MODULES.length, 7);
+assert.strictEqual(CANONICAL_MODULES.length, 8);
 
-const expectedModuleIds = ['cockpit', 'catalog', 'programming', 'analysis', 'community', 'favorites', 'nutrition'];
+const expectedModuleIds = [
+  'cockpit',
+  'catalog',
+  'programming',
+  'analysis',
+  'sources',
+  'rag',
+  'favorites',
+  'nutrition'
+];
 assert.deepStrictEqual(
   CANONICAL_MODULES.map((m) => m.id),
   expectedModuleIds
 );
+
+const catalogMod = getCanonicalModuleById('catalog');
+const sourcesMod = getCanonicalModuleById('sources');
+const ragMod = getCanonicalModuleById('rag');
+assert.ok(catalogMod !== undefined);
+assert.ok(catalogMod.description.includes('328 esercizi'));
+assert.ok(sourcesMod !== undefined);
+assert.strictEqual(sourcesMod.label, 'Libreria Fonti');
+assert.strictEqual(sourcesMod.requiredTier, 'tier1');
+assert.ok(ragMod !== undefined);
+assert.strictEqual(ragMod.label, 'AI Studio & RAG');
+assert.strictEqual(ragMod.requiredTier, 'tier3');
+
+// Verifica risoluzione hash URL e sinonimi IT/EN
+assert.strictEqual(resolveModuleFromHash(''), 'cockpit');
+assert.strictEqual(resolveModuleFromHash('#home'), 'cockpit');
+assert.strictEqual(resolveModuleFromHash('#cockpit'), 'cockpit');
+assert.strictEqual(resolveModuleFromHash('#catalogo'), 'catalog');
+assert.strictEqual(resolveModuleFromHash('#programmazione'), 'programming');
+assert.strictEqual(resolveModuleFromHash('#wizard'), 'programming');
+assert.strictEqual(resolveModuleFromHash('#analisi'), 'analysis');
+assert.strictEqual(resolveModuleFromHash('#vbt'), 'analysis');
+assert.strictEqual(resolveModuleFromHash('#fonti'), 'sources');
+assert.strictEqual(resolveModuleFromHash('#rag'), 'rag');
+assert.strictEqual(resolveModuleFromHash('#preferiti'), 'favorites');
+assert.strictEqual(resolveModuleFromHash('#nutrizione'), 'nutrition');
 
 // -------------------------------------------------------------
 // 2. Helper Puri: Contatori Badge e Alert Clinico/Sportivi
@@ -97,7 +135,7 @@ const noopLocked = (): void => {};
 const noopClose = (): void => {};
 
 // -------------------------------------------------------------
-// 3. SidebarNav: Feature Gating Tier 1 vs Tier 2 e Badge 99+
+// 3. SidebarNav: Feature Gating Tier 1/2/3 ('sources' T1, 'rag' T3) e Badge 99+
 // -------------------------------------------------------------
 console.log('[Test 3] Testing SidebarNav multi-tier gating, active indicator and badges...');
 const sidebarTier1Html = renderNavWithTier(
@@ -113,15 +151,17 @@ const sidebarTier1Html = renderNavWithTier(
 
 assert.ok(sidebarTier1Html.includes('t7-sidebar-nav'));
 assert.ok(sidebarTier1Html.includes('aria-current="page"'));
-assert.ok(sidebarTier1Html.includes('Fonti Scientifiche &amp; AI Studio — Richiede TIER 2'));
+assert.ok(sidebarTier1Html.includes('aria-label="Libreria Fonti"'));
+assert.ok(sidebarTier1Html.includes('AI Studio &amp; RAG — Richiede TIER 3'));
 assert.ok(sidebarTier1Html.includes('>3<'));
 assert.ok(sidebarTier1Html.includes('>99+<'));
 assert.strictEqual(sidebarTier1Html.includes('disabled=""'), false);
 assert.strictEqual(sidebarTier1Html.includes('outline:none'), false);
 
+// In Tier 2 'rag' resta bloccato (strictly tier3)
 const sidebarTier2Html = renderNavWithTier(
   React.createElement(SidebarNav, {
-    activeModule: 'community',
+    activeModule: 'sources',
     onSelectModule: noopSelect,
     onLockedModuleClick: noopLocked,
     alertCount: 3,
@@ -129,14 +169,27 @@ const sidebarTier2Html = renderNavWithTier(
   }),
   'tier2'
 );
+assert.ok(sidebarTier2Html.includes('AI Studio &amp; RAG — Richiede TIER 3'));
+assert.ok(sidebarTier2Html.includes('aria-current="page" aria-label="Libreria Fonti"'));
 
-assert.strictEqual(sidebarTier2Html.includes('Richiede TIER 2'), false);
-assert.ok(sidebarTier2Html.includes('aria-current="page" aria-label="Fonti Scientifiche &amp; AI Studio"'));
+// In Tier 3 'rag' e sbloccato
+const sidebarTier3Html = renderNavWithTier(
+  React.createElement(SidebarNav, {
+    activeModule: 'rag',
+    onSelectModule: noopSelect,
+    onLockedModuleClick: noopLocked,
+    alertCount: 3,
+    favoritesCount: 4
+  }),
+  'tier3'
+);
+assert.strictEqual(sidebarTier3Html.includes('Richiede TIER 3'), false);
+assert.ok(sidebarTier3Html.includes('aria-current="page" aria-label="AI Studio &amp; RAG"'));
 
 // -------------------------------------------------------------
-// 4. BottomNav: 5 Tab Primarie + "Altro" Sheet + Safe Area
+// 4. BottomNav: 5 Tab Primarie + "Altro" Sheet + Safe Area + Zero Overflow 390px
 // -------------------------------------------------------------
-console.log('[Test 4] Testing BottomNav 5 primary tabs, Altro sheet and safe-area...');
+console.log('[Test 4] Testing BottomNav 5 primary tabs, Altro sheet, single-row ellipsis and safe-area...');
 const bottomClosedHtml = renderNavWithTier(
   React.createElement(BottomNav, {
     activeModule: 'cockpit',
@@ -150,8 +203,11 @@ const bottomClosedHtml = renderNavWithTier(
 
 assert.ok(bottomClosedHtml.includes('t7-bottom-nav'));
 assert.ok(bottomClosedHtml.includes('env(safe-area-inset-bottom, 0px)'));
-assert.ok(bottomClosedHtml.includes('min-width:44px'));
+assert.ok(bottomClosedHtml.includes('min-width:0'));
+assert.ok(bottomClosedHtml.includes('flex:1'));
 assert.ok(bottomClosedHtml.includes('min-height:48px'));
+assert.ok(bottomClosedHtml.includes('white-space:nowrap'));
+assert.ok(bottomClosedHtml.includes('text-overflow:ellipsis'));
 assert.ok(bottomClosedHtml.includes('>Altro<'));
 assert.ok(bottomClosedHtml.includes('aria-haspopup="dialog"'));
 assert.ok(bottomClosedHtml.includes('aria-expanded="false"'));
@@ -169,20 +225,21 @@ const bottomOpenHtml = renderNavWithTier(
 assert.ok(bottomOpenHtml.includes('aria-expanded="true"'));
 assert.ok(bottomOpenHtml.includes('id="t7-bottom-nav-more-sheet"'));
 assert.ok(bottomOpenHtml.includes('Altri Moduli'));
+assert.ok(bottomOpenHtml.includes('Libreria Fonti'));
 assert.ok(bottomOpenHtml.includes('Diario Nutrizione &amp; Stile di Vita'));
-assert.ok(bottomOpenHtml.includes('Fonti Scientifiche &amp; AI Studio — Richiede TIER 2'));
+assert.ok(bottomOpenHtml.includes('AI Studio &amp; RAG — Richiede TIER 3'));
 
 // -------------------------------------------------------------
-// 5. TierUpgradeModal: Modalita Simulatore vs Produzione JWT
+// 5. TierUpgradeModal: Modalita Simulatore vs Produzione JWT (RAG -> Tier 3)
 // -------------------------------------------------------------
 console.log('[Test 5] Testing TierUpgradeModal accessibility and simulator awareness...');
-const lockedCommunity = CANONICAL_MODULES.find((m) => m.id === 'community') ?? null;
-assert.ok(lockedCommunity !== null);
+const lockedRag = CANONICAL_MODULES.find((m) => m.id === 'rag') ?? null;
+assert.ok(lockedRag !== null);
 
 const closedModalHtml = renderNavWithTier(
   React.createElement(TierUpgradeModal, {
     isOpen: false,
-    targetModule: lockedCommunity,
+    targetModule: lockedRag,
     onClose: noopClose
   }),
   'tier1'
@@ -192,7 +249,7 @@ assert.strictEqual(closedModalHtml, '');
 const simModalHtml = renderNavWithTier(
   React.createElement(TierUpgradeModal, {
     isOpen: true,
-    targetModule: lockedCommunity,
+    targetModule: lockedRag,
     onClose: noopClose
   }),
   'tier1',
@@ -200,21 +257,21 @@ const simModalHtml = renderNavWithTier(
 );
 assert.ok(simModalHtml.includes('role="dialog"'));
 assert.ok(simModalHtml.includes('aria-modal="true"'));
-assert.ok(simModalHtml.includes('Sblocca Fonti Scientifiche &amp; AI Studio'));
-assert.ok(simModalHtml.includes('Simula Upgrade a TIER 2'));
+assert.ok(simModalHtml.includes('Sblocca AI Studio &amp; RAG'));
+assert.ok(simModalHtml.includes('Simula Upgrade a TIER 3'));
 assert.strictEqual(simModalHtml.toLowerCase().includes('autofocus'), false);
 assert.strictEqual(simModalHtml.includes('outline:none'), false);
 
 const prodModalHtml = renderNavWithTier(
   React.createElement(TierUpgradeModal, {
     isOpen: true,
-    targetModule: lockedCommunity,
+    targetModule: lockedRag,
     onClose: noopClose
   }),
   'tier1',
   false
 );
-assert.ok(prodModalHtml.includes('Richiedi Upgrade a TIER 2'));
+assert.ok(prodModalHtml.includes('Richiedi Upgrade a TIER 3'));
 
 // -------------------------------------------------------------
 // 6. GlobalNavigationShell: Integrazione Completa e Downgrade Guard
@@ -223,34 +280,38 @@ console.log('[Test 6] Testing GlobalNavigationShell adaptive layout integration 
 const shellNavHtml = renderNavWithTier(
   React.createElement(
     GlobalNavigationShell,
-    { activeModule: 'community', favoritesCount: 8 },
+    { activeModule: 'rag', favoritesCount: 8 },
     React.createElement('div', { id: 'main-content' }, 'Dashboard Body')
   ),
   'tier1'
 );
 
 assert.ok(shellNavHtml.includes('t7-shell-main--with-nav'));
-assert.ok(shellNavHtml.includes(`padding-top:calc(${HEADER_HEIGHT_PX}px + env(safe-area-inset-top, 0px))`));
+assert.ok(
+  shellNavHtml.includes(
+    `padding-top:var(--t7-header-height, calc(${HEADER_HEIGHT_PX}px + env(safe-area-inset-top, 0px)))`
+  )
+);
 assert.ok(shellNavHtml.includes('t7-sidebar-nav'));
 assert.ok(shellNavHtml.includes('t7-bottom-nav'));
-// In Tier 1 'community' e bloccato: il fallback deve mantenere attivo Cockpit (roster 1 atleta fit -> 0 alert)
+// In Tier 1 'rag' e bloccato: il fallback deve mantenere attivo Cockpit (roster 1 atleta fit -> 0 alert)
 assert.ok(shellNavHtml.includes('aria-current="page" aria-label="Cockpit Dashboard"'));
 assert.strictEqual(
-  shellNavHtml.includes('aria-current="page" aria-label="Fonti Scientifiche &amp; AI Studio"'),
+  shellNavHtml.includes('aria-current="page" aria-label="AI Studio &amp; RAG"'),
   false
 );
 
-// In Tier 2 'community' e sbloccato e il roster demo ha 3 alert attivi su Cockpit
-const shellTier2Html = renderNavWithTier(
+// In Tier 3 'rag' e sbloccato e il roster demo ha 3 alert attivi su Cockpit
+const shellTier3Html = renderNavWithTier(
   React.createElement(
     GlobalNavigationShell,
-    { activeModule: 'community', favoritesCount: 8 },
-    React.createElement('div', { id: 'main-content-t2' }, 'Dashboard Body Tier 2')
+    { activeModule: 'rag', favoritesCount: 8 },
+    React.createElement('div', { id: 'main-content-t3' }, 'Dashboard Body Tier 3')
   ),
-  'tier2'
+  'tier3'
 );
-assert.ok(shellTier2Html.includes('aria-current="page" aria-label="Fonti Scientifiche &amp; AI Studio"'));
-assert.ok(shellTier2Html.includes('aria-label="Cockpit Dashboard (3)"'));
+assert.ok(shellTier3Html.includes('aria-current="page" aria-label="AI Studio &amp; RAG"'));
+assert.ok(shellTier3Html.includes('aria-label="Cockpit Dashboard (3)"'));
 
 const shellLegacyHtml = renderNavWithTier(
   React.createElement(
@@ -269,6 +330,8 @@ assert.strictEqual(shellLegacyHtml.includes('t7-bottom-nav'), false);
 console.log('[Test 7] Verifying zero spontaneous emojis across all navigation components...');
 const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 assert.strictEqual(emojiRegex.test(sidebarTier1Html), false);
+assert.strictEqual(emojiRegex.test(sidebarTier2Html), false);
+assert.strictEqual(emojiRegex.test(sidebarTier3Html), false);
 assert.strictEqual(emojiRegex.test(bottomOpenHtml), false);
 assert.strictEqual(emojiRegex.test(simModalHtml), false);
 assert.strictEqual(emojiRegex.test(shellNavHtml), false);

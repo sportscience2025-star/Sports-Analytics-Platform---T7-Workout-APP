@@ -108,7 +108,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       aria-label="Barra laterale moduli T7"
       style={{
         position: 'fixed',
-        top: `calc(${HEADER_HEIGHT_PX}px + ${SAFE_AREA_TOP_CSS})`,
+        top: `var(--t7-header-height, calc(${HEADER_HEIGHT_PX}px + ${SAFE_AREA_TOP_CSS}))`,
         bottom: 0,
         left: 0,
         width: `${SIDEBAR_WIDTH_PX}px`,

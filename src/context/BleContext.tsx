@@ -950,6 +950,47 @@ export const BleProvider: React.FC<BleProviderProps> = ({
 
           if (isMountedRef.current) {
             updateDeviceStatus(deviceId, 'connected');
+            // Popola un frame telemetrico iniziale coerente per rendere subito visibile lo stato del sensore simulato
+            const nowMs = asMilliseconds(Date.now());
+            const initialKinematics = computeSimulatedKinematics(1);
+            const initialHrBpm = Math.round(
+              clampToRange(SIM_HR_BASELINE_BPM, MIN_HEART_RATE_BPM, MAX_HEART_RATE_BPM)
+            );
+            setLiveTelemetry((prev) => {
+              const nextVbtFrame: VbtTelemetryFrame | null =
+                target.type === 'vbt_encoder'
+                  ? {
+                      deviceId: target.id,
+                      deviceType: 'vbt_encoder',
+                      timestampMs: nowMs,
+                      sequenceNumber: 1,
+                      displacementMm: initialKinematics.displacementMm,
+                      instantVelocityMps: initialKinematics.velocityMps,
+                      instantForceN: initialKinematics.forceN,
+                      instantPowerW: initialKinematics.powerW
+                    }
+                  : (prev?.vbtFrame ?? null);
+
+              const nextHrFrame: HeartRateTelemetryFrame | null =
+                target.type === 'heart_rate_strap' || target.type === 'lactate_analyzer'
+                  ? {
+                      deviceId: target.id,
+                      deviceType: 'heart_rate_strap',
+                      timestampMs: nowMs,
+                      sequenceNumber: 1,
+                      heartRateBpm: initialHrBpm,
+                      rrIntervalsMs: [asMilliseconds(Math.round(MS_PER_MINUTE / initialHrBpm))]
+                    }
+                  : (prev?.heartRateFrame ?? null);
+
+              return {
+                vbtFrame: nextVbtFrame,
+                heartRateFrame: nextHrFrame,
+                latestRepetition: prev?.latestRepetition ?? null,
+                repetitionHistory: prev?.repetitionHistory ?? [],
+                lastUpdatedMs: nowMs
+              };
+            });
           }
           resolve();
         }, SIMULATED_CONNECT_DELAY_MS);
@@ -1084,9 +1125,19 @@ export const BleProvider: React.FC<BleProviderProps> = ({
       const history = prev?.repetitionHistory ?? [];
       const updatedHistory = [...history, completedRep];
       const nowMs = asMilliseconds(Date.now());
+      const mockVbtFrame: VbtTelemetryFrame = {
+        deviceId: 'sim_vitruve_01',
+        deviceType: 'vbt_encoder',
+        timestampMs: nowMs,
+        sequenceNumber: repNum,
+        displacementMm: Math.round(MOCK_REP_ROM_METERS * MM_PER_METER),
+        instantVelocityMps: meanVel,
+        instantForceN: meanForce,
+        instantPowerW: peakPower
+      };
 
       return {
-        vbtFrame: prev?.vbtFrame ?? null,
+        vbtFrame: mockVbtFrame,
         heartRateFrame: prev?.heartRateFrame ?? null,
         latestRepetition: completedRep,
         repetitionHistory: updatedHistory,
@@ -1151,6 +1202,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
 
   // Applica il gating del Tier in caso di cambio dinamico del piano di abbonamento
   useEffect(() => {
+    setConnectionError(null);
     if (!isBleEnabledForTier(allowedTier) && isSimulatorActiveRef.current) {
       setIsSimulatorActive(false);
       writeStorageSafe(STORAGE_KEY_BLE_SIMULATOR, String(false));
@@ -1209,9 +1261,12 @@ export const BleProvider: React.FC<BleProviderProps> = ({
       const rawHr = SIM_HR_BASELINE_BPM + Math.sin(tick * SIM_HR_FREQUENCY_RAD) * SIM_HR_AMPLITUDE_BPM;
       const heartRateBpm = Math.round(clampToRange(rawHr, MIN_HEART_RATE_BPM, MAX_HEART_RATE_BPM));
 
-      const hrFrame: HeartRateTelemetryFrame | null = vbtDeviceAllowed
+      // In Tier 2 il wearable proprietario T7 SmartBand Pro trasmette telemetria cardiaca;
+      // in Tier 3 l'hub universale trasmette anche VBT encoder e fascia Polar H10.
+      const hrDeviceId = vbtDeviceAllowed ? 'sim_polar_01' : 'sim_t7_smartband_01';
+      const hrFrame: HeartRateTelemetryFrame | null = isBleEnabledForTier(allowedTier)
         ? {
-            deviceId: 'sim_polar_01',
+            deviceId: hrDeviceId,
             deviceType: 'heart_rate_strap',
             timestampMs: nowMs,
             sequenceNumber: tick,

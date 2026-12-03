@@ -297,9 +297,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           bottom: 0,
           left: 0,
           right: 0,
+          maxWidth: '100vw',
+          overflow: 'hidden',
           minHeight: `calc(${BOTTOM_NAV_HEIGHT_PX}px + ${SAFE_AREA_BOTTOM_CSS})`,
           paddingTop: '0.25rem',
-          paddingBottom: `max(0.25rem, ${SAFE_AREA_BOTTOM_CSS})`,
+          paddingBottom: SAFE_AREA_BOTTOM_CSS,
           paddingLeft: '0.25rem',
           paddingRight: '0.25rem',
           backgroundColor: NAV_GLASS_BG,
@@ -343,11 +345,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 justifyContent: 'center',
                 gap: '0.2rem',
                 flex: 1,
-                minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+                minWidth: 0,
                 minHeight: `${MOBILE_TOUCH_HEIGHT_PX}px`,
-                padding: '0.25rem 0.2rem',
+                padding: '0.25rem 0.15rem',
                 borderRadius: '10px',
                 border: 'none',
+                overflow: 'hidden',
                 backgroundColor: isActive ? NAV_ACTIVE_BG : 'transparent',
                 color: !allowed
                   ? NAV_LOCKED_COLOR
@@ -422,11 +425,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             justifyContent: 'center',
             gap: '0.2rem',
             flex: 1,
-            minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+            minWidth: 0,
             minHeight: `${MOBILE_TOUCH_HEIGHT_PX}px`,
-            padding: '0.25rem 0.2rem',
+            padding: '0.25rem 0.15rem',
             borderRadius: '10px',
             border: 'none',
+            overflow: 'hidden',
             backgroundColor: isOverflowActive || isMoreOpen ? NAV_ACTIVE_BG : 'transparent',
             color: isOverflowActive || isMoreOpen ? NAV_ACTIVE_COLOR : NAV_TEXT_SECONDARY,
             cursor: 'pointer',
@@ -435,7 +439,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           }}
         >
           <MoreNavIcon />
-          <span style={{ fontSize: '0.65rem', fontWeight: isOverflowActive ? 700 : 500, lineHeight: 1.1 }}>
+          <span
+            style={{
+              fontSize: '0.65rem',
+              fontWeight: isOverflowActive ? 700 : 500,
+              lineHeight: 1.1,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              maxWidth: '100%'
+            }}
+          >
             Altro
           </span>
           {overflowBadgeTotal > 0 && (

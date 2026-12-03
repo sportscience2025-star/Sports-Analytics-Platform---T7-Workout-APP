@@ -16,6 +16,7 @@ import {
   TIER_LEVEL_PRO,
   TIER_LEVEL_ELITE,
   SILO1_CONSUMER,
+  SILO1_PRO,
   SILO2_CLUB_BUNKER,
   SILO3_RESEARCH,
   MAX_ATHLETES_TIER1,
@@ -37,10 +38,32 @@ export const STORAGE_KEY_TIER = 't7_simulated_tier';
 export const STORAGE_KEY_ROLE = 't7_simulated_role';
 export const STORAGE_KEY_CLINICAL_LICENSE = 't7_simulated_clinical_license';
 
+export interface RuntimeEnvFlags {
+  readonly PROD?: boolean;
+}
+
+interface TypedImportMeta extends ImportMeta {
+  readonly env?: RuntimeEnvFlags;
+}
+
+/**
+ * Determina in modo sicuro se il simulatore RBAC client-side deve essere abilitato di default.
+ * Restituisce `false` nei build di produzione Vite (`import.meta.env.PROD === true`) e `true` in dev/test Node.
+ * @param envOverride Eventuale override dei flag ambiente per collaudo deterministico
+ * @returns true in sviluppo e test Node, false nei build di produzione Vite
+ */
+export function resolveDefaultSimulatorEnabled(envOverride?: RuntimeEnvFlags): boolean {
+  if (envOverride !== undefined) {
+    return envOverride.PROD !== true;
+  }
+  const metaEnv = (import.meta as TypedImportMeta).env;
+  return metaEnv?.PROD !== true;
+}
+
 export const DEFAULT_TIER: TierLevel = TIER_LEVEL_CONSUMER;
 export const DEFAULT_ROLE: UserRole = 'athlete';
 export const DEFAULT_CLINICAL_LICENSE = false;
-export const DEFAULT_SIMULATOR_ENABLED = true;
+export const DEFAULT_SIMULATOR_ENABLED: boolean = resolveDefaultSimulatorEnabled();
 export const DEFAULT_PERSIST_STATE = true;
 
 const ROLE_ATHLETE: UserRole = 'athlete';
@@ -218,10 +241,14 @@ export function canHoldClinicalLicense(tier: TierLevel, role: UserRole): boolean
 
 /**
  * Risolve la partizione del Silo dati multi-tenant in base a Tier e Ruolo.
- * Conforme ad ADR-02 (3 Silos Stagni).
+ * Conforme ad ADR-02 (3 Silos Stagni):
+ * - Tier 1 -> silo1_consumer
+ * - Tier 2 -> silo1_pro
+ * - Tier 3 staff -> silo2_club_bunker
+ * - Tier 3 researcher -> silo3_research
  * @param tier Livello di abbonamento attivo
  * @param role Ruolo RBAC dell'utente
- * @returns Partizione isolata di appartenenza (Silo 1, Silo 2 o Silo 3)
+ * @returns Partizione isolata di appartenenza (Silo 1 Consumer/Pro, Silo 2 o Silo 3)
  */
 export function resolveDataSilo(tier: TierLevel, role: UserRole): DataSiloPartition {
   if (tier === TIER_LEVEL_ELITE) {
@@ -231,6 +258,10 @@ export function resolveDataSilo(tier: TierLevel, role: UserRole): DataSiloPartit
     if (role !== ROLE_ATHLETE) {
       return SILO2_CLUB_BUNKER;
     }
+    return SILO1_CONSUMER;
+  }
+  if (tier === TIER_LEVEL_PRO) {
+    return SILO1_PRO;
   }
   return SILO1_CONSUMER;
 }

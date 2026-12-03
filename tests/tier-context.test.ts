@@ -19,12 +19,14 @@ import {
   resolveDataSilo,
   computeEffectivePermissions,
   resolveBaselineState,
+  resolveDefaultSimulatorEnabled,
   applyTierChange,
   applyRoleChange,
   applyClinicalLicenseChange,
   DEFAULT_TIER,
   DEFAULT_ROLE,
   DEFAULT_CLINICAL_LICENSE,
+  DEFAULT_SIMULATOR_ENABLED,
   STORAGE_KEY_TIER,
   STORAGE_KEY_ROLE,
   STORAGE_KEY_CLINICAL_LICENSE,
@@ -40,6 +42,7 @@ import {
   MAX_ATHLETES_TIER2,
   MAX_ATHLETES_TIER3,
   SILO1_CONSUMER,
+  SILO1_PRO,
   SILO2_CLUB_BUNKER,
   SILO3_RESEARCH
 } from '../src/types/tier';
@@ -123,8 +126,8 @@ assert.strictEqual(isValidRole(42), false);
 console.log('[Test 2] Testing multi-tenant data silo resolution (resolveDataSilo)...');
 assert.strictEqual(resolveDataSilo(TIER_LEVEL_CONSUMER, 'athlete'), SILO1_CONSUMER);
 assert.strictEqual(resolveDataSilo(TIER_LEVEL_CONSUMER, 'researcher'), SILO1_CONSUMER);
-assert.strictEqual(resolveDataSilo(TIER_LEVEL_PRO, 'head_coach'), SILO1_CONSUMER);
-assert.strictEqual(resolveDataSilo(TIER_LEVEL_PRO, 'researcher'), SILO1_CONSUMER);
+assert.strictEqual(resolveDataSilo(TIER_LEVEL_PRO, 'head_coach'), SILO1_PRO);
+assert.strictEqual(resolveDataSilo(TIER_LEVEL_PRO, 'researcher'), SILO1_PRO);
 assert.strictEqual(resolveDataSilo(TIER_LEVEL_ELITE, 'athlete'), SILO1_CONSUMER);
 assert.strictEqual(resolveDataSilo(TIER_LEVEL_ELITE, 'head_coach'), SILO2_CLUB_BUNKER);
 assert.strictEqual(resolveDataSilo(TIER_LEVEL_ELITE, 'team_doctor'), SILO2_CLUB_BUNKER);
@@ -144,8 +147,12 @@ assert.strictEqual(p1.canAccessMultiStaffBunker, false);
 assert.strictEqual(p1.canAccessResearchWarehouse, false);
 assert.strictEqual(p1.hasCustomBranding, false);
 assert.strictEqual(p1.allowedModules.includes('cockpit'), true);
-assert.strictEqual(p1.allowedModules.includes('companion_together'), false);
-assert.strictEqual(p1.allowedModules.includes('companion_movely'), false);
+assert.strictEqual(p1.allowedModules.includes('sources'), true);
+assert.strictEqual(p1.allowedModules.includes('companion_together'), true);
+assert.strictEqual(p1.allowedModules.includes('companion_movely'), true);
+assert.strictEqual(p1.allowedModules.includes('rag'), false);
+assert.strictEqual(p1.allowedModules.includes('research_hub'), false);
+assert.strictEqual(p1.allowedModules.includes('roster'), false);
 
 const p2 = TIER_PERMISSIONS_MATRIX.tier2;
 assert.strictEqual(p2.tier, TIER_LEVEL_PRO);
@@ -156,7 +163,12 @@ assert.strictEqual(p2.canAccessMultiStaffBunker, false);
 assert.strictEqual(p2.canAccessResearchWarehouse, false);
 assert.strictEqual(p2.hasCustomBranding, false);
 assert.strictEqual(p2.allowedModules.includes('companion_together'), true);
-assert.strictEqual(p2.allowedModules.includes('companion_movely'), false);
+assert.strictEqual(p2.allowedModules.includes('companion_movely'), true);
+assert.strictEqual(p2.allowedModules.includes('roster'), true);
+assert.strictEqual(p2.allowedModules.includes('devices'), true);
+assert.strictEqual(p2.allowedModules.includes('physio_rehab'), true);
+assert.strictEqual(p2.allowedModules.includes('rag'), false);
+assert.strictEqual(p2.allowedModules.includes('research_hub'), false);
 
 const p3 = TIER_PERMISSIONS_MATRIX.tier3;
 assert.strictEqual(p3.tier, TIER_LEVEL_ELITE);
@@ -169,6 +181,7 @@ assert.strictEqual(p3.hasCustomBranding, true);
 assert.strictEqual(p3.allowedModules.includes('companion_movely'), true);
 assert.strictEqual(p3.allowedModules.includes('companion_together'), true);
 assert.strictEqual(p3.allowedModules.includes('rag'), true);
+assert.strictEqual(p3.allowedModules.includes('research_hub'), true);
 
 // Athlete in Tier 3 NON accede a Bunker, Export Excel, Research Warehouse, Branding o roster multi-atleta
 const t3AthletePerms = computeEffectivePermissions(TIER_LEVEL_ELITE, 'athlete');
@@ -302,7 +315,7 @@ const proMarkup = renderToStaticMarkup(
 );
 assert.strictEqual(
   proMarkup,
-  `<div data-testid="tier-info">tier2|physiotherapist|silo1_consumer|false|true|false|${MAX_ATHLETES_TIER2}|false|false</div>`
+  `<div data-testid="tier-info">tier2|physiotherapist|silo1_pro|false|true|false|${MAX_ATHLETES_TIER2}|false|false</div>`
 );
 
 // Tier 3 Elite Club with team_doctor WITHOUT clinical license -> canPrescribeDiet = false
@@ -356,7 +369,7 @@ const nutritionistMarkup = renderToStaticMarkup(
 );
 assert.strictEqual(
   nutritionistMarkup,
-  `<div data-testid="tier-info">tier2|clinical_nutritionist|silo1_consumer|false|true|true|${MAX_ATHLETES_TIER2}|false|false</div>`
+  `<div data-testid="tier-info">tier2|clinical_nutritionist|silo1_pro|false|true|true|${MAX_ATHLETES_TIER2}|false|false</div>`
 );
 
 // -------------------------------------------------------------
@@ -445,7 +458,7 @@ withMockLocalStorage(
     );
     assert.strictEqual(
       persistedHtml,
-      `<div data-testid="tier-info">tier2|clinical_nutritionist|silo1_consumer|false|true|true|${MAX_ATHLETES_TIER2}|false|false</div>`
+      `<div data-testid="tier-info">tier2|clinical_nutritionist|silo1_pro|false|true|true|${MAX_ATHLETES_TIER2}|false|false</div>`
     );
   }
 );
@@ -527,14 +540,18 @@ assert.throws(() => {
 });
 
 // -------------------------------------------------------------
-// 9. Test Costanti e Chiavi di Configurazione
+// 9. Test Costanti, Chiavi e Guardia Simulatore Produzione
 // -------------------------------------------------------------
-console.log('[Test 9] Verifying uppercase constants...');
+console.log('[Test 9] Verifying uppercase constants and production simulator guard...');
 assert.strictEqual(STORAGE_KEY_TIER, 't7_simulated_tier');
 assert.strictEqual(STORAGE_KEY_ROLE, 't7_simulated_role');
 assert.strictEqual(STORAGE_KEY_CLINICAL_LICENSE, 't7_simulated_clinical_license');
 assert.strictEqual(DEFAULT_TIER, TIER_LEVEL_CONSUMER);
 assert.strictEqual(DEFAULT_ROLE, 'athlete');
 assert.strictEqual(DEFAULT_CLINICAL_LICENSE, false);
+assert.strictEqual(resolveDefaultSimulatorEnabled({ PROD: true }), false);
+assert.strictEqual(resolveDefaultSimulatorEnabled({ PROD: false }), true);
+assert.strictEqual(resolveDefaultSimulatorEnabled({}), true);
+assert.strictEqual(DEFAULT_SIMULATOR_ENABLED, true);
 
 console.log('--- ALL TIER & RBAC CONTEXT TESTS PASSED (100% OK) ---');

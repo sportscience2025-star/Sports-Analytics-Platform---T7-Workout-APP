@@ -22,8 +22,8 @@ import {
   getKeyboardFocusStyle
 } from './navigation-config';
 
-export const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.78)';
-export const MODAL_CARD_BG = 'rgba(15, 23, 42, 0.94)';
+export const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.82)';
+export const MODAL_CARD_BG = 'rgba(15, 23, 42, 0.98)';
 export const MODAL_MAX_WIDTH_PX = 460;
 export const MODAL_RADIUS_PX = 16;
 export const TAB_KEY = 'Tab';

@@ -6,7 +6,7 @@
  * Conforme a Regola 01 (zero emoji, strict TS) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { AppModuleId, TierLevel } from '../../types';
 import { useTier } from '../../hooks/useTier';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
@@ -23,7 +23,8 @@ import {
 export const SHELL_BG_COLOR = '#0b0e14';
 export const SHELL_TEXT_COLOR = '#f1f5f9';
 export const SHELL_FONT_FAMILY = "'Inter', system-ui, -apple-system, sans-serif";
-export const SHELL_MAIN_PADDING_TOP_CSS = `calc(${HEADER_HEIGHT_PX}px + ${SAFE_AREA_TOP_CSS})`;
+export const HEADER_HEIGHT_CSS_VAR = '--t7-header-height';
+export const SHELL_MAIN_PADDING_TOP_CSS = `var(${HEADER_HEIGHT_CSS_VAR}, calc(${HEADER_HEIGHT_PX}px + ${SAFE_AREA_TOP_CSS}))`;
 export const DEFAULT_ACTIVE_MODULE: AppModuleId = 'cockpit';
 export const SHELL_MAIN_CLASS = 't7-shell-main';
 export const SHELL_MAIN_NAV_CLASS = 't7-shell-main t7-shell-main--with-nav';
@@ -74,6 +75,39 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
 
   const [internalActiveModule, setInternalActiveModule] = useState<AppModuleId>(defaultModule);
   const [lockedModalModule, setLockedModalModule] = useState<CanonicalModuleItem | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Sincronizza dinamicamente --t7-header-height con l'altezza reale della GlobalHeader (wrap mobile a 2 righe)
+  useEffect(() => {
+    const headerEl = headerRef.current;
+    const shellEl = shellRef.current;
+    if (!headerEl || !shellEl || typeof window === 'undefined') {
+      return;
+    }
+
+    const syncHeaderHeight = (): void => {
+      const measuredHeight = Math.ceil(headerEl.getBoundingClientRect().height);
+      if (measuredHeight > 0) {
+        shellEl.style.setProperty(HEADER_HEIGHT_CSS_VAR, `${measuredHeight}px`);
+      }
+    };
+
+    syncHeaderHeight();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      syncHeaderHeight();
+    });
+    observer.observe(headerEl);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   const rawActiveModule = activeModule !== undefined ? activeModule : internalActiveModule;
   const isCandidateAllowed = isModuleAllowed(rawActiveModule);
@@ -142,6 +176,7 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
 
   return (
     <div
+      ref={shellRef}
       style={{
         minHeight: '100vh',
         backgroundColor: SHELL_BG_COLOR,
@@ -153,6 +188,7 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
     >
       {/* Testata Fissa Superiore */}
       <GlobalHeader
+        headerRef={headerRef}
         onProfileClick={onProfileClick}
         isProfileMenuOpen={isProfileMenuOpen}
       />

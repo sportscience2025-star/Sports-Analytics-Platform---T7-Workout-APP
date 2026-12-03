@@ -21,6 +21,7 @@ export type UserRole =
 
 export type DataSiloPartition =
   | 'silo1_consumer'
+  | 'silo1_pro'
   | 'silo2_club_bunker'
   | 'silo3_research';
 
@@ -40,7 +41,15 @@ export type AppModuleId =
   | 'cockpit'
   | 'community'
   | 'companion_movely'
-  | 'companion_together';
+  | 'companion_together'
+  | 'roster'
+  | 'calendar'
+  | 'inbox'
+  | 'profile'
+  | 'devices'
+  | 'subscriptions'
+  | 'physio_rehab'
+  | 'research_hub';
 
 export interface TierFeaturePermissions {
   tier: TierLevel;
@@ -58,6 +67,7 @@ export const TIER_LEVEL_PRO: TierLevel = 'tier2';
 export const TIER_LEVEL_ELITE: TierLevel = 'tier3';
 
 export const SILO1_CONSUMER: DataSiloPartition = 'silo1_consumer';
+export const SILO1_PRO: DataSiloPartition = 'silo1_pro';
 export const SILO2_CLUB_BUNKER: DataSiloPartition = 'silo2_club_bunker';
 export const SILO3_RESEARCH: DataSiloPartition = 'silo3_research';
 
@@ -83,6 +93,8 @@ export const NUTRITION_PRESCRIPTION_ROLES: readonly UserRole[] = Object.freeze([
   'dietitian'
 ]);
 
+// Capitolato #19 (FLOW-M1 Movely Workplace: bridge volontario Silo 1 -> T7 Consumer Tier 1+)
+// Capitolato #20 (FLOW-TS1 Together B2C Community: integrazione Workout Tracker Tier 1+, ponte Marketplace Pro Tier 2+)
 const TIER1_ALLOWED_MODULES: readonly AppModuleId[] = Object.freeze([
   'cockpit',
   'onboarding',
@@ -91,7 +103,12 @@ const TIER1_ALLOWED_MODULES: readonly AppModuleId[] = Object.freeze([
   'analysis',
   'sources',
   'favorites',
-  'nutrition'
+  'nutrition',
+  'calendar',
+  'profile',
+  'subscriptions',
+  'companion_together',
+  'companion_movely'
 ]);
 
 const TIER2_ALLOWED_MODULES: readonly AppModuleId[] = Object.freeze([
@@ -104,9 +121,18 @@ const TIER2_ALLOWED_MODULES: readonly AppModuleId[] = Object.freeze([
   'community',
   'favorites',
   'nutrition',
-  'companion_together'
+  'calendar',
+  'profile',
+  'subscriptions',
+  'roster',
+  'inbox',
+  'devices',
+  'physio_rehab',
+  'companion_together',
+  'companion_movely'
 ]);
 
+// 'rag' e 'research_hub' sono strettamente riservati al piano Tier 3 Elite Club / Ricerca
 const TIER3_ALLOWED_MODULES: readonly AppModuleId[] = Object.freeze([
   'cockpit',
   'onboarding',
@@ -118,6 +144,14 @@ const TIER3_ALLOWED_MODULES: readonly AppModuleId[] = Object.freeze([
   'community',
   'favorites',
   'nutrition',
+  'calendar',
+  'profile',
+  'subscriptions',
+  'roster',
+  'inbox',
+  'devices',
+  'physio_rehab',
+  'research_hub',
   'companion_movely',
   'companion_together'
 ]);
