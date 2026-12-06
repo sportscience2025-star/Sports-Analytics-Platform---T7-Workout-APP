@@ -20,7 +20,7 @@ export interface BryanMannZonesTableProps {
  */
 export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ results }) => {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minWidth: 0, maxWidth: '100%' }}>
       {/* Widget Equilibrio Forza-Velocità (Foto 2) */}
       <div
         style={{
@@ -33,7 +33,7 @@ export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ result
           gap: '0.5rem',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1' }}>
             Equilibrio Profilo Forza-Velocità (Sfv)
           </span>
@@ -66,7 +66,7 @@ export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ result
             }}
           />
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#64748b' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem', fontSize: '0.7rem', color: '#64748b' }}>
           <span>Deficit di Forza (-30%)</span>
           <span style={{ color: '#10b981' }}>Equilibrato (0%)</span>
           <span>Deficit di Velocità (+30%)</span>
@@ -80,6 +80,7 @@ export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ result
           border: '1px solid var(--border, #1f293d)',
           borderRadius: '0.5rem',
           padding: '1rem',
+          maxWidth: '100%',
           overflowX: 'auto',
         }}
       >
@@ -131,6 +132,7 @@ export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ result
           border: '1px solid var(--border, #1f293d)',
           borderRadius: '0.5rem',
           padding: '1rem',
+          maxWidth: '100%',
           overflowX: 'auto',
         }}
       >

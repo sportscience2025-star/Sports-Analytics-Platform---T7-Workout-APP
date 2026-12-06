@@ -56,7 +56,6 @@ export default defineConfig({
       manifest: false,
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json}'],
-        globIgnores: ['css/style.css'],
         maximumFileSizeToCacheInBytes: MAX_PRECACHE_FILE_SIZE_BYTES,
         rollupFormat: 'iife'
       }

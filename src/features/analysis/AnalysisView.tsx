@@ -345,7 +345,7 @@ export const AnalysisView: React.FC = () => {
                 className="vbt-dashboard-grid"
               >
                 {/* Colonna Sinistra: Form Ingestione Dati */}
-                <aside>
+                <aside style={{ minWidth: 0, maxWidth: '100%' }}>
                   <ManualInputForm
                     athleteName={athleteName}
                     onAthleteChange={setAthleteName}
@@ -368,7 +368,7 @@ export const AnalysisView: React.FC = () => {
                 {/* Colonna Destra: Dashboard Risultati (usa <section> senza <main> annidato) */}
                 <section
                   aria-label="Risultati Profilo Carico-Velocita"
-                  style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minWidth: 0, maxWidth: '100%' }}
                 >
                   {/* Header Dashboard Destro */}
                   <div

@@ -104,6 +104,9 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '1.25rem',
+        minWidth: 0,
+        maxWidth: '100%',
+        boxSizing: 'border-box',
       }}
     >
       {/* Tab Switcher: Carica File / Inserimento Manuale (Foto 2) */}
@@ -239,9 +242,10 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               type="text"
               value={athleteName}
               onChange={(e) => onAthleteChange(e.target.value)}
-              placeholder="es. Mario Rossi"
+              placeholder="Nome e cognome atleta"
               style={{
                 width: '100%',
+                boxSizing: 'border-box',
                 background: 'var(--bg-body, #0b0e14)',
                 border: '1px solid var(--border, #1f293d)',
                 borderRadius: '0.375rem',
@@ -380,7 +384,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
             <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8' }}>
               Aggiungi Punto di Misurazione
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 100px', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'stretch' }}>
               <input
                 type="number"
                 step="0.5"
@@ -389,6 +393,10 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                 value={newLoad}
                 onChange={(e) => setNewLoad(e.target.value)}
                 style={{
+                  flex: '1 1 110px',
+                  minWidth: 0,
+                  width: '100%',
+                  boxSizing: 'border-box',
                   background: 'var(--bg-body, #0b0e14)',
                   border: '1px solid var(--border, #1f293d)',
                   borderRadius: '0.375rem',
@@ -407,6 +415,10 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                 value={newVelocity}
                 onChange={(e) => setNewVelocity(e.target.value)}
                 style={{
+                  flex: '1 1 110px',
+                  minWidth: 0,
+                  width: '100%',
+                  boxSizing: 'border-box',
                   background: 'var(--bg-body, #0b0e14)',
                   border: '1px solid var(--border, #1f293d)',
                   borderRadius: '0.375rem',
@@ -419,6 +431,8 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               <button
                 type="submit"
                 style={{
+                  flex: '1 0 100px',
+                  minHeight: '44px',
                   background: '#6366f1',
                   color: '#ffffff',
                   border: 'none',
@@ -439,7 +453,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
 
           {/* Tabella Punti Registrati */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1' }}>
                 Punti Carico-Velocità ({points.length})
               </span>
@@ -478,6 +492,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
             <div
               style={{
                 maxHeight: '180px',
+                overflowX: 'auto',
                 overflowY: 'auto',
                 border: '1px solid var(--border, #1f293d)',
                 borderRadius: '0.375rem',
