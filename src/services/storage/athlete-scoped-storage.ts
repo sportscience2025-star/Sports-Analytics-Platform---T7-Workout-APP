@@ -673,6 +673,19 @@ export class AthleteScopedStorageService {
       customExercisesMigratedCount,
     };
   }
+
+  /**
+   * Pulisce integralmente cache in-memory e store IndexedDB di sessione al logout o cambio utente.
+   * Garantisce che nessun dato clinico o preferito residuo rimanga accessibile tra sessioni diverse.
+   *
+   * @returns Promise risolta al termine della pulizia
+   */
+  public async purgeSessionStorage(): Promise<void> {
+    this.favoritesCache.clear();
+    this.customExercisesCache.clear();
+    this.kvCache.clear();
+    await this.engine.clear(STORE_FAVORITES_CACHE);
+  }
 }
 
 /** Istanza singleton del servizio di persistenza athlete-scoped */

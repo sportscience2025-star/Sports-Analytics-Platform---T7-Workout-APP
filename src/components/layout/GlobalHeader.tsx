@@ -12,6 +12,7 @@ import { TierBadgeSwitcher, TIER_STYLES } from './TierBadgeSwitcher';
 import { BleStatusPill } from './BleStatusPill';
 import { formatUserRoleLabel, formatDataSiloLabel } from './navigation-config';
 import { useTier } from '../../hooks/useTier';
+import { useOptionalAuth } from '../../hooks/useAuth';
 import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 
 export const HEADER_HEIGHT_PX = 64;
@@ -53,7 +54,8 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   isProfileMenuOpen,
   headerRef
 }) => {
-  const { tier, role, dataSilo } = useTier();
+  const { tier, role, dataSilo, simulatorEnabled } = useTier();
+  const auth = useOptionalAuth();
   const [isProfileFocused, setIsProfileFocused] = useState<boolean>(false);
   const profilePopoverId = useId();
 
@@ -287,6 +289,41 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               <div>
                 Partizione: <strong style={{ color: '#38bdf8' }}>{formatDataSiloLabel(dataSilo)}</strong>
               </div>
+              <div>
+                Stato Auth: <strong style={{ color: auth?.isAuthenticated ? '#34d399' : '#94a3b8' }}>
+                  {auth?.isAuthenticated ? `Autenticato (${auth.claims?.email})` : 'Sessione locale'}
+                </strong>
+              </div>
+              {auth && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (auth.isAuthenticated) {
+                      void auth.logout();
+                    } else if (simulatorEnabled) {
+                      void auth.login({
+                        email: 'coach@t7workout.local',
+                        requestedTier: tier,
+                        requestedRole: role
+                      });
+                    }
+                  }}
+                  style={{
+                    marginTop: '0.25rem',
+                    minHeight: '44px',
+                    width: '100%',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    backgroundColor: auth.isAuthenticated ? 'rgba(244, 63, 94, 0.16)' : 'rgba(56, 189, 248, 0.16)',
+                    color: '#f8fafc',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {auth.isAuthenticated ? 'Disconnetti Sessione' : 'Accedi (Simulatore Dev)'}
+                </button>
+              )}
               <div style={{ marginTop: '0.35rem', paddingTop: '0.45rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '0.7rem', color: '#94a3b8' }}>
                 {PROFILE_POPOVER_NOTE}
               </div>

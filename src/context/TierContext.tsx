@@ -29,6 +29,7 @@ import {
   writeStorageSafe,
   removeStorageSafe
 } from '../utils/storage-safe';
+import { useOptionalAuth } from '../hooks/useAuth';
 
 // ============================================================================
 // COSTANTI DI CONFIGURAZIONE E CONTROLLO RBAC
@@ -509,6 +510,19 @@ export const TierProvider: React.FC<TierProviderProps> = ({
   const [state, setState] = useState<TierRbacState>(() =>
     resolveInitialState(baselineState, defaultTier, defaultRole, defaultClinicalLicense, effectivePersist)
   );
+  const auth = useOptionalAuth();
+
+  // In produzione (simulatorEnabled === false), tier/role/licenza derivano in sola lettura dai claim JWT
+  const effectiveState = useMemo<TierRbacState>(() => {
+    if (!simulatorEnabled && auth?.claims) {
+      return {
+        tier: auth.claims.tier,
+        role: auth.claims.role,
+        hasClinicalLicense: auth.claims.hasClinicalLicense && canHoldClinicalLicense(auth.claims.tier, auth.claims.role)
+      };
+    }
+    return state;
+  }, [simulatorEnabled, auth?.claims, state]);
 
   /**
    * Aggiorna il livello Tier simulato applicando il downgrade di ruolo/licenza se necessario.
@@ -581,8 +595,8 @@ export const TierProvider: React.FC<TierProviderProps> = ({
   }, [simulatorEnabled, effectivePersist, baselineState]);
 
   const permissions: TierFeaturePermissions = useMemo(
-    () => computeEffectivePermissions(state.tier, state.role),
-    [state.tier, state.role]
+    () => computeEffectivePermissions(effectiveState.tier, effectiveState.role),
+    [effectiveState.tier, effectiveState.role]
   );
 
   /**
@@ -603,19 +617,19 @@ export const TierProvider: React.FC<TierProviderProps> = ({
     return permissions.allowedModules.includes(moduleId);
   }, [permissions]);
 
-  const isTier1 = state.tier === TIER_LEVEL_CONSUMER;
-  const isTier2 = state.tier === TIER_LEVEL_PRO;
-  const isTier3 = state.tier === TIER_LEVEL_ELITE;
-  const isClinical = isClinicalStaff(state.role);
-  const canPrescribeDiet = canPrescribeNutrition(state.role, state.hasClinicalLicense);
+  const isTier1 = effectiveState.tier === TIER_LEVEL_CONSUMER;
+  const isTier2 = effectiveState.tier === TIER_LEVEL_PRO;
+  const isTier3 = effectiveState.tier === TIER_LEVEL_ELITE;
+  const isClinical = isClinicalStaff(effectiveState.role);
+  const canPrescribeDiet = canPrescribeNutrition(effectiveState.role, effectiveState.hasClinicalLicense);
   const maxAthletes = permissions.maxAthletes;
-  const dataSilo = resolveDataSilo(state.tier, state.role);
+  const dataSilo = resolveDataSilo(effectiveState.tier, effectiveState.role);
 
   const contextValue: TierContextValue = useMemo(() => {
     return {
-      tier: state.tier,
-      role: state.role,
-      hasClinicalLicense: state.hasClinicalLicense,
+      tier: effectiveState.tier,
+      role: effectiveState.role,
+      hasClinicalLicense: effectiveState.hasClinicalLicense,
       simulatorEnabled,
       permissions,
       maxAthletes,

@@ -10,6 +10,7 @@
  * Conforme a Regola 02 (un file = una responsabilita, barrel exports ordinati).
  */
 
+export * from './AuthContext';
 export * from './TierContext';
 export * from './AthleteContext';
 export * from './BleContext';

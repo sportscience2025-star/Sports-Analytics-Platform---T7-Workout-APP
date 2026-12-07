@@ -15,7 +15,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { AppModuleId, TierLevel } from './types';
-import { TierProvider, AthleteProvider, BleProvider } from './context';
+import { AuthProvider, TierProvider, AthleteProvider, BleProvider } from './context';
 import { useTier } from './hooks/useTier';
 import { useAthleteContext } from './hooks/useAthleteContext';
 import { useFavorites } from './hooks/useFavorites';
@@ -384,9 +384,11 @@ export const T7AppShell: React.FC = () => {
  */
 export const App: React.FC = () => {
   return (
-    <TierProvider>
-      <T7AppShell />
-    </TierProvider>
+    <AuthProvider>
+      <TierProvider>
+        <T7AppShell />
+      </TierProvider>
+    </AuthProvider>
   );
 };
 

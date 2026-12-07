@@ -14,7 +14,7 @@
 
 1. [Macro-Sezione 1: Architectural Foundation, Typing System & Storage Engine (Layer 0)](#macro-sezione-1-architectural-foundation-typing-system--storage-engine-layer-0) — `TASK-001`..`TASK-006` `[x]`
 2. [Macro-Sezione 2: Global Navigation Shell & Apple-Grade UI System (Layer 1)](#macro-sezione-2-global-navigation-shell--apple-grade-ui-system-layer-1) — `TASK-007`..`TASK-009` `[x]`
-3. [Macro-Sezione 3: Home Control Room, Identity & Onboarding Multi-Tier (Colonna 1 / Flow 1A, 1B, 1C + Home)](#macro-sezione-3-home-control-room-identity--onboarding-multi-tier-colonna-1--flow-1a-1b-1c--home) — `TASK-010` `[x]`, `TASK-010B` `[ ]`, `TASK-010C` `[x]`, `TASK-010D` `[ ]`, `TASK-011`..`TASK-013` `[ ]`
+3. [Macro-Sezione 3: Home Control Room, Identity & Onboarding Multi-Tier (Colonna 1 / Flow 1A, 1B, 1C + Home)](#macro-sezione-3-home-control-room-identity--onboarding-multi-tier-colonna-1--flow-1a-1b-1c--home) — `TASK-010` `[x]`, `TASK-010B` `[x]`, `TASK-010C` `[x]`, `TASK-010D` `[ ]`, `TASK-011`..`TASK-013` `[ ]`
 4. [Macro-Sezione 4: Gestione Roster, Cartella Clinica & Comunicazioni Interne](#macro-sezione-4-gestione-roster-cartella-clinica--comunicazioni-interne) — `TASK-014`..`TASK-016` `[ ]`
 5. [Macro-Sezione 5: Catalogo Esercizi & Avatar 3D Multi-Tier (Colonna 2 / Flow 2A, 2B, 2C)](#macro-sezione-5-catalogo-esercizi--avatar-3d-multi-tier-colonna-2--flow-2a-2b-2c) — `TASK-017`..`TASK-019` `[ ]`, `TASK-019B` `[ ]`
 6. [Macro-Sezione 6: Programmazione, Workout Player & Readiness (Colonna 3 / Flow 3A, 3B, 3C)](#macro-sezione-6-programmazione-workout-player--readiness-colonna-3--flow-3a-3b-3c) — `TASK-020`..`TASK-023` `[ ]`
@@ -149,7 +149,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Rispetto dei Tier: gli alert di squadra e i dati aggregati sono visibili solo a Tier 3 e ruoli staff autorizzati.
 - **Criteri di Accettazione & Collaudo:** Switch istantaneo tra visualizzazione atleta singolo e squadra. `py test_check.py` e `npm run typecheck` 100% OK.
 
-### [ ] TASK-010B: Auth, Sessione JWT & Role/License Production Layer
+### [x] TASK-010B: Auth, Sessione JWT & Role/License Production Layer
 - **Dipendenze:** Richiede: `TASK-004`, `TASK-007` (con baseline Fase 0 completata nei commit `8b7a0f1`, `242c2f0`, `e8b0ab9`).
 - **Descrizione & Obiettivo Funzionale:** Implementazione del layer di autenticazione reale e gestione sessione sicura per sostituire il simulatore di sviluppo:
   - *AuthContext & JWT Session:* Gestione ciclo di vita token (`AuthSession`, `JwtClaims`, `accessToken` con scadenza a `900 s`, silent refresh automatico e invalidazione su `401 Unauthorized`);
@@ -932,5 +932,6 @@
 | 2026-12-04 | **WAVE 1 (Azioni 0.1-0.2)** | Fix metrologia min2, test_check.py (328/lexer), sicurezza clinica periodization/risk, fisica SI e XSS pdf-exporter | Superato (22/22) | `8b7a0f1` | Fix useGrouping:false, runner tsx, pass selectedConditions in periodization, fix n=3 Pearson/f0/RSI/90deg, escapeHtml pdf-exporter, unit test clinici/fisici/XSS |
 | 2026-12-04 | **WAVE 2 (Azioni 0.3-0.5)** | Attivazione GlobalNavigationShell + ControlRoomView, FeatureGate, BleContext, VitePWA injectManifest, icone PNG e confine API ADR-01 (TASK-010C) | Superato (24/24 + V2) | `242c2f0` | showNavigation=true su #cockpit, FeatureGate Tier 1/2/3, parseT7LactatePacket, manifest/icone PNG reali, src/services/api (Cloud/Local adapters + SyncDrainWorker) e dependency-cruiser |
 | 2026-12-04 | **WAVE 3 (Azioni 0.3-0.4)** | AthleteScopedStorage, scoping viste su AthleteContext/TierContext/BleContext, PAPAnalysisView, depcruise 0 violazioni, useModalDialog WAI-ARIA e SW v129 | Superato (26/26 + V2) | `e8b0ab9` | Migrazione persistenza scoped IndexedDB, wiring completo 6 viste + PAPAnalysisView, 0 violazioni depcruise, focus trap su tutte le modali, ResizeObserver mobile e SW v129 |
+| 2026-12-07 | **TASK-010B** | Auth, Sessione JWT & Role/License Production Layer | Superato (28/28) | *In Corso* | AuthContext (TTL 900s, refresh, logout purge), useAuth, derivazione read-only TierContext in PROD, GlobalHeader session popover e tests/auth-context.test.ts |
 | 2026-12-06 | **WAVE 4 (Azioni 0.3-0.4 / P-17, P-19)** | Pulizia 11 file orfani src/, 8 duplicati public/+root, 48 test legacy tests/, fix mobile 390px Analisi e SW v130 | Superato (26/26, build, depcruise 0, V2 QA) | `7dd9bd8` | Rimossi stub/hook orfani, public/css/style.css, public/sw.js, asset statici duplicati root e test legacy JS/HTML; fix overflow 390px su ManualInputForm/BryanMannZonesTable/AnalysisView; depcruise 0 violazioni; QA browser live 1280x800 e 390x844 superato (0 errori, scrollWidth <= 390px) |
 | 2026-12-04 | **WAVE 5 (Fase 1 — Azioni 1.1-1.3)** | Riconciliazione Roadmap, aggiunta task 010B/C/D, 019B, 035B, 038B, 043R, ADR-04 e RECONCILIATION_PROPOSAL | Superato (Docs) | `9a30566` | Aggiornato TOC e DAG (rimosse 9 false dipendenze), create ADR-04 e RECONCILIATION_PROPOSAL.md (non applicata su rules/Miro senza autorizzazione) |
