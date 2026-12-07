@@ -13,187 +13,160 @@ import type { Exercise } from '../../types/exercise';
 
 const MAX_SECONDARY_MUSCLES_PREVIEW = 3;
 
+export interface ExerciseCautionIndicator {
+  readonly flagged: boolean;
+  readonly severity: 'high' | 'moderate' | 'medium';
+  readonly reason: string;
+}
+
 export interface ExerciseCardProps {
   exercise: Exercise;
   isFavorite?: boolean;
   onToggleFavorite?: (id: string) => void;
   onOpenDetailModal?: (exercise: Exercise) => void;
+  caution?: ExerciseCautionIndicator;
 }
 
 /**
- * Restituisce i colori semantici ad alto contrasto per la qualità neuromuscolare.
+ * Restituisce lo stile calibrato per l'unico badge semantico della card (qualita neuromuscolare).
+ * Quando la card ha un'allerta clinica attiva, restituisce uno stile monocromatico neutro
+ * per rispettare il vincolo di massimo un badge semantico per card.
+ *
+ * @param quality - Qualita neuromuscolare dell'esercizio
+ * @param isMutedByAlert - True se la card espone gia un banner/stato di allerta prioritario
+ * @returns Oggetto stile CSS React
  */
-function getQualitySemanticStyle(quality?: string): React.CSSProperties {
+function getQualitySemanticStyle(quality?: string, isMutedByAlert: boolean = false): React.CSSProperties {
+  if (isMutedByAlert) {
+    return {
+      background: 'var(--t7-bg-surface-2, #171B23)',
+      color: 'var(--t7-text-secondary, #A3ADBD)',
+      border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+    };
+  }
   const q = (quality || '').toLowerCase().trim();
   switch (q) {
     case 'forza':
       return {
-        background: 'rgba(249, 115, 22, 0.15)',
-        color: '#f97316',
-        border: '1px solid rgba(249, 115, 22, 0.35)',
+        background: 'rgba(240, 180, 41, 0.10)',
+        color: '#F0B429',
+        border: '1px solid rgba(240, 180, 41, 0.28)',
       };
     case 'ipertrofia':
       return {
-        background: 'rgba(129, 140, 248, 0.15)',
-        color: '#818cf8',
-        border: '1px solid rgba(129, 140, 248, 0.35)',
+        background: 'rgba(94, 106, 210, 0.14)',
+        color: '#9BA5F5',
+        border: '1px solid rgba(94, 106, 210, 0.30)',
       };
     case 'potenza':
       return {
-        background: 'rgba(234, 179, 8, 0.15)',
-        color: '#eab308',
-        border: '1px solid rgba(234, 179, 8, 0.35)',
+        background: 'rgba(56, 189, 248, 0.12)',
+        color: '#38BDF8',
+        border: '1px solid rgba(56, 189, 248, 0.28)',
       };
     case 'stabilita':
     case 'stabilità':
-      return {
-        background: 'rgba(6, 182, 212, 0.15)',
-        color: '#06b6d4',
-        border: '1px solid rgba(6, 182, 212, 0.35)',
-      };
     case 'resistenza':
       return {
-        background: 'rgba(16, 185, 129, 0.15)',
-        color: '#10b981',
-        border: '1px solid rgba(16, 185, 129, 0.35)',
+        background: 'rgba(22, 199, 132, 0.12)',
+        color: '#16C784',
+        border: '1px solid rgba(22, 199, 132, 0.28)',
       };
     default:
       return {
-        background: 'rgba(148, 163, 184, 0.15)',
-        color: '#94a3b8',
-        border: '1px solid rgba(148, 163, 184, 0.3)',
+        background: 'var(--t7-bg-surface-2, #171B23)',
+        color: 'var(--t7-text-secondary, #A3ADBD)',
+        border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
       };
   }
 }
 
 /**
- * Restituisce lo stile semantico per la tipologia di esercizio (Multiarticolare, Isolamento, ecc.).
- */
-function getTypeSemanticStyle(type?: string): React.CSSProperties {
-  const t = (type || '').toLowerCase().trim();
-  if (t.includes('multi')) {
-    return {
-      background: 'rgba(14, 165, 233, 0.15)',
-      color: '#38bdf8',
-      border: '1px solid rgba(56, 189, 248, 0.35)',
-    };
-  }
-  if (t.includes('isol')) {
-    return {
-      background: 'rgba(168, 85, 247, 0.15)',
-      color: '#c084fc',
-      border: '1px solid rgba(192, 132, 252, 0.35)',
-    };
-  }
-  if (t.includes('isom')) {
-    return {
-      background: 'rgba(245, 158, 11, 0.15)',
-      color: '#fbbf24',
-      border: '1px solid rgba(251, 191, 36, 0.35)',
-    };
-  }
-  return {
-    background: 'rgba(148, 163, 184, 0.12)',
-    color: '#94a3b8',
-    border: '1px solid rgba(148, 163, 184, 0.25)',
-  };
-}
-
-/**
- * Card esercizio per la griglia responsive del catalogo (Cockpit Dark Theme).
+ * Card esercizio per la griglia responsive del catalogo (Linear + WHOOP Dark-First).
  */
 export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   exercise,
   isFavorite = false,
   onToggleFavorite,
   onOpenDetailModal,
+  caution,
 }) => {
   const quality = exercise.quality || 'N/A';
   const qualityClass = quality ? `quality-${quality.toLowerCase()}` : 'secondary';
-  const typeSlug = (exercise.type || '').toLowerCase();
-  const typeClass = typeSlug ? `tag--${typeSlug}` : '';
+  const hasCaution = Boolean(caution?.flagged);
+  const cautionClass = hasCaution
+    ? caution?.severity === 'high'
+      ? ' exercise-card--caution-high'
+      : ' exercise-card--caution-medium'
+    : '';
   const secMuscles = Array.isArray(exercise.secondaryMuscles)
     ? exercise.secondaryMuscles.slice(0, MAX_SECONDARY_MUSCLES_PREVIEW)
     : [];
 
-  const qualityStyle = getQualitySemanticStyle(quality);
-  const typeStyle = getTypeSemanticStyle(exercise.type);
+  const qualityStyle = getQualitySemanticStyle(quality, hasCaution);
 
   return (
     <article
-      className="exercise-card animate-fade-in-up"
+      className={`exercise-card animate-fade-in-up${cautionClass}`}
       onClick={() => onOpenDetailModal?.(exercise)}
-      style={{
-        cursor: 'pointer',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        background: '#111827',
-        border: '1px solid #1f293d',
-        borderRadius: '12px',
-        padding: '1.25rem',
-        minHeight: '220px',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
-        transition: 'transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
-      }}
+      style={{ cursor: 'pointer' }}
     >
-      <div>
-        {/* Header Card: Tag semantici e Cuoricino Preferiti (SVG reattivo, zero emoji) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', minWidth: 0 }}>
+        {/* Slot strutturale integrato per eventuale allerta clinica (mantiene allineamento griglia) */}
+        {hasCaution && caution && (
+          <div
+            role="note"
+            className={`t7-card-caution-strip ${
+              caution.severity === 'high' ? 't7-card-caution-strip--high' : 't7-card-caution-strip--medium'
+            }`}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={{ flexShrink: 0, marginTop: '1px' }}
+            >
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>{caution.reason}</span>
+          </div>
+        )}
+
+        {/* Header Card: Max 1 badge semantico (Qualita) + pulsante Preferiti */}
         <div
           className="card-header"
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            marginBottom: '0.85rem',
+            gap: '0.5rem',
+            marginBottom: 0,
+            paddingRight: 0,
           }}
         >
-          <div className="card-tags" style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-            <span
-              className={`tag tag--type ${typeClass}`}
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                padding: '0.2rem 0.55rem',
-                borderRadius: '9999px',
-                lineHeight: 1.2,
-                ...typeStyle,
-              }}
-            >
-              {exercise.type}
-            </span>
-            <span
-              className={`tag ${qualityClass}`}
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                padding: '0.2rem 0.55rem',
-                borderRadius: '9999px',
-                lineHeight: 1.2,
-                ...qualityStyle,
-              }}
-            >
-              {quality}
-            </span>
-            <span
-              className="tag secondary"
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 600,
-                textTransform: 'uppercase',
-                padding: '0.2rem 0.55rem',
-                borderRadius: '9999px',
-                background: 'rgba(148, 163, 184, 0.15)',
-                color: '#94a3b8',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                lineHeight: 1.2,
-              }}
-            >
-              {exercise.level}
-            </span>
-          </div>
+          <span
+            className={`tag ${qualityClass}`}
+            style={{
+              fontSize: '0.68rem',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              padding: '0.2rem 0.55rem',
+              borderRadius: 'var(--t7-radius-sm, 6px)',
+              lineHeight: 1.2,
+              ...qualityStyle,
+            }}
+          >
+            {quality}
+          </span>
 
           <button
             type="button"
@@ -208,21 +181,23 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               background: 'transparent',
               border: 'none',
               cursor: 'pointer',
+              minWidth: '36px',
+              minHeight: '36px',
               padding: '0.35rem',
-              borderRadius: '50%',
-              display: 'flex',
+              borderRadius: 'var(--t7-radius-sm, 6px)',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isFavorite ? '#ef4444' : '#94a3b8',
-              transition: 'transform 0.15s ease, background 0.15s ease',
+              color: isFavorite ? 'var(--t7-status-critical, #F04438)' : 'var(--t7-text-muted, #7A8599)',
+              transition: 'color 0.15s ease, background 0.15s ease',
             }}
           >
             <svg
-              width="20"
-              height="20"
+              width="18"
+              height="18"
               viewBox="0 0 24 24"
-              fill={isFavorite ? '#ef4444' : 'none'}
-              stroke={isFavorite ? '#ef4444' : '#94a3b8'}
+              fill={isFavorite ? 'currentColor' : 'none'}
+              stroke="currentColor"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -232,14 +207,14 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           </button>
         </div>
 
-        {/* Body Card: Titolo, Target Muscolare, Pills secondari, Descrizione */}
-        <div className="card-body">
+        {/* Body Card: Titolo, Distretto primario + Metadati tipografici neutri separati da · */}
+        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', minWidth: 0 }}>
           <h3
             style={{
-              fontSize: '1.15rem',
-              fontWeight: 700,
-              color: '#f1f5f9',
-              margin: '0 0 0.25rem 0',
+              fontSize: '1.05rem',
+              fontWeight: 600,
+              color: 'var(--t7-text-primary, #F3F5F7)',
+              margin: 0,
               lineHeight: 1.3,
             }}
           >
@@ -248,29 +223,40 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           <p
             className="muscle-target"
             style={{
-              fontSize: '0.85rem',
+              fontSize: '0.82rem',
               fontWeight: 600,
-              color: '#6366f1',
-              margin: '0 0 0.45rem 0',
+              color: 'var(--t7-text-secondary, #A3ADBD)',
+              margin: 0,
             }}
           >
             {exercise.primaryMuscle}
           </p>
+          <p
+            style={{
+              fontSize: '0.75rem',
+              fontWeight: 500,
+              color: 'var(--t7-text-muted, #7A8599)',
+              margin: 0,
+              lineHeight: 1.35,
+            }}
+          >
+            {exercise.type} &middot; {exercise.level}
+          </p>
 
           {secMuscles.length > 0 && (
-            <div className="sec-muscles-wrap" style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+            <div className="sec-muscles-wrap" style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
               {secMuscles.map((m) => (
                 <span
                   key={m}
                   className="sec-muscle-pill"
                   style={{
-                    fontSize: '0.72rem',
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    color: '#94a3b8',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    padding: '0.15rem 0.45rem',
+                    fontSize: '0.7rem',
+                    background: 'var(--t7-bg-surface-2, #171B23)',
+                    color: 'var(--t7-text-muted, #7A8599)',
+                    border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                    padding: '0.12rem 0.45rem',
                     borderRadius: '4px',
-                    lineHeight: 1.2,
+                    lineHeight: 1.25,
                   }}
                 >
                   {m}
@@ -282,10 +268,10 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           <p
             className="description"
             style={{
-              fontSize: '0.825rem',
-              color: '#94a3b8',
+              fontSize: '0.82rem',
+              color: 'var(--t7-text-secondary, #A3ADBD)',
               lineHeight: '1.45',
-              margin: '0.5rem 0 0 0',
+              margin: '0.35rem 0 0 0',
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
@@ -297,13 +283,13 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         </div>
       </div>
 
-      {/* Actions Footer: Attrezzatura smeraldo e Tasto Scheda a pillola con freccia SVG */}
+      {/* Actions Footer: Attrezzatura tipografica neutra e Pulsante Scheda lineare */}
       <div
         className="card-actions"
         style={{
-          marginTop: '1.1rem',
-          paddingTop: '0.85rem',
-          borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+          marginTop: 'auto',
+          paddingTop: '0.75rem',
+          borderTop: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -311,15 +297,10 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         }}
       >
         <span
-          className="tag chip--equipment"
           style={{
-            fontSize: '0.75rem',
-            padding: '0.22rem 0.55rem',
-            borderRadius: '6px',
-            background: 'rgba(16, 185, 129, 0.12)',
-            color: '#10b981',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            fontWeight: 600,
+            fontSize: '0.76rem',
+            color: 'var(--t7-text-muted, #7A8599)',
+            fontWeight: 500,
           }}
         >
           {exercise.equipment}
@@ -327,28 +308,12 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
 
         <button
           type="button"
-          className="btn-card-action"
+          className="t7-card-action-btn"
           onClick={(e) => {
             e.stopPropagation();
             onOpenDetailModal?.(exercise);
           }}
           title="Vedi dettagli esercizio"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            padding: '0.45rem 0.95rem',
-            borderRadius: '9999px',
-            background: 'rgba(99, 102, 241, 0.15)',
-            border: '1px solid rgba(99, 102, 241, 0.35)',
-            color: '#818cf8',
-            fontSize: '0.82rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            lineHeight: 1,
-            flexShrink: 0,
-          }}
         >
           <span>Scheda</span>
           <svg
@@ -358,9 +323,10 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2.5"
+            strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <line x1="5" y1="12" x2="19" y2="12" />
             <polyline points="12 5 19 12 12 19" />

@@ -223,41 +223,41 @@ export const CatalogView: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <span
               style={{
-                fontSize: '0.7rem',
-                fontWeight: 800,
-                letterSpacing: '0.08em',
+                fontSize: '0.6875rem',
+                fontWeight: 600,
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
-                padding: '0.2rem 0.6rem',
-                borderRadius: '999px',
-                background: 'rgba(99, 102, 241, 0.15)',
-                color: 'var(--primary, #6366f1)',
-                border: '1px solid rgba(99, 102, 241, 0.3)',
+                padding: '0.2rem 0.55rem',
+                borderRadius: 'var(--t7-radius-sm, 6px)',
+                background: 'var(--t7-bg-surface-2, #171B23)',
+                color: 'var(--t7-text-secondary, #A3ADBD)',
+                border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
               }}
             >
               LIBRERIA COMPLETA
             </span>
             <span
-              className="results-counter-pill"
+              className="results-counter-pill t7-tabular"
               style={{
                 fontSize: '0.8rem',
-                color: 'var(--text-secondary, #94a3b8)',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                color: 'var(--t7-text-secondary, #A3ADBD)',
+                background: 'var(--t7-bg-surface-2, #171B23)',
+                border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
                 padding: '0.2rem 0.6rem',
-                borderRadius: '999px',
+                borderRadius: 'var(--t7-radius-sm, 6px)',
               }}
             >
-              <strong style={{ color: 'var(--text-primary, #f1f5f9)' }}>{totalCount}</strong> esercizi disponibili
+              <strong style={{ color: 'var(--t7-text-primary, #F3F5F7)' }}>{totalCount}</strong> esercizi disponibili
             </span>
             {athleteFullName && (
               <span
                 style={{
                   fontSize: '0.75rem',
-                  color: '#38bdf8',
-                  background: 'rgba(56, 189, 248, 0.1)',
+                  color: 'var(--t7-status-info, #38BDF8)',
+                  background: 'rgba(56, 189, 248, 0.10)',
                   border: '1px solid rgba(56, 189, 248, 0.25)',
                   padding: '0.2rem 0.6rem',
-                  borderRadius: '999px',
+                  borderRadius: 'var(--t7-radius-sm, 6px)',
                   fontWeight: 600,
                 }}
               >
@@ -362,66 +362,14 @@ export const CatalogView: React.FC = () => {
           {paginatedExercises.map((exercise) => {
             const caution = assessExerciseClinicalCaution(exercise, selectedAthlete);
             return (
-              <div
+              <ExerciseCard
                 key={exercise.id}
-                style={
-                  caution.flagged
-                    ? {
-                        borderRadius: '14px',
-                        border:
-                          caution.severity === 'high'
-                            ? '1px solid rgba(239, 68, 68, 0.55)'
-                            : '1px solid rgba(245, 158, 11, 0.55)',
-                        padding: '0.35rem',
-                        background:
-                          caution.severity === 'high'
-                            ? 'rgba(239, 68, 68, 0.06)'
-                            : 'rgba(245, 158, 11, 0.06)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.4rem',
-                      }
-                    : undefined
-                }
-              >
-                {caution.flagged && (
-                  <div
-                    role="note"
-                    style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      color: caution.severity === 'high' ? '#fca5a5' : '#fcd34d',
-                      padding: '0.25rem 0.55rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                    }}
-                  >
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                      <line x1="12" y1="9" x2="12" y2="13" />
-                      <line x1="12" y1="17" x2="12.01" y2="17" />
-                    </svg>
-                    <span>{caution.reason}</span>
-                  </div>
-                )}
-                <ExerciseCard
-                  exercise={exercise}
-                  isFavorite={isFavorite(exercise.id)}
-                  onToggleFavorite={toggleFavorite}
-                  onOpenDetailModal={setModalExercise}
-                />
-              </div>
+                exercise={exercise}
+                isFavorite={isFavorite(exercise.id)}
+                onToggleFavorite={toggleFavorite}
+                onOpenDetailModal={setModalExercise}
+                caution={caution}
+              />
             );
           })}
         </section>

@@ -23,28 +23,50 @@ interface TimelineRow {
   weekLabel: string;
 }
 
-const TABLE_HEADER_STYLE: React.CSSProperties = {
-  padding: '0.65rem 0.85rem',
-  textAlign: 'left',
-  fontSize: '0.75rem',
-  fontWeight: 700,
-  color: '#94a3b8',
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em',
-  borderBottom: '1px solid #334155'
+const TIMELINE_CELL_COMPACT: React.CSSProperties = {
+  minWidth: '88px',
 };
 
-const TABLE_CELL_STYLE: React.CSSProperties = {
-  padding: '0.75rem 0.85rem',
-  fontSize: '0.825rem',
-  color: '#e2e8f0',
-  borderBottom: '1px solid #1e293b',
-  verticalAlign: 'middle'
+const TIMELINE_CELL_RANGE: React.CSSProperties = {
+  minWidth: '124px',
+};
+
+const TIMELINE_CELL_PHASE: React.CSSProperties = {
+  minWidth: '185px',
 };
 
 /**
+ * Restituisce lo stile calibrato del micro-badge di volume nella tabella timeline.
+ *
+ * @param volumeTier - Livello di volume della fase ('Alto' | 'Medio' | 'Basso' | altro)
+ * @returns Oggetto stile CSS coerente con la gerarchia WHOOP/Linear
+ */
+function getVolumeBadgeStyle(volumeTier: string): React.CSSProperties {
+  if (volumeTier === 'Alto') {
+    return {
+      background: 'rgba(94, 106, 210, 0.14)',
+      color: '#9BA5F5',
+      border: '1px solid rgba(94, 106, 210, 0.30)',
+    };
+  }
+  if (volumeTier === 'Medio') {
+    return {
+      background: 'var(--t7-bg-surface-2, #171B23)',
+      color: 'var(--t7-text-secondary, #A3ADBD)',
+      border: '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
+    };
+  }
+  return {
+    background: 'rgba(22, 199, 132, 0.12)',
+    color: 'var(--t7-status-optimal, #16C784)',
+    border: '1px solid rgba(22, 199, 132, 0.28)',
+  };
+}
+
+/**
  * Componente per il rendering della tabella di progressione temporale a settimane.
- * Calcola l'intervallo temporale cumulativo per ciascuna fase.
+ * Calcola l'intervallo temporale cumulativo per ciascuna fase senza troncamenti di testo
+ * ne rotture innaturali dei range numerici.
  *
  * @param props - Oggetto contenente l'elenco delle fasi del programma
  * @returns Elemento JSX della tabella timeline
@@ -67,91 +89,95 @@ export const ProgramTimelineTable: React.FC<ProgramTimelineTableProps> = ({ phas
     <section
       aria-label="Timeline Settimane e Suddivisione Programma"
       style={{
-        background: '#090d16',
-        border: '1px solid #1e293b',
-        borderRadius: '0.5rem',
-        padding: '1.25rem',
+        background: 'var(--t7-bg-surface-1, #11141A)',
+        border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+        borderRadius: 'var(--t7-radius-md, 10px)',
+        padding: '1.15rem',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.85rem'
+        gap: '0.85rem',
+        minWidth: 0,
+        boxSizing: 'border-box',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div>
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+          <h4 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)', margin: 0 }}>
             Timeline Settimane &amp; Suddivisione Macrociclo
           </h4>
-          <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--t7-text-secondary, #A3ADBD)' }}>
             Architettura temporale delle fasi di carico, intensita target e progressione metodologica.
           </span>
         </div>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
-        <table className="prog-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+      <div className="t7-table-scroll-wrap">
+        <table className="prog-table t7-timeline-table">
           <thead>
             <tr>
-              <th style={TABLE_HEADER_STYLE}>Settimane</th>
-              <th style={TABLE_HEADER_STYLE}>Fase &amp; Obiettivo</th>
-              <th style={TABLE_HEADER_STYLE}>Volume</th>
-              <th style={TABLE_HEADER_STYLE}>Intensita Target</th>
-              <th style={TABLE_HEADER_STYLE}>Cap RPE</th>
-              <th style={TABLE_HEADER_STYLE}>Focus Metodologico</th>
+              <th style={TIMELINE_CELL_COMPACT}>Settimane</th>
+              <th style={TIMELINE_CELL_PHASE}>Fase &amp; Obiettivo</th>
+              <th style={TIMELINE_CELL_COMPACT}>Volume</th>
+              <th style={TIMELINE_CELL_RANGE}>Intensita Target</th>
+              <th style={TIMELINE_CELL_COMPACT}>Cap RPE</th>
+              <th className="t7-col-focus">Focus Metodologico</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ phase, weekLabel }) => (
-              <tr key={phase.phaseIndex} style={{ transition: 'background 0.15s ease' }}>
-                <td style={TABLE_CELL_STYLE}>
-                  <strong style={{ color: '#38bdf8' }}>{weekLabel}</strong>
-                  <span style={{ display: 'block', fontSize: '0.725rem', color: '#64748b' }}>
+              <tr key={phase.phaseIndex}>
+                <td className="t7-col-nowrap" style={TIMELINE_CELL_COMPACT}>
+                  <strong style={{ color: 'var(--t7-status-info, #38BDF8)', fontWeight: 600 }}>{weekLabel}</strong>
+                  <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--t7-text-muted, #7A8599)' }}>
                     ({phase.durationWeeks} sett.)
                   </span>
                 </td>
-                <td style={TABLE_CELL_STYLE}>
-                  <div style={{ fontWeight: 600, color: '#f8fafc' }}>
+                <td style={TIMELINE_CELL_PHASE}>
+                  <div style={{ fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)', lineHeight: 1.35 }}>
                     {phase.name.startsWith('Fase') || phase.name.startsWith('Blocco')
                       ? phase.name
                       : `Fase ${phase.phaseIndex}: ${phase.name}`}
                   </div>
                   {phase.kneeRomLimitDeg && (
                     <span
+                      className="t7-tabular"
                       style={{
                         display: 'inline-block',
-                        fontSize: '0.7rem',
-                        color: '#34d399',
-                        marginTop: '0.2rem'
+                        fontSize: '0.72rem',
+                        color: 'var(--t7-status-optimal, #16C784)',
+                        marginTop: '0.25rem',
                       }}
                     >
                       ROM Ginocchio: {phase.kneeRomLimitDeg} deg
                     </span>
                   )}
                 </td>
-                <td style={TABLE_CELL_STYLE}>
+                <td className="t7-col-nowrap" style={TIMELINE_CELL_COMPACT}>
                   <span
                     style={{
-                      padding: '0.2rem 0.5rem',
-                      borderRadius: '0.25rem',
-                      fontSize: '0.75rem',
+                      display: 'inline-block',
+                      padding: '0.18rem 0.5rem',
+                      borderRadius: 'var(--t7-radius-sm, 6px)',
+                      fontSize: '0.74rem',
                       fontWeight: 600,
-                      background: phase.volumeTier === 'Alto' ? '#1e1b4b' : phase.volumeTier === 'Medio' ? '#1e293b' : '#064e3b',
-                      color: phase.volumeTier === 'Alto' ? '#a5b4fc' : phase.volumeTier === 'Medio' ? '#cbd5e1' : '#6ee7b7',
-                      border: '1px solid #334155'
+                      ...getVolumeBadgeStyle(phase.volumeTier),
                     }}
                   >
                     {phase.volumeTier}
                   </span>
                 </td>
-                <td style={TABLE_CELL_STYLE}>
-                  <strong style={{ color: '#f8fafc' }}>
+                <td className="t7-col-nowrap" style={TIMELINE_CELL_RANGE}>
+                  <strong style={{ color: 'var(--t7-text-primary, #F3F5F7)', fontWeight: 600 }}>
                     {phase.intensityPctRange[0]}% - {phase.intensityPctRange[1]}% 1RM
                   </strong>
                 </td>
-                <td style={TABLE_CELL_STYLE}>
-                  <span style={{ color: '#fcd34d', fontWeight: 600 }}>RPE &lt;= {phase.rpeCap}</span>
+                <td className="t7-col-nowrap" style={TIMELINE_CELL_COMPACT}>
+                  <span style={{ color: 'var(--t7-status-caution, #F0B429)', fontWeight: 600 }}>
+                    RPE &lt;= {phase.rpeCap}
+                  </span>
                 </td>
-                <td style={TABLE_CELL_STYLE}>
-                  <span style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>{phase.weeklyFocus}</span>
+                <td className="t7-col-focus">
+                  {phase.weeklyFocus}
                 </td>
               </tr>
             ))}

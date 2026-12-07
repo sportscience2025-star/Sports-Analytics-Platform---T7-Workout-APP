@@ -74,49 +74,40 @@ export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ result
       </div>
 
       {/* Tabella 5 Zone di Forza Bryan Mann */}
-      <div
-        style={{
-          background: 'var(--bg-body, #0b0e14)',
-          border: '1px solid var(--border, #1f293d)',
-          borderRadius: '0.5rem',
-          padding: '1rem',
-          maxWidth: '100%',
-          overflowX: 'auto',
-        }}
-      >
-        <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f1f5f9', margin: '0 0 0.75rem 0' }}>
+      <div className="t7-table-scroll-wrap" style={{ padding: '1rem' }}>
+        <h4 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)', margin: '0 0 0.75rem 0' }}>
           Zone di Forza Velocity-Based (Bryan Mann)
         </h4>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+        <table className="t7-timeline-table" style={{ fontSize: '0.8rem' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid #1f293d', color: '#64748b', textAlign: 'left' }}>
-              <th style={{ padding: '0.5rem' }}>Zona</th>
-              <th style={{ padding: '0.5rem' }}>%1RM</th>
-              <th style={{ padding: '0.5rem' }}>Velocità Target</th>
-              <th style={{ padding: '0.5rem' }}>Carico Stimato</th>
-              <th style={{ padding: '0.5rem' }}>Velocità Stimata</th>
-              <th style={{ padding: '0.5rem' }}>Forza</th>
-              <th style={{ padding: '0.5rem' }}>Potenza</th>
+            <tr>
+              <th>Zona</th>
+              <th className="t7-col-nowrap">%1RM</th>
+              <th className="t7-col-nowrap">Velocità Target</th>
+              <th className="t7-col-nowrap">Carico Stimato</th>
+              <th className="t7-col-nowrap">Velocità Stimata</th>
+              <th className="t7-col-nowrap">Forza</th>
+              <th className="t7-col-nowrap">Potenza</th>
             </tr>
           </thead>
           <tbody>
             {results.mannZones.map((z) => (
-              <tr key={z.zone} style={{ borderBottom: '1px solid #141c2e' }}>
-                <td style={{ padding: '0.5rem', fontWeight: 600, color: z.color }}>
+              <tr key={z.zone}>
+                <td style={{ fontWeight: 600, color: z.color, whiteSpace: 'nowrap' }}>
                   {z.zone}
                 </td>
-                <td style={{ padding: '0.5rem', color: '#cbd5e1' }}>{z.pctRange}</td>
-                <td style={{ padding: '0.5rem', color: '#94a3b8' }}>{z.targetVelocity}</td>
-                <td style={{ padding: '0.5rem', color: '#f1f5f9', fontWeight: 700 }}>
+                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-secondary, #A3ADBD)' }}>{z.pctRange}</td>
+                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-secondary, #A3ADBD)' }}>{z.targetVelocity}</td>
+                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-primary, #F3F5F7)', fontWeight: 700 }}>
                   {z.load2_5kg} kg
                 </td>
-                <td style={{ padding: '0.5rem', color: '#38bdf8' }}>
+                <td className="t7-col-nowrap" style={{ color: 'var(--t7-status-info, #38BDF8)' }}>
                   {z.velocity.toFixed(2)} m/s
                 </td>
-                <td style={{ padding: '0.5rem', color: '#cbd5e1' }}>
+                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-secondary, #A3ADBD)' }}>
                   {Math.round(z.forceN)} N
                 </td>
-                <td style={{ padding: '0.5rem', color: '#eab308' }}>
+                <td className="t7-col-nowrap" style={{ color: 'var(--t7-status-caution, #F0B429)' }}>
                   {Math.round(z.powerW)} W
                 </td>
               </tr>
@@ -128,36 +119,36 @@ export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ result
       {/* Tabella Scomposizione Velocità (1.0 - 0.3 m/s) */}
       <div
         style={{
-          background: 'var(--bg-body, #0b0e14)',
-          border: '1px solid var(--border, #1f293d)',
-          borderRadius: '0.5rem',
+          background: 'var(--t7-bg-surface-1, #11141A)',
+          border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+          borderRadius: 'var(--t7-radius-md, 10px)',
           padding: '1rem',
           maxWidth: '100%',
-          overflowX: 'auto',
         }}
       >
-        <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f1f5f9', margin: '0 0 0.75rem 0' }}>
+        <h4 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)', margin: '0 0 0.75rem 0' }}>
           Tabella di Allenamento VBT — Velocità Target vs Carico
         </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.5rem' }}>
           {results.velocitySteps.map((step) => (
             <div
               key={step.velocity}
+              className="t7-tabular"
               style={{
-                background: '#111827',
-                border: '1px solid #1f293d',
-                borderRadius: '0.375rem',
+                background: 'var(--t7-bg-surface-2, #171B23)',
+                border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                borderRadius: 'var(--t7-radius-sm, 6px)',
                 padding: '0.6rem',
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '0.75rem', color: '#38bdf8', fontWeight: 700 }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--t7-status-info, #38BDF8)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {step.velocity.toFixed(1)} m/s
               </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f1f5f9', marginTop: '0.2rem' }}>
+              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--t7-text-primary, #F3F5F7)', marginTop: '0.2rem', whiteSpace: 'nowrap' }}>
                 {step.loadKg} kg
               </div>
-              <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--t7-text-muted, #7A8599)', whiteSpace: 'nowrap' }}>
                 ~{step.pct1RM}% 1RM
               </div>
             </div>

@@ -1,70 +1,104 @@
 :root {
-    /* ═══ T7 PREMIUM DESIGN SYSTEM v2 ═══ */
+    /* === T7 DESIGN SYSTEM v3 (Linear Surfaces + WHOOP Semantics + Enode/TrainingPeaks VBT) === */
 
-    /* Background Layers (darkest → lightest) */
-    --bg-body: #080c16;
-    --bg-dark: #0a0e1a;
-    --bg-surface: #111827;
-    --bg-surface-hover: #1a2332;
-    --bg-elevated: #1e293b;
-    --bg-depth: #0f172a;
+    /* 4-Level Dark-First Surfaces */
+    --t7-bg-canvas: #090B0E;
+    --t7-bg-surface-1: #11141A;
+    --t7-bg-surface-2: #171B23;
+    --t7-bg-surface-3: #1E2430;
 
-    /* Glassmorphism Tokens */
-    --glass-bg: rgba(17, 24, 39, 0.65);
-    --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-blur: blur(20px);
+    /* 1px Hairline Borders */
+    --t7-border-subtle: rgba(255, 255, 255, 0.08);
+    --t7-border-default: rgba(255, 255, 255, 0.12);
+    --t7-border-strong: rgba(255, 255, 255, 0.20);
+
+    /* 3-Level Neutral Typography Hierarchy (WCAG AA >= 4.5:1 on #11141A) */
+    --t7-text-primary: #F3F5F7;
+    --t7-text-secondary: #A3ADBD;
+    --t7-text-muted: #7A8599;
+
+    /* Actions, Focus & Strict Semantic Statuses */
+    --t7-accent-action: #5E6AD2;
+    --t7-accent-action-hover: #717CE0;
+    --t7-focus-ring: #38BDF8;
+    --t7-status-optimal: #16C784;
+    --t7-status-caution: #F0B429;
+    --t7-status-critical: #F04438;
+    --t7-status-info: #38BDF8;
+    --t7-status-optimal-bg: rgba(22, 199, 132, 0.12);
+    --t7-status-caution-bg: rgba(240, 180, 41, 0.12);
+    --t7-status-critical-bg: rgba(240, 68, 56, 0.12);
+
+    /* Legacy Token Mapping for App-Wide Consistency */
+    --bg-body: var(--t7-bg-canvas);
+    --bg-dark: var(--t7-bg-canvas);
+    --bg-surface: var(--t7-bg-surface-1);
+    --bg-surface-hover: var(--t7-bg-surface-2);
+    --bg-elevated: var(--t7-bg-surface-3);
+    --bg-depth: var(--t7-bg-surface-1);
+
+    /* Calibrated Subtle Surface Translucency (Overlays / Modals Only) */
+    --glass-bg: var(--t7-bg-surface-1);
+    --glass-border: var(--t7-border-subtle);
+    --glass-blur: blur(12px);
     --glass-bg-light: rgba(255, 255, 255, 0.04);
 
     /* Text Hierarchy */
-    --text-primary: #f1f5f9;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
+    --text-primary: var(--t7-text-primary);
+    --text-secondary: var(--t7-text-secondary);
+    --text-muted: var(--t7-text-muted);
 
-    /* Brand Colors */
-    --primary: #6366f1;
-    --primary-rgb: 99, 102, 241;
-    --primary-hover: #4f46e5;
-    --primary-glow: rgba(99, 102, 241, 0.2);
-    --accent: #06d6a0;
-    --accent-hover: #05c493;
-    --accent-glow: rgba(6, 214, 160, 0.2);
+    /* Brand & Action Colors */
+    --primary: var(--t7-accent-action);
+    --primary-rgb: 94, 106, 210;
+    --primary-hover: var(--t7-accent-action-hover);
+    --primary-glow: rgba(94, 106, 210, 0.18);
+    --accent: var(--t7-status-optimal);
+    --accent-hover: #14B376;
+    --accent-glow: rgba(22, 199, 132, 0.18);
 
     /* Semantic Colors */
-    --danger: #ef4444;
-    --warning: #f59e0b;
-    --success: #10b981;
-    --info: #0ea5e9;
+    --danger: var(--t7-status-critical);
+    --warning: var(--t7-status-caution);
+    --success: var(--t7-status-optimal);
+    --info: var(--t7-status-info);
 
     /* Surfaces */
-    --surface: var(--bg-surface);
-    --surface-light: var(--bg-elevated);
-    --card-bg: var(--bg-surface);
-    --input-bg: var(--bg-dark);
-    --border: rgba(255, 255, 255, 0.08);
+    --surface: var(--t7-bg-surface-1);
+    --surface-light: var(--t7-bg-surface-3);
+    --card-bg: var(--t7-bg-surface-1);
+    --input-bg: var(--t7-bg-canvas);
+    --border: var(--t7-border-subtle);
 
     /* Radius */
-    --radius-sm: 8px;
-    --radius-md: 12px;
-    --radius-lg: 16px;
-    --radius-xl: 24px;
+    --t7-radius-sm: 6px;
+    --t7-radius-md: 10px;
+    --t7-radius-lg: 12px;
+    --radius-sm: var(--t7-radius-sm);
+    --radius-md: var(--t7-radius-md);
+    --radius-lg: var(--t7-radius-lg);
+    --radius-xl: 16px;
 
     /* Typography */
-    --font-heading: 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
+    --t7-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --t7-font-display: 'Outfit', 'Inter', system-ui, sans-serif;
+    --t7-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-heading: var(--t7-font-display);
+    --font-body: var(--t7-font-sans);
 
-    /* Shadows */
-    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.15);
-    --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.2), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    --shadow-lg: 0 12px 40px -8px rgb(0 0 0 / 0.35);
-    --shadow-glow-primary: 0 0 20px rgba(99, 102, 241, 0.3);
-    --shadow-glow-accent: 0 0 20px rgba(6, 214, 160, 0.3);
+    /* Shadows (Reserved Strictly for Floating Overlays / Modals) */
+    --shadow-sm: none;
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.32);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-glow-primary: none;
+    --shadow-glow-accent: none;
 
     /* Transitions */
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --duration-fast: 0.15s;
-    --duration-normal: 0.25s;
-    --duration-slow: 0.4s;
+    --duration-normal: 0.2s;
+    --duration-slow: 0.3s;
 }
 
 * {
@@ -5675,5 +5709,284 @@ body {
         grid-template-columns: 1fr !important;
         gap: 1rem !important;
     }
+}
+
+/* ===========================================================================
+   T7 DESIGN SYSTEM v3 — LINEAR / WHOOP / VBT DARK-FIRST COMPONENTS
+   =========================================================================== */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible,
+.exercise-card:focus-visible {
+    outline: 2px solid var(--t7-focus-ring);
+    outline-offset: 2px;
+}
+
+.t7-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Card Allenamento (@container responsive & zero overflow) --- */
+.t7-workout-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+    container-name: workout-card;
+    background: var(--t7-bg-surface-1);
+    border: 1px solid var(--t7-border-subtle);
+    border-radius: var(--t7-radius-md);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    transition: border-color var(--duration-fast) ease;
+}
+
+.t7-workout-card:hover {
+    border-color: var(--t7-border-default);
+}
+
+.t7-workout-card--clinical {
+    border-color: rgba(240, 180, 41, 0.38);
+}
+
+.t7-workout-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+@container workout-card (min-width: 310px) {
+    .t7-workout-metrics-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@container workout-card (min-width: 470px) {
+    .t7-workout-metrics-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+.t7-metric-cell {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 0.5rem 0.35rem;
+    background: var(--t7-bg-surface-2);
+    border: 1px solid var(--t7-border-subtle);
+    border-radius: var(--t7-radius-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+}
+
+.t7-metric-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--t7-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.t7-metric-value {
+    font-size: clamp(0.84rem, 2.5cqi, 0.96rem);
+    font-weight: 700;
+    color: var(--t7-text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+.t7-coach-note {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0.7rem;
+    background: var(--t7-bg-surface-2);
+    border: 1px solid var(--t7-border-subtle);
+    border-left: 2px solid var(--t7-status-caution);
+    border-radius: var(--t7-radius-sm);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--t7-text-secondary);
+}
+
+/* --- Catalogo Esercizi (Anti Pill-Soup & Uniform Grid Alignment) --- */
+.catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 1rem;
+    align-items: stretch;
+}
+
+.exercise-card {
+    box-sizing: border-box;
+    height: 100%;
+    width: 100%;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+    background: var(--t7-bg-surface-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid var(--t7-border-subtle);
+    border-radius: var(--t7-radius-md);
+    padding: 1.1rem;
+    min-height: 236px;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.85rem;
+    transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.exercise-card:hover {
+    transform: none;
+    background: var(--t7-bg-surface-2);
+    border-color: var(--t7-border-strong);
+    box-shadow: none;
+}
+
+.exercise-card--caution-medium {
+    border-color: rgba(240, 180, 41, 0.45);
+}
+
+.exercise-card--caution-high {
+    border-color: rgba(240, 68, 56, 0.48);
+}
+
+.exercise-card .favorite-btn {
+    position: static;
+    top: auto;
+    right: auto;
+    opacity: 0.85;
+}
+
+.exercise-card .favorite-btn:hover {
+    transform: none;
+    background: var(--t7-bg-surface-3);
+    opacity: 1;
+}
+
+.t7-card-caution-strip {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--t7-radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.t7-card-caution-strip--medium {
+    background: var(--t7-status-caution-bg);
+    color: var(--t7-status-caution);
+    border: 1px solid rgba(240, 180, 41, 0.25);
+}
+
+.t7-card-caution-strip--high {
+    background: var(--t7-status-critical-bg);
+    color: #FCA5A5;
+    border: 1px solid rgba(240, 68, 56, 0.28);
+}
+
+.t7-card-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 36px;
+    padding: 0.4rem 0.85rem;
+    border-radius: var(--t7-radius-sm);
+    background: var(--t7-bg-surface-2);
+    border: 1px solid var(--t7-border-default);
+    color: var(--t7-text-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.t7-card-action-btn:hover {
+    background: var(--t7-bg-surface-3);
+    border-color: var(--t7-border-strong);
+}
+
+/* --- Tabelle di Periodizzazione (Wrapper Scrollabile & Zero Troncamento) --- */
+.t7-table-scroll-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--t7-border-subtle);
+    border-radius: var(--t7-radius-sm);
+    background: var(--t7-bg-surface-1);
+}
+
+.t7-timeline-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    table-layout: auto;
+}
+
+.t7-timeline-table thead tr {
+    background: var(--t7-bg-surface-2);
+}
+
+.t7-timeline-table th {
+    padding: 0.65rem 0.85rem;
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--t7-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid var(--t7-border-default);
+    white-space: nowrap;
+}
+
+.t7-timeline-table td {
+    padding: 0.75rem 0.85rem;
+    font-size: 0.825rem;
+    color: var(--t7-text-primary);
+    border-bottom: 1px solid var(--t7-border-subtle);
+    vertical-align: top;
+}
+
+.t7-timeline-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.t7-timeline-table tbody tr:hover {
+    background: var(--t7-bg-surface-2);
+}
+
+.t7-col-nowrap {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.t7-col-focus {
+    min-width: 260px;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.45;
+    color: var(--t7-text-secondary);
 }
 

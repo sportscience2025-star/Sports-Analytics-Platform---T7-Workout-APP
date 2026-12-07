@@ -35,6 +35,8 @@ import type { CanonicalModuleItem } from '../layout/navigation-config';
 
 const TOAST_TIMEOUT_MS = 5000;
 const MAX_CONDITIONS_PREVIEW = 48;
+const HIGH_RPE_CAUTION_THRESHOLD = 8;
+const DEFAULT_ESTIMATED_MIN = 50;
 
 const CLINICAL_CATEGORY_LABELS: Readonly<Record<ClinicalCategory, string>> = Object.freeze({
   colonna: 'Colonna Vertebrale',
@@ -1224,37 +1226,39 @@ export const WorkoutWizardView: React.FC = () => {
                   </div>
 
                   {/* Sessioni della Fase */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.25rem' }}>
                     {currentPhase.sessions.map((sess, sIdx) => (
                       <div
                         key={sIdx}
                         style={{
-                          background: '#0f172a',
-                          border: '1px solid #1e293b',
-                          borderRadius: '0.5rem',
-                          padding: '1.15rem',
+                          background: 'var(--t7-bg-surface-1, #11141A)',
+                          border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                          borderRadius: 'var(--t7-radius-md, 10px)',
+                          padding: '1.1rem',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '1rem'
+                          gap: '1rem',
+                          minWidth: 0,
+                          boxSizing: 'border-box',
                         }}
                       >
                         {/* Intestazione Seduta */}
-                        <div style={{ borderBottom: '1px solid #1e293b', paddingBottom: '0.65rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div>
-                            <strong style={{ fontSize: '1rem', color: '#f8fafc' }}>{sess.dayName}</strong>
-                            <span style={{ display: 'block', fontSize: '0.78rem', color: '#38bdf8', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
+                        <div style={{ borderBottom: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))', paddingBottom: '0.65rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ fontSize: '1rem', color: 'var(--t7-text-primary, #F3F5F7)' }}>{sess.dayName}</strong>
+                            <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--t7-text-secondary, #A3ADBD)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.06em', marginTop: '0.15rem' }}>
                               {sess.focus}
                             </span>
                           </div>
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', background: 'rgba(255, 255, 255, 0.05)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
-                            ~{sess.estimatedDurationMin || 50} min
+                          <span className="t7-tabular" style={{ fontSize: '0.75rem', color: 'var(--t7-text-secondary, #A3ADBD)', background: 'var(--t7-bg-surface-2, #171B23)', border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))', padding: '0.2rem 0.5rem', borderRadius: 'var(--t7-radius-sm, 6px)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                            ~{sess.estimatedDurationMin || DEFAULT_ESTIMATED_MIN} min
                           </span>
                         </div>
 
                         {/* Riscaldamento (se presente) */}
                         {sess.warmup && sess.warmup.length > 0 && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                            <h5 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.08em', margin: '0 0 0.25rem 0', borderLeft: '2px solid #f59e0b', paddingLeft: '0.4rem', fontWeight: 700 }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0 }}>
+                            <h5 style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--t7-text-muted, #7A8599)', letterSpacing: '0.08em', margin: '0 0 0.25rem 0', borderLeft: '2px solid var(--t7-status-caution, #F0B429)', paddingLeft: '0.45rem', fontWeight: 700 }}>
                               Warm-Up (Riscaldamento)
                             </h5>
                             {sess.warmup.map((w, wIdx) => (
@@ -1264,65 +1268,61 @@ export const WorkoutWizardView: React.FC = () => {
                                   display: 'flex',
                                   justifyContent: 'space-between',
                                   alignItems: 'center',
+                                  gap: '0.5rem',
                                   padding: '0.45rem 0.65rem',
-                                  background: 'rgba(255, 255, 255, 0.02)',
-                                  borderRadius: '6px',
-                                  border: '1px solid rgba(255, 255, 255, 0.04)',
+                                  background: 'var(--t7-bg-surface-2, #171B23)',
+                                  borderRadius: 'var(--t7-radius-sm, 6px)',
+                                  border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
                                   fontSize: '0.8rem',
                                 }}
                               >
-                                <span style={{ color: '#f8fafc', fontWeight: 500 }}>{w.name}</span>
-                                <span style={{ color: '#94a3b8', fontWeight: 600 }}>{w.sets} x {w.reps}</span>
+                                <span style={{ color: 'var(--t7-text-primary, #F3F5F7)', fontWeight: 500 }}>{w.name}</span>
+                                <span className="t7-tabular" style={{ color: 'var(--t7-text-secondary, #A3ADBD)', fontWeight: 600, whiteSpace: 'nowrap' }}>{w.sets} x {w.reps}</span>
                               </div>
                             ))}
                           </div>
                         )}
 
-                        {/* Esercizi della Seduta (Card Foto 4 con 6 Box Parametrici Scuri) */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                          <h5 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.08em', margin: '0 0 0.15rem 0', borderLeft: '2px solid #6366f1', paddingLeft: '0.4rem', fontWeight: 700 }}>
+                        {/* Esercizi della Seduta (@container responsive con 6 box metrici) */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', minWidth: 0 }}>
+                          <h5 style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--t7-text-muted, #7A8599)', letterSpacing: '0.08em', margin: '0 0 0.15rem 0', borderLeft: '2px solid var(--t7-accent-action, #5E6AD2)', paddingLeft: '0.45rem', fontWeight: 700 }}>
                             Allenamento Principale
                           </h5>
 
                           {sess.exercises.map((ex, eIdx) => {
                             const isClinical = ex.category === 'Clinical' || (ex.notes && ex.notes.toLowerCase().includes('adatt'));
+                            const numericRpe = Number(ex.rpe);
+                            const isHighRpe = Number.isFinite(numericRpe) && numericRpe >= HIGH_RPE_CAUTION_THRESHOLD;
 
                             return (
                               <div
                                 key={`${ex.id}-${eIdx}`}
-                                style={{
-                                  background: '#090d16',
-                                  border: '1px solid #1e293b',
-                                  borderRadius: '8px',
-                                  padding: '0.85rem',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '0.65rem',
-                                }}
+                                className={isClinical ? 't7-workout-card t7-workout-card--clinical' : 't7-workout-card'}
                               >
                                 {/* Header Esercizio: Indice, Nome, Allerta Clinica, Menu ... */}
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                    <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#6366f1' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', minWidth: 0 }}>
+                                    <span className="t7-tabular" style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--t7-text-muted, #7A8599)' }}>
                                       #{eIdx + 1}
                                     </span>
-                                    <strong style={{ fontSize: '0.925rem', color: '#f8fafc' }}>
+                                    <strong style={{ fontSize: '0.94rem', color: 'var(--t7-text-primary, #F3F5F7)', lineHeight: 1.3 }}>
                                       {ex.name}
                                     </strong>
                                     {isClinical && (
                                       <span
                                         style={{
-                                          background: '#451a03',
-                                          border: '1px solid #f59e0b',
-                                          color: '#fcd34d',
+                                          background: 'var(--t7-status-caution-bg, rgba(240, 180, 41, 0.12))',
+                                          border: '1px solid rgba(240, 180, 41, 0.35)',
+                                          color: 'var(--t7-status-caution, #F0B429)',
                                           fontSize: '0.68rem',
                                           padding: '2px 6px',
                                           borderRadius: '4px',
-                                          fontWeight: 700,
+                                          fontWeight: 600,
                                           letterSpacing: '0.03em',
                                           display: 'inline-flex',
                                           alignItems: 'center',
                                           gap: '0.25rem',
+                                          whiteSpace: 'nowrap',
                                         }}
                                       >
                                         <svg
@@ -1365,136 +1365,54 @@ export const WorkoutWizardView: React.FC = () => {
                                   />
                                 </div>
 
-                                {/* I 6 Box Parametrici Orizzontali Scuri (Foto 4) */}
-                                <div
-                                  style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: 'repeat(6, 1fr)',
-                                    gap: '0.4rem',
-                                  }}
-                                >
+                                {/* I 6 Box Parametrici Scuri con @container responsive */}
+                                <div className="t7-workout-metrics-grid">
                                   {/* SERIE */}
-                                  <div
-                                    style={{
-                                      background: '#0b1120',
-                                      border: '1px solid #1e293b',
-                                      borderRadius: '6px',
-                                      padding: '0.45rem 0.35rem',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                    }}
-                                  >
-                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                      SERIE
-                                    </span>
-                                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#38bdf8', marginTop: '0.15rem' }}>
-                                      {ex.sets}
-                                    </span>
+                                  <div className="t7-metric-cell">
+                                    <span className="t7-metric-label">SERIE</span>
+                                    <span className="t7-metric-value">{ex.sets}</span>
                                   </div>
 
                                   {/* REPS */}
-                                  <div
-                                    style={{
-                                      background: '#0b1120',
-                                      border: '1px solid #1e293b',
-                                      borderRadius: '6px',
-                                      padding: '0.45rem 0.35rem',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                    }}
-                                  >
-                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                      REPS
-                                    </span>
-                                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#38bdf8', marginTop: '0.15rem' }}>
-                                      {ex.reps}
-                                    </span>
+                                  <div className="t7-metric-cell">
+                                    <span className="t7-metric-label">REPS</span>
+                                    <span className="t7-metric-value">{ex.reps}</span>
                                   </div>
 
                                   {/* REST */}
-                                  <div
-                                    style={{
-                                      background: '#0b1120',
-                                      border: '1px solid #1e293b',
-                                      borderRadius: '6px',
-                                      padding: '0.45rem 0.35rem',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                    }}
-                                  >
-                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                      REST
-                                    </span>
-                                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#cbd5e1', marginTop: '0.15rem' }}>
-                                      {ex.restSec}s
-                                    </span>
+                                  <div className="t7-metric-cell">
+                                    <span className="t7-metric-label">REST</span>
+                                    <span className="t7-metric-value">{ex.restSec}s</span>
                                   </div>
 
                                   {/* RPE */}
-                                  <div
-                                    style={{
-                                      background: '#0b1120',
-                                      border: '1px solid #1e293b',
-                                      borderRadius: '6px',
-                                      padding: '0.45rem 0.35rem',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                    }}
-                                  >
-                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                      RPE
-                                    </span>
-                                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f59e0b', marginTop: '0.15rem' }}>
+                                  <div className="t7-metric-cell">
+                                    <span className="t7-metric-label">RPE</span>
+                                    <span
+                                      className="t7-metric-value"
+                                      style={{
+                                        color: isHighRpe
+                                          ? 'var(--t7-status-caution, #F0B429)'
+                                          : 'var(--t7-text-primary, #F3F5F7)',
+                                      }}
+                                    >
                                       {ex.rpe}
                                     </span>
                                   </div>
 
                                   {/* TEMPO */}
-                                  <div
-                                    style={{
-                                      background: '#0b1120',
-                                      border: '1px solid #1e293b',
-                                      borderRadius: '6px',
-                                      padding: '0.45rem 0.35rem',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                    }}
-                                  >
-                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                      TEMPO
-                                    </span>
-                                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#a78bfa', marginTop: '0.15rem' }}>
-                                      {ex.tempo}
-                                    </span>
+                                  <div className="t7-metric-cell">
+                                    <span className="t7-metric-label">TEMPO</span>
+                                    <span className="t7-metric-value">{ex.tempo}</span>
                                   </div>
 
                                   {/* CARICO */}
-                                  <div
-                                    style={{
-                                      background: '#0b1120',
-                                      border: '1px solid #1e293b',
-                                      borderRadius: '6px',
-                                      padding: '0.45rem 0.35rem',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                    }}
-                                  >
-                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                      CARICO
-                                    </span>
-                                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#10b981', marginTop: '0.15rem' }}>
+                                  <div className="t7-metric-cell">
+                                    <span className="t7-metric-label">CARICO</span>
+                                    <span
+                                      className="t7-metric-value"
+                                      style={{ color: 'var(--t7-status-optimal, #16C784)' }}
+                                    >
                                       {ex.loadPct1RM ? `${ex.loadPct1RM}%` : ex.loadKg ? `${ex.loadKg}kg` : 'Auto'}
                                     </span>
                                   </div>
@@ -1502,8 +1420,11 @@ export const WorkoutWizardView: React.FC = () => {
 
                                 {/* Note Coach / Cliniche */}
                                 {ex.notes && (
-                                  <div style={{ fontSize: '0.75rem', color: '#fcd34d', background: 'rgba(245, 158, 11, 0.05)', padding: '0.35rem 0.55rem', borderRadius: '4px', border: '1px solid rgba(245, 158, 11, 0.15)' }}>
-                                    Note Coach: {ex.notes}
+                                  <div className="t7-coach-note">
+                                    <strong style={{ color: 'var(--t7-text-primary, #F3F5F7)', fontWeight: 600 }}>
+                                      Note Coach:
+                                    </strong>{' '}
+                                    {ex.notes}
                                   </div>
                                 )}
                               </div>
@@ -1513,9 +1434,9 @@ export const WorkoutWizardView: React.FC = () => {
 
                         {/* Defaticamento & Cardio (Foto 4) */}
                         {sess.cooldown && sess.cooldown.length > 0 && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                            <h5 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.08em', margin: '0 0 0.25rem 0', borderLeft: '2px solid #10b981', paddingLeft: '0.4rem', fontWeight: 700 }}>
-                              DEFATICAMENTO &amp; CARDIO
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0 }}>
+                            <h5 style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--t7-text-muted, #7A8599)', letterSpacing: '0.08em', margin: '0 0 0.25rem 0', borderLeft: '2px solid var(--t7-status-optimal, #16C784)', paddingLeft: '0.45rem', fontWeight: 700 }}>
+                              Defaticamento &amp; Cardio
                             </h5>
                             {sess.cooldown.map((c, cIdx) => (
                               <div
@@ -1524,15 +1445,16 @@ export const WorkoutWizardView: React.FC = () => {
                                   display: 'flex',
                                   justifyContent: 'space-between',
                                   alignItems: 'center',
+                                  gap: '0.5rem',
                                   padding: '0.45rem 0.65rem',
-                                  background: 'rgba(16, 185, 129, 0.03)',
-                                  borderRadius: '6px',
-                                  border: '1px solid rgba(16, 185, 129, 0.1)',
+                                  background: 'var(--t7-bg-surface-2, #171B23)',
+                                  borderRadius: 'var(--t7-radius-sm, 6px)',
+                                  border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
                                   fontSize: '0.8rem',
                                 }}
                               >
-                                <span style={{ color: '#f8fafc', fontWeight: 500 }}>{c.name}</span>
-                                <span style={{ color: '#6ee7b7', fontWeight: 600 }}>{c.sets} serie • {c.reps}</span>
+                                <span style={{ color: 'var(--t7-text-primary, #F3F5F7)', fontWeight: 500 }}>{c.name}</span>
+                                <span className="t7-tabular" style={{ color: 'var(--t7-status-optimal, #16C784)', fontWeight: 600, whiteSpace: 'nowrap' }}>{c.sets} serie · {c.reps}</span>
                               </div>
                             ))}
                           </div>

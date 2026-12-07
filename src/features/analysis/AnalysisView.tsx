@@ -416,27 +416,26 @@ export const AnalysisView: React.FC = () => {
                       <div
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                          gap: '1rem',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+                          gap: '0.85rem',
                         }}
                       >
                         {/* KPI 1: 1RM Stimato */}
                         <div
                           style={{
-                            background: 'var(--bg-surface, #111827)',
-                            border: '1px solid var(--border, #1f293d)',
-                            borderLeft: '4px solid #10b981',
-                            borderRadius: '0.5rem',
+                            background: 'var(--t7-bg-surface-1, #11141A)',
+                            border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                            borderRadius: 'var(--t7-radius-md, 10px)',
                             padding: '1rem',
                           }}
                         >
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>
+                          <span style={{ fontSize: '0.6875rem', color: 'var(--t7-text-muted, #7A8599)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
                             1RM Stimato (MVT {mvt.toFixed(2)} m/s)
                           </span>
-                          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#10b981', marginTop: '0.25rem' }}>
-                            {results.oneRM.value} <span style={{ fontSize: '1rem', color: '#cbd5e1' }}>kg</span>
+                          <div className="t7-tabular" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--t7-status-optimal, #16C784)', marginTop: '0.3rem', whiteSpace: 'nowrap' }}>
+                            {results.oneRM.value} <span style={{ fontSize: '0.95rem', color: 'var(--t7-text-secondary, #A3ADBD)', fontWeight: 500 }}>kg</span>
                           </div>
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginTop: '0.2rem' }}>
+                          <span className="t7-tabular" style={{ fontSize: '0.75rem', color: 'var(--t7-text-secondary, #A3ADBD)', display: 'block', marginTop: '0.25rem' }}>
                             IC 95%: [{results.oneRM.ci95Min} - {results.oneRM.ci95Max}] kg
                           </span>
                         </div>
@@ -444,63 +443,60 @@ export const AnalysisView: React.FC = () => {
                         {/* KPI 2: Forza Massimale F0 */}
                         <div
                           style={{
-                            background: 'var(--bg-surface, #111827)',
-                            border: '1px solid var(--border, #1f293d)',
-                            borderLeft: '4px solid #06b6d4',
-                            borderRadius: '0.5rem',
+                            background: 'var(--t7-bg-surface-1, #11141A)',
+                            border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                            borderRadius: 'var(--t7-radius-md, 10px)',
                             padding: '1rem',
                           }}
                         >
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>
+                          <span style={{ fontSize: '0.6875rem', color: 'var(--t7-text-muted, #7A8599)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
                             Forza Massimale F0 (v=0)
                           </span>
-                          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#06b6d4', marginTop: '0.25rem' }}>
-                            {results.f0_N} <span style={{ fontSize: '1rem', color: '#cbd5e1' }}>N</span>
+                          <div className="t7-tabular" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--t7-text-primary, #F3F5F7)', marginTop: '0.3rem', whiteSpace: 'nowrap' }}>
+                            {results.f0_N} <span style={{ fontSize: '0.95rem', color: 'var(--t7-text-secondary, #A3ADBD)', fontWeight: 500 }}>N</span>
                           </div>
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginTop: '0.2rem' }}>
-                            F0 eq: {results.f0_kg} kg • V0: {results.v0} m/s
+                          <span className="t7-tabular" style={{ fontSize: '0.75rem', color: 'var(--t7-text-secondary, #A3ADBD)', display: 'block', marginTop: '0.25rem' }}>
+                            F0 eq: {results.f0_kg} kg &middot; V0: {results.v0} m/s
                           </span>
                         </div>
 
                         {/* KPI 3: Potenza Massima Pmax */}
                         <div
                           style={{
-                            background: 'var(--bg-surface, #111827)',
-                            border: '1px solid var(--border, #1f293d)',
-                            borderLeft: '4px solid #eab308',
-                            borderRadius: '0.5rem',
+                            background: 'var(--t7-bg-surface-1, #11141A)',
+                            border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                            borderRadius: 'var(--t7-radius-md, 10px)',
                             padding: '1rem',
                           }}
                         >
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>
+                          <span style={{ fontSize: '0.6875rem', color: 'var(--t7-text-muted, #7A8599)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
                             Potenza Massima Pmax
                           </span>
-                          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#eab308', marginTop: '0.25rem' }}>
-                            {results.pmax} <span style={{ fontSize: '1rem', color: '#cbd5e1' }}>W</span>
+                          <div className="t7-tabular" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--t7-status-caution, #F0B429)', marginTop: '0.3rem', whiteSpace: 'nowrap' }}>
+                            {results.pmax} <span style={{ fontSize: '0.95rem', color: 'var(--t7-text-secondary, #A3ADBD)', fontWeight: 500 }}>W</span>
                           </div>
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginTop: '0.2rem' }}>
-                            Carico Ottimale: {results.pmaxLoad} kg • {results.pmaxVelocity} m/s
+                          <span className="t7-tabular" style={{ fontSize: '0.75rem', color: 'var(--t7-text-secondary, #A3ADBD)', display: 'block', marginTop: '0.25rem' }}>
+                            Carico Ottimale: {results.pmaxLoad} kg &middot; {results.pmaxVelocity} m/s
                           </span>
                         </div>
 
                         {/* KPI 4: R2 Affidabilita */}
                         <div
                           style={{
-                            background: 'var(--bg-surface, #111827)',
-                            border: '1px solid var(--border, #1f293d)',
-                            borderLeft: '4px solid #6366f1',
-                            borderRadius: '0.5rem',
+                            background: 'var(--t7-bg-surface-1, #11141A)',
+                            border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                            borderRadius: 'var(--t7-radius-md, 10px)',
                             padding: '1rem',
                           }}
                         >
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>
+                          <span style={{ fontSize: '0.6875rem', color: 'var(--t7-text-muted, #7A8599)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
                             R2 Affidabilita Regressione
                           </span>
-                          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#818cf8', marginTop: '0.25rem' }}>
+                          <div className="t7-tabular" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--t7-text-primary, #F3F5F7)', marginTop: '0.3rem', whiteSpace: 'nowrap' }}>
                             {results.rSquared.toFixed(3)}
                           </div>
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginTop: '0.2rem' }}>
-                            {results.qualityLabel} • SEE: {results.see}
+                          <span className="t7-tabular" style={{ fontSize: '0.75rem', color: 'var(--t7-text-secondary, #A3ADBD)', display: 'block', marginTop: '0.25rem' }}>
+                            {results.qualityLabel} &middot; SEE: {results.see}
                           </span>
                         </div>
                       </div>

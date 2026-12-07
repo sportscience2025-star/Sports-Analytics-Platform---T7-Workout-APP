@@ -36,17 +36,17 @@ export const NAV_BLUR_PX = 20;
 export const NAV_TRANSITION_MS = 150;
 
 export const SAFE_AREA_BOTTOM_CSS = 'env(safe-area-inset-bottom, 0px)';
-export const NAV_GLASS_BG = 'rgba(11, 14, 20, 0.92)';
-export const NAV_SHEET_GLASS_BG = 'rgba(15, 23, 42, 0.98)';
+export const NAV_GLASS_BG = 'rgba(17, 20, 26, 0.94)';
+export const NAV_SHEET_GLASS_BG = '#1E2430';
 export const NAV_BORDER_SUBTLE = 'rgba(255, 255, 255, 0.08)';
-export const NAV_ACTIVE_BG = 'rgba(56, 189, 248, 0.14)';
-export const NAV_ACTIVE_COLOR = '#38bdf8';
-export const NAV_TEXT_PRIMARY = '#f8fafc';
-export const NAV_TEXT_SECONDARY = '#94a3b8';
-export const NAV_LOCKED_COLOR = '#64748b';
-export const NAV_ALERT_BG = '#f43f5e';
-export const NAV_BADGE_BG = 'rgba(56, 189, 248, 0.2)';
-export const NAV_FOCUS_OUTLINE = '2px solid #38bdf8';
+export const NAV_ACTIVE_BG = 'rgba(94, 106, 210, 0.16)';
+export const NAV_ACTIVE_COLOR = '#F3F5F7';
+export const NAV_TEXT_PRIMARY = '#F3F5F7';
+export const NAV_TEXT_SECONDARY = '#A3ADBD';
+export const NAV_LOCKED_COLOR = '#7A8599';
+export const NAV_ALERT_BG = '#F04438';
+export const NAV_BADGE_BG = 'rgba(94, 106, 210, 0.22)';
+export const NAV_FOCUS_OUTLINE = '2px solid #38BDF8';
 export const NAV_FOCUS_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 
 export const OVERFLOW_BUTTON_ID = 't7-bottom-nav-more-btn';

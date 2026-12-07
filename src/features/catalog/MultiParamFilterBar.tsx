@@ -224,9 +224,8 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
             border: '1px solid var(--border, #1f293d)',
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem 0.55rem 2.25rem',
-            color: 'var(--text-primary, #f1f5f9)',
+            color: 'var(--t7-text-primary, #F3F5F7)',
             fontSize: '0.85rem',
-            outline: 'none',
           }}
         />
       </div>
@@ -245,13 +244,12 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title="Filtra per muscolo target o distretto anatomico con ricerca interna"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #0b0e14)',
-            border: isMuscleOpen ? '1px solid #6366f1' : '1px solid var(--border, #1f293d)',
+            background: 'var(--bg-body, #090B0E)',
+            border: isMuscleOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: selectedMuscle !== 'Tutti' ? '#a5b4fc' : 'var(--text-primary, #f1f5f9)',
+            color: selectedMuscle !== 'Tutti' ? '#9BA5F5' : 'var(--t7-text-primary, #F3F5F7)',
             fontSize: '0.85rem',
-            outline: 'none',
             cursor: 'pointer',
             display: 'flex',
             justifyContent: 'space-between',
@@ -320,13 +318,12 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                   onChange={(e) => setMuscleSearch(e.target.value)}
                   style={{
                     width: '100%',
-                    background: '#1e293b',
-                    border: '1px solid #334155',
+                    background: 'var(--t7-bg-surface-2, #171B23)',
+                    border: '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
                     borderRadius: '0.25rem',
                     padding: '0.35rem 0.5rem 0.35rem 1.85rem',
-                    color: '#f8fafc',
+                    color: 'var(--t7-text-primary, #F3F5F7)',
                     fontSize: '0.8rem',
-                    outline: 'none',
                   }}
                 />
                 <span
@@ -458,18 +455,17 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title="Filtra per livello atletico"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #0b0e14)',
-            border: isLevelOpen ? '1px solid #6366f1' : '1px solid var(--border, #1f293d)',
+            background: 'var(--bg-body, #090B0E)',
+            border: isLevelOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: 'var(--text-primary, #f1f5f9)',
+            color: 'var(--t7-text-primary, #F3F5F7)',
             fontSize: '0.85rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.35rem',
             cursor: 'pointer',
-            outline: 'none',
           }}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -565,18 +561,17 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title="Filtra per attrezzatura disponibile"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #0b0e14)',
-            border: isEquipmentOpen ? '1px solid #6366f1' : '1px solid var(--border, #1f293d)',
+            background: 'var(--bg-body, #090B0E)',
+            border: isEquipmentOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: 'var(--text-primary, #f1f5f9)',
+            color: 'var(--t7-text-primary, #F3F5F7)',
             fontSize: '0.85rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.35rem',
             cursor: 'pointer',
-            outline: 'none',
           }}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -674,18 +669,17 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title="Filtra per qualità neuromuscolare"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #0b0e14)',
-            border: isQualityOpen ? '1px solid #6366f1' : '1px solid var(--border, #1f293d)',
+            background: 'var(--bg-body, #090B0E)',
+            border: isQualityOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: 'var(--text-primary, #f1f5f9)',
+            color: 'var(--t7-text-primary, #F3F5F7)',
             fontSize: '0.85rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.35rem',
             cursor: 'pointer',
-            outline: 'none',
           }}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

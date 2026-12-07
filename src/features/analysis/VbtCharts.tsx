@@ -22,6 +22,34 @@ ChartJS.register(...registerables);
 
 const CURVE_POINTS_STEP_COUNT = 50;
 
+// Palette Data-Viz Dark-First (Linear / WHOOP / Enode)
+const CHART_SERIES_OLS_COLOR = '#6E7BF2';
+const CHART_SERIES_SCATTER_COLOR = '#38BDF8';
+const CHART_SERIES_SCATTER_BORDER = '#090B0E';
+const CHART_SERIES_1RM_COLOR = '#16C784';
+const CHART_SERIES_1RM_BORDER = '#F3F5F7';
+const CHART_SERIES_MVT_COLOR = 'rgba(240, 180, 41, 0.85)';
+const CHART_SERIES_POWER_COLOR = '#38BDF8';
+const CHART_POWER_FILL_TOP = 'rgba(56, 189, 248, 0.22)';
+const CHART_POWER_FILL_BOTTOM = 'rgba(56, 189, 248, 0.01)';
+const CHART_SERIES_PMAX_COLOR = '#F0B429';
+const CHART_SERIES_PMAX_BORDER = '#090B0E';
+const CHART_GRID_COLOR = 'rgba(255, 255, 255, 0.09)';
+const CHART_AXIS_BORDER_COLOR = 'rgba(255, 255, 255, 0.14)';
+const CHART_TEXT_SECONDARY = '#A3ADBD';
+const CHART_TOOLTIP_BG = '#1E2430';
+const CHART_TOOLTIP_TITLE = '#F3F5F7';
+const CHART_TOOLTIP_BORDER = 'rgba(255, 255, 255, 0.14)';
+const CHART_FONT_FAMILY = "'Inter', system-ui, sans-serif";
+const CHART_AXIS_PADDING_PX = 8;
+const CHART_TICK_FONT_SIZE = 11;
+const CHART_TITLE_FONT_SIZE = 11;
+const CHART_LEGEND_BOX_PX = 8;
+const CHART_LEGEND_PADDING_PX = 14;
+const CHART_TOOLTIP_PADDING_PX = 10;
+const CHART_TOOLTIP_RADIUS_PX = 8;
+const CHART_POWER_GRADIENT_HEIGHT_PX = 240;
+
 export interface VbtChartsProps {
   points: LoadVelocityPoint[];
   results: VbtCalculatedResults | null;
@@ -90,29 +118,30 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
                 label: `1RM Stimato: ${oneRMVal.toFixed(1)} kg`,
                 data: oneRMPoint,
                 type: 'scatter',
-                backgroundColor: '#10b981',
-                borderColor: '#ffffff',
-                borderWidth: 2,
+                backgroundColor: CHART_SERIES_1RM_COLOR,
+                borderColor: CHART_SERIES_1RM_BORDER,
+                borderWidth: 1.5,
                 pointStyle: 'rectRot',
-                pointRadius: 8,
-                pointHoverRadius: 10,
+                pointRadius: 7,
+                pointHoverRadius: 9,
                 order: 0,
               },
               {
                 label: 'Dati Sperimentali',
                 data: scatterData,
                 type: 'scatter',
-                backgroundColor: '#06b6d4',
-                borderColor: '#06b6d4',
-                pointRadius: 6,
-                pointHoverRadius: 8,
+                backgroundColor: CHART_SERIES_SCATTER_COLOR,
+                borderColor: CHART_SERIES_SCATTER_BORDER,
+                borderWidth: 1.5,
+                pointRadius: 5.5,
+                pointHoverRadius: 7.5,
                 order: 1,
               },
               {
                 label: `OLS: ${results.equation}`,
                 data: lineData,
                 type: 'line',
-                borderColor: '#6366f1',
+                borderColor: CHART_SERIES_OLS_COLOR,
                 backgroundColor: 'transparent',
                 borderWidth: 2.5,
                 pointRadius: 0,
@@ -123,10 +152,10 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
                 label: `MVT Soglia (${mvt.toFixed(2)} m/s)`,
                 data: mvtLine,
                 type: 'line',
-                borderColor: '#f59e0b',
+                borderColor: CHART_SERIES_MVT_COLOR,
                 backgroundColor: 'transparent',
                 borderWidth: 1.5,
-                borderDash: [5, 5],
+                borderDash: [6, 4],
                 pointRadius: 0,
                 fill: false,
                 order: 3,
@@ -139,12 +168,27 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
             animation: false,
             plugins: {
               legend: {
-                labels: { color: '#cbd5e1', font: { size: 10 } },
+                position: 'top',
+                align: 'start',
+                labels: {
+                  color: CHART_TEXT_SECONDARY,
+                  usePointStyle: true,
+                  boxWidth: CHART_LEGEND_BOX_PX,
+                  boxHeight: CHART_LEGEND_BOX_PX,
+                  padding: CHART_LEGEND_PADDING_PX,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TICK_FONT_SIZE, weight: 500 },
+                },
               },
               tooltip: {
-                backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                borderColor: 'rgba(255, 255, 255, 0.1)',
+                backgroundColor: CHART_TOOLTIP_BG,
+                titleColor: CHART_TOOLTIP_TITLE,
+                bodyColor: CHART_TEXT_SECONDARY,
+                borderColor: CHART_TOOLTIP_BORDER,
                 borderWidth: 1,
+                padding: CHART_TOOLTIP_PADDING_PX,
+                cornerRadius: CHART_TOOLTIP_RADIUS_PX,
+                titleFont: { family: CHART_FONT_FAMILY, size: 12, weight: 600 },
+                bodyFont: { family: CHART_FONT_FAMILY, size: 11 },
               },
             },
             scales: {
@@ -152,14 +196,35 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
                 type: 'linear',
                 min: 0,
                 max: Math.ceil(maxLoad / 20) * 20,
-                title: { display: true, text: 'Carico (kg)', color: '#94a3b8' },
-                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                ticks: { color: '#94a3b8', stepSize: 20 },
+                border: { color: CHART_AXIS_BORDER_COLOR },
+                title: {
+                  display: true,
+                  text: 'Carico (kg)',
+                  color: CHART_TEXT_SECONDARY,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TITLE_FONT_SIZE, weight: 600 },
+                },
+                grid: { color: CHART_GRID_COLOR },
+                ticks: {
+                  color: CHART_TEXT_SECONDARY,
+                  stepSize: 20,
+                  padding: CHART_AXIS_PADDING_PX,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TICK_FONT_SIZE },
+                },
               },
               y: {
-                title: { display: true, text: 'Velocità Media (m/s)', color: '#94a3b8' },
-                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                ticks: { color: '#94a3b8' },
+                border: { color: CHART_AXIS_BORDER_COLOR },
+                title: {
+                  display: true,
+                  text: 'Velocita Media (m/s)',
+                  color: CHART_TEXT_SECONDARY,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TITLE_FONT_SIZE, weight: 600 },
+                },
+                grid: { color: CHART_GRID_COLOR },
+                ticks: {
+                  color: CHART_TEXT_SECONDARY,
+                  padding: CHART_AXIS_PADDING_PX,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TICK_FONT_SIZE },
+                },
                 min: 0,
               },
             },
@@ -194,9 +259,9 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
 
       const ctx2 = powerCanvasRef.current.getContext('2d');
       if (ctx2) {
-        const gradient = ctx2.createLinearGradient(0, 0, 0, 240);
-        gradient.addColorStop(0, 'rgba(217, 70, 239, 0.35)');
-        gradient.addColorStop(1, 'rgba(217, 70, 239, 0.02)');
+        const gradient = ctx2.createLinearGradient(0, 0, 0, CHART_POWER_GRADIENT_HEIGHT_PX);
+        gradient.addColorStop(0, CHART_POWER_FILL_TOP);
+        gradient.addColorStop(1, CHART_POWER_FILL_BOTTOM);
 
         powerChartRef.current = new ChartJS(ctx2, {
           type: 'scatter',
@@ -206,18 +271,18 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
                 label: `Pmax: ${results.pmax} W @ ${results.pmaxLoad} kg`,
                 data: pmaxPoint,
                 type: 'scatter',
-                backgroundColor: '#eab308',
-                borderColor: '#ffffff',
+                backgroundColor: CHART_SERIES_PMAX_COLOR,
+                borderColor: CHART_SERIES_PMAX_BORDER,
                 borderWidth: 2,
-                pointRadius: 8,
-                pointHoverRadius: 10,
+                pointRadius: 7,
+                pointHoverRadius: 9,
                 order: 0,
               },
               {
                 label: 'Curva di Potenza P(L) = F·v',
                 data: powerLineData,
                 type: 'line',
-                borderColor: '#d946ef',
+                borderColor: CHART_SERIES_POWER_COLOR,
                 backgroundColor: gradient,
                 borderWidth: 2.5,
                 fill: true,
@@ -233,12 +298,27 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
             animation: false,
             plugins: {
               legend: {
-                labels: { color: '#cbd5e1', font: { size: 10 } },
+                position: 'top',
+                align: 'start',
+                labels: {
+                  color: CHART_TEXT_SECONDARY,
+                  usePointStyle: true,
+                  boxWidth: CHART_LEGEND_BOX_PX,
+                  boxHeight: CHART_LEGEND_BOX_PX,
+                  padding: CHART_LEGEND_PADDING_PX,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TICK_FONT_SIZE, weight: 500 },
+                },
               },
               tooltip: {
-                backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                borderColor: 'rgba(255, 255, 255, 0.1)',
+                backgroundColor: CHART_TOOLTIP_BG,
+                titleColor: CHART_TOOLTIP_TITLE,
+                bodyColor: CHART_TEXT_SECONDARY,
+                borderColor: CHART_TOOLTIP_BORDER,
                 borderWidth: 1,
+                padding: CHART_TOOLTIP_PADDING_PX,
+                cornerRadius: CHART_TOOLTIP_RADIUS_PX,
+                titleFont: { family: CHART_FONT_FAMILY, size: 12, weight: 600 },
+                bodyFont: { family: CHART_FONT_FAMILY, size: 11 },
               },
             },
             scales: {
@@ -246,14 +326,35 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
                 type: 'linear',
                 min: 0,
                 max: Math.ceil(maxLoad / 20) * 20,
-                title: { display: true, text: 'Carico (kg)', color: '#94a3b8' },
-                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                ticks: { color: '#94a3b8', stepSize: 20 },
+                border: { color: CHART_AXIS_BORDER_COLOR },
+                title: {
+                  display: true,
+                  text: 'Carico (kg)',
+                  color: CHART_TEXT_SECONDARY,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TITLE_FONT_SIZE, weight: 600 },
+                },
+                grid: { color: CHART_GRID_COLOR },
+                ticks: {
+                  color: CHART_TEXT_SECONDARY,
+                  stepSize: 20,
+                  padding: CHART_AXIS_PADDING_PX,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TICK_FONT_SIZE },
+                },
               },
               y: {
-                title: { display: true, text: 'Potenza Meccanica (Watt)', color: '#94a3b8' },
-                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                ticks: { color: '#94a3b8' },
+                border: { color: CHART_AXIS_BORDER_COLOR },
+                title: {
+                  display: true,
+                  text: 'Potenza Meccanica (Watt)',
+                  color: CHART_TEXT_SECONDARY,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TITLE_FONT_SIZE, weight: 600 },
+                },
+                grid: { color: CHART_GRID_COLOR },
+                ticks: {
+                  color: CHART_TEXT_SECONDARY,
+                  padding: CHART_AXIS_PADDING_PX,
+                  font: { family: CHART_FONT_FAMILY, size: CHART_TICK_FONT_SIZE },
+                },
                 min: 0,
               },
             },
@@ -264,40 +365,43 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
   }, [points, results, mvt]);
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1rem' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '1rem' }}>
       {/* Grafico F-V */}
       <div
         style={{
-          background: 'var(--bg-body, #0b0e14)',
-          border: '1px solid var(--border, #1f293d)',
-          borderRadius: '0.5rem',
+          background: 'var(--t7-bg-surface-1, #11141A)',
+          border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+          borderRadius: 'var(--t7-radius-md, 10px)',
           padding: '1rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.5rem',
+          gap: '0.65rem',
+          minWidth: 0,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#f1f5f9' }}>
-            Profilo Carico-Velocità (F-V)
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)' }}>
+            Profilo Carico-Velocita (F-V)
           </span>
           {results && (
             <span
+              className="t7-tabular"
               style={{
-                fontSize: '0.75rem',
-                fontFamily: 'monospace',
-                background: 'rgba(99, 102, 241, 0.15)',
-                color: '#818cf8',
-                padding: '0.15rem 0.45rem',
-                borderRadius: '4px',
-                border: '1px solid rgba(99, 102, 241, 0.3)',
+                fontSize: '0.74rem',
+                fontFamily: 'var(--t7-font-mono, monospace)',
+                background: 'var(--t7-bg-surface-2, #171B23)',
+                color: 'var(--t7-text-secondary, #A3ADBD)',
+                padding: '0.18rem 0.5rem',
+                borderRadius: 'var(--t7-radius-sm, 6px)',
+                border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                whiteSpace: 'nowrap',
               }}
             >
               {results.equation}
             </span>
           )}
         </div>
-        <div style={{ position: 'relative', height: '260px', width: '100%' }}>
+        <div style={{ position: 'relative', height: '268px', width: '100%' }}>
           <canvas ref={fvCanvasRef} />
         </div>
       </div>
@@ -305,36 +409,39 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
       {/* Grafico Curva di Potenza */}
       <div
         style={{
-          background: 'var(--bg-body, #0b0e14)',
-          border: '1px solid var(--border, #1f293d)',
-          borderRadius: '0.5rem',
+          background: 'var(--t7-bg-surface-1, #11141A)',
+          border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+          borderRadius: 'var(--t7-radius-md, 10px)',
           padding: '1rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.5rem',
+          gap: '0.65rem',
+          minWidth: 0,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#f1f5f9' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)' }}>
             Curva di Potenza Meccanica P(L) = F·v
           </span>
           {results && (
             <span
+              className="t7-tabular"
               style={{
                 fontSize: '0.75rem',
-                fontWeight: 700,
-                background: 'rgba(234, 179, 8, 0.15)',
-                color: '#eab308',
-                padding: '0.15rem 0.45rem',
-                borderRadius: '4px',
-                border: '1px solid rgba(234, 179, 8, 0.3)',
+                fontWeight: 600,
+                background: 'var(--t7-status-caution-bg, rgba(240, 180, 41, 0.12))',
+                color: 'var(--t7-status-caution, #F0B429)',
+                padding: '0.18rem 0.5rem',
+                borderRadius: 'var(--t7-radius-sm, 6px)',
+                border: '1px solid rgba(240, 180, 41, 0.28)',
+                whiteSpace: 'nowrap',
               }}
             >
               Pmax: {results.pmax} W
             </span>
           )}
         </div>
-        <div style={{ position: 'relative', height: '260px', width: '100%' }}>
+        <div style={{ position: 'relative', height: '268px', width: '100%' }}>
           <canvas ref={powerCanvasRef} />
         </div>
       </div>

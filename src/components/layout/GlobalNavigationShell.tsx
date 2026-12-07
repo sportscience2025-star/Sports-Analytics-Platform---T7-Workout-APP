@@ -20,8 +20,8 @@ import {
   computeRosterAlertCount
 } from './navigation-config';
 
-export const SHELL_BG_COLOR = '#0b0e14';
-export const SHELL_TEXT_COLOR = '#f1f5f9';
+export const SHELL_BG_COLOR = '#090B0E';
+export const SHELL_TEXT_COLOR = '#F3F5F7';
 export const SHELL_FONT_FAMILY = "'Inter', system-ui, -apple-system, sans-serif";
 export const HEADER_HEIGHT_CSS_VAR = '--t7-header-height';
 export const SHELL_MAIN_PADDING_TOP_CSS = `var(${HEADER_HEIGHT_CSS_VAR}, calc(${HEADER_HEIGHT_PX}px + ${SAFE_AREA_TOP_CSS}))`;
