@@ -13,7 +13,7 @@
  * - Regola R3: Architettura Feature-Driven.
  */
 
-import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { AppModuleId, TierLevel } from './types';
 import { TierProvider, AthleteProvider, BleProvider } from './context';
 import { useTier } from './hooks/useTier';
@@ -168,6 +168,9 @@ const T7WorkspaceShell: React.FC = () => {
     return null;
   });
 
+  // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
+  const suppressSameModuleModalCloseRef = useRef<boolean>(false);
+
   const alertCount = useMemo<number>(() => computeRosterAlertCount(roster), [roster]);
 
   /**
@@ -177,6 +180,7 @@ const T7WorkspaceShell: React.FC = () => {
    */
   const handleSelectModule = useCallback(
     (moduleId: AppModuleId): void => {
+      suppressSameModuleModalCloseRef.current = false;
       if (!isModuleAllowed(moduleId)) {
         const lockedItem = getCanonicalModuleById(moduleId) ?? null;
         if (lockedItem) {
@@ -216,6 +220,7 @@ const T7WorkspaceShell: React.FC = () => {
    * Chiude la modale di upgrade aperta da un deep-link protetto.
    */
   const handleCloseDeepLinkModal = useCallback((): void => {
+    suppressSameModuleModalCloseRef.current = false;
     setLockedDeepLinkModule(null);
   }, []);
 
@@ -226,6 +231,7 @@ const T7WorkspaceShell: React.FC = () => {
    */
   const handleDeepLinkUpgradeSuccess = useCallback(
     (_upgradedTier: TierLevel, unlockedModuleId: AppModuleId): void => {
+      suppressSameModuleModalCloseRef.current = false;
       setLockedDeepLinkModule(null);
       setActiveModule(unlockedModuleId);
       syncBrowserHash(unlockedModuleId, false);
@@ -258,13 +264,24 @@ const T7WorkspaceShell: React.FC = () => {
     const handleHashNavigation = (): void => {
       const resolved = resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
+        suppressSameModuleModalCloseRef.current = true;
         const lockedItem = getCanonicalModuleById(resolved) ?? null;
         if (lockedItem) {
           setLockedDeepLinkModule(lockedItem);
         }
-        syncBrowserHash(activeModule, true);
+        setActiveModule(DEFAULT_ACTIVE_MODULE);
+        syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
         return;
       }
+      if (
+        suppressSameModuleModalCloseRef.current &&
+        (resolved === activeModule || resolved === DEFAULT_ACTIVE_MODULE)
+      ) {
+        suppressSameModuleModalCloseRef.current = false;
+        setActiveModule(resolved);
+        return;
+      }
+      suppressSameModuleModalCloseRef.current = false;
       setLockedDeepLinkModule(null);
       setActiveModule(resolved);
     };

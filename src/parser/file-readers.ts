@@ -43,6 +43,40 @@ export function parseDelimitedLine(line: string, delimiter?: string): string[] {
   return result;
 }
 
+const MAX_HEADER_PROBE_ROWS = 30;
+const MAX_DELIMITER_PROBE_ROWS = 10;
+const CANDIDATE_DELIMITERS: readonly string[] = [';', '\t', ','];
+
+/**
+ * Individua il delimitatore tabellare prevalente ispezionando le prime righe non vuote
+ * (gestisce correttamente file con riga titolo/preambolo priva di separatori).
+ *
+ * @param lines - Righe non vuote del file testuale
+ * @returns Delimitatore rilevato (';', '\t' oppure ',')
+ */
+function detectDelimiter(lines: readonly string[]): string {
+  const sampleLines = lines.slice(0, MAX_DELIMITER_PROBE_ROWS);
+  let bestDelimiter = ',';
+  let bestMultiColLines = 0;
+
+  for (const candidate of CANDIDATE_DELIMITERS) {
+    let multiColLines = 0;
+
+    for (const line of sampleLines) {
+      if (line.includes(candidate)) {
+        multiColLines += 1;
+      }
+    }
+
+    if (multiColLines > bestMultiColLines) {
+      bestDelimiter = candidate;
+      bestMultiColLines = multiColLines;
+    }
+  }
+
+  return bestDelimiter;
+}
+
 /**
  * Individua la riga contenente l'intestazione della tabella tramite scoring pesato.
  */
@@ -51,7 +85,7 @@ function findHeaderRowIndex(rows: string[][]): { index: number; map: HeaderMapRe
   let bestScore = -1;
   let bestMap = mapHeaders([]);
 
-  const maxRowsToInspect = Math.min(rows.length, 30);
+  const maxRowsToInspect = Math.min(rows.length, MAX_HEADER_PROBE_ROWS);
 
   for (let i = 0; i < maxRowsToInspect; i++) {
     const candidateHeaders = rows[i];
@@ -95,9 +129,8 @@ export function readDelimitedText(content: string, fileName: string = ''): Parse
     };
   }
 
-  // Rileva delimitatore prevalente
-  const firstLine = lines[0];
-  const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
+  // Rileva delimitatore prevalente anche in presenza di preamboli multi-riga
+  const delimiter = detectDelimiter(lines);
 
   const rows = lines.map((line) => parseDelimitedLine(line, delimiter));
   const { index: headerRowIndex, map: headerMap } = findHeaderRowIndex(rows);

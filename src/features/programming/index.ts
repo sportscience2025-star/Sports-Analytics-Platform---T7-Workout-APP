@@ -5,5 +5,5 @@
 
 export * from './ProgrammingView';
 export * from './useProgramming';
-export * from './excelExporter';
-export * from './pdfExporter';
+export * from '../../logic/excel-exporter';
+export * from '../../logic/pdf-exporter';

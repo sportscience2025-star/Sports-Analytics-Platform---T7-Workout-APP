@@ -18,6 +18,20 @@ const DEFAULT_DURATION_WEEKS = 12;
 const DEFAULT_DAYS_PER_WEEK = 3;
 const FALLBACK_PRINT_DELAY_MS = 400;
 const POPUP_WINDOW_FEATURES = 'width=1020,height=850';
+const PHASE_PREFIX_REGEX = /^fase\s+\d+\s*:\s*/i;
+
+/**
+ * Normalizza il titolo della fase evitando duplicazioni del prefisso "Fase N:"
+ * quando `phase.name` lo contiene gia dalla pipeline di periodizzazione.
+ *
+ * @param phaseIndex - Indice progressivo della fase (1..N)
+ * @param rawName - Nome grezzo della fase proveniente dal mesociclo
+ * @returns Titolo univoco formattato come "Fase N: Nome" oppure "Fase N"
+ */
+function formatPhaseTitle(phaseIndex: number, rawName: unknown): string {
+  const trimmed = String(rawName ?? '').trim().replace(PHASE_PREFIX_REGEX, '').trim();
+  return trimmed ? `Fase ${phaseIndex}: ${trimmed}` : `Fase ${phaseIndex}`;
+}
 
 /**
  * Sanitizza qualsiasi valore dinamico per l'interpolazione sicura in HTML e attributi,
@@ -548,7 +562,7 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
           ({ phase, weekLabel }) => `
         <tr>
           <td><strong>${escapeHtml(weekLabel)}</strong><br><small style="color: #64748b;">(${escapeHtml(phase.durationWeeks)} sett.)</small></td>
-          <td><strong>Fase ${escapeHtml(phase.phaseIndex)}: ${escapeHtml(phase.name)}</strong>${phase.kneeRomLimitDeg ? `<br><small style="color: #059669;">ROM Ginocchio: ${escapeHtml(phase.kneeRomLimitDeg)} deg</small>` : ''}</td>
+          <td><strong>${escapeHtml(formatPhaseTitle(phase.phaseIndex, phase.name))}</strong>${phase.kneeRomLimitDeg ? `<br><small style="color: #059669;">ROM Ginocchio: ${escapeHtml(phase.kneeRomLimitDeg)} deg</small>` : ''}</td>
           <td>${escapeHtml(phase.volumeTier)}</td>
           <td>${escapeHtml(phase.intensityPctRange?.[0] ?? 0)}% - ${escapeHtml(phase.intensityPctRange?.[1] ?? 0)}% 1RM</td>
           <td>RPE &le; ${escapeHtml(phase.rpeCap)}</td>
@@ -605,7 +619,7 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
     .map(
       ({ phase, weekLabel }) => `
     <div class="phase-banner">
-      <h2>FASE ${escapeHtml(phase.phaseIndex)}: ${escapeHtml(String(phase.name || '').toUpperCase())} (${escapeHtml(weekLabel)} &bull; ${escapeHtml(phase.durationWeeks)} sett.)</h2>
+      <h2>${escapeHtml(formatPhaseTitle(phase.phaseIndex, phase.name).toUpperCase())} (${escapeHtml(weekLabel)} &bull; ${escapeHtml(phase.durationWeeks)} sett.)</h2>
       <div class="phase-meta">
         Intensita: ${escapeHtml(phase.intensityPctRange?.[0] ?? 0)}% - ${escapeHtml(phase.intensityPctRange?.[1] ?? 0)}% 1RM &bull; Cap RPE: ${escapeHtml(phase.rpeCap)}
         ${phase.kneeRomLimitDeg ? `&bull; ROM: ${escapeHtml(phase.kneeRomLimitDeg)} deg` : ''}

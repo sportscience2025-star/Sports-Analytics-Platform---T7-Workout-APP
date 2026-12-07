@@ -79,6 +79,19 @@ export const DEFAULT_REFERENCE_BODY_MASS_KG = 70;
 export const NUMERIC_EPSILON = 1e-12;
 export const VARIANCE_EPSILON = 1e-9;
 
+// Soglie percentuali per la scomposizione biomeccanica dell'RSI (funzione decomposeRSI)
+const RSI_DECOMP_PERCENT_SCALE = 100;
+const RSI_DECOMP_IMPULSE_DELTA_RSI_MIN_PCT = 3.0;
+const RSI_DECOMP_IMPULSE_DELTA_TC_MAX_PCT = 1.5;
+const RSI_DECOMP_STIFFNESS_DELTA_TC_MIN_PCT = 2.5;
+const RSI_DECOMP_STIFFNESS_DELTA_RSI_MAX_PCT = -2.5;
+const RSI_DECOMP_CONTRACTILE_DELTA_H_MAX_PCT = -3.0;
+const RSI_DECOMP_CONTRACTILE_DELTA_TC_TOLERANCE_PCT = 2.0;
+const RSI_DECOMP_COMBINED_DELTA_RSI_LIMIT_PCT = -2.5;
+const RSI_DECOMP_PUSH_COMPENSATION_DELTA_H_MIN_PCT = 2.0;
+const RSI_DECOMP_PUSH_COMPENSATION_DELTA_TC_MIN_PCT = 2.0;
+const RSI_DECOMP_ROUND_DECIMALS = 2;
+
 // ============================================================================
 // FUNZIONI MATEMATICHE E DISTRIBUZIONI STATISTICHE AUSILIARIE
 // ============================================================================
@@ -824,9 +837,9 @@ export function decomposeRSI(
   const validTc = Number.isFinite(tcPreSec) && tcPreSec > 0 && Number.isFinite(tcPostSec) && tcPostSec >= 0;
   const validH = Number.isFinite(hPreCm) && hPreCm > 0 && Number.isFinite(hPostCm) && hPostCm >= 0;
 
-  const deltaRsiPercent = validRsi ? ((rsiPost - rsiPre) / rsiPre) * 100 : 0;
-  const deltaTcPercent = validTc ? ((tcPostSec - tcPreSec) / tcPreSec) * 100 : 0;
-  const deltaHPercent = validH ? ((hPostCm - hPreCm) / hPreCm) * 100 : 0;
+  const deltaRsiPercent = validRsi ? ((rsiPost - rsiPre) / rsiPre) * RSI_DECOMP_PERCENT_SCALE : 0;
+  const deltaTcPercent = validTc ? ((tcPostSec - tcPreSec) / tcPreSec) * RSI_DECOMP_PERCENT_SCALE : 0;
+  const deltaHPercent = validH ? ((hPostCm - hPreCm) / hPreCm) * RSI_DECOMP_PERCENT_SCALE : 0;
 
   let mechanism:
     | "Potenziamento d'impulso"
@@ -837,35 +850,52 @@ export function decomposeRSI(
     | 'Stabile' = 'Stabile';
   let interpretation = 'Variazione nei limiti della variabilità fisiologica.';
 
-  if (deltaRsiPercent >= 3.0 && deltaHPercent > 0 && deltaTcPercent <= 1.5) {
+  if (
+    deltaRsiPercent >= RSI_DECOMP_IMPULSE_DELTA_RSI_MIN_PCT &&
+    deltaHPercent > 0 &&
+    deltaTcPercent <= RSI_DECOMP_IMPULSE_DELTA_TC_MAX_PCT
+  ) {
     mechanism = "Potenziamento d'impulso";
     interpretation =
       "Potenziamento d'impulso: la rigidità tendinea è preservata o incrementata (TC stabile o ridotto) con netto guadagno di altezza.";
-  } else if (deltaTcPercent > 2.5 && deltaRsiPercent <= -2.5) {
+  } else if (
+    deltaTcPercent > RSI_DECOMP_STIFFNESS_DELTA_TC_MIN_PCT &&
+    deltaRsiPercent <= RSI_DECOMP_STIFFNESS_DELTA_RSI_MAX_PCT
+  ) {
     mechanism = 'Fatica da stiffness';
     interpretation =
       "Fatica da stiffness: cedimento elastico del complesso muscolo-tendineo della caviglia con allungamento dell'ammortizzazione a terra.";
-  } else if (deltaHPercent <= -3.0 && Math.abs(deltaTcPercent) <= 2.0) {
+  } else if (
+    deltaHPercent <= RSI_DECOMP_CONTRACTILE_DELTA_H_MAX_PCT &&
+    Math.abs(deltaTcPercent) <= RSI_DECOMP_CONTRACTILE_DELTA_TC_TOLERANCE_PCT
+  ) {
     mechanism = 'Fatica contrattile';
     interpretation =
       'Fatica contrattile periferica: crollo della capacità di spinta verticale in salita a parità di tempo di contatto a terra.';
-  } else if (deltaRsiPercent < -2.5 && deltaHPercent < 0 && deltaTcPercent > 0) {
+  } else if (
+    deltaRsiPercent < RSI_DECOMP_COMBINED_DELTA_RSI_LIMIT_PCT &&
+    deltaHPercent < 0 &&
+    deltaTcPercent > 0
+  ) {
     mechanism = 'Fatica combinata / mista';
     interpretation =
       'Fatica combinata: decadimento contemporaneo sia della rigidità reattiva a terra che della propulsione concentrica.';
-  } else if (deltaHPercent > 2.0 && deltaTcPercent > 2.0) {
+  } else if (
+    deltaHPercent > RSI_DECOMP_PUSH_COMPENSATION_DELTA_H_MIN_PCT &&
+    deltaTcPercent > RSI_DECOMP_PUSH_COMPENSATION_DELTA_TC_MIN_PCT
+  ) {
     mechanism = 'Compensazione di spinta';
     interpretation =
       "Compensazione per spinta concentrica: l'atleta baratta la reattività rapida allungando il tempo a terra per saltare più in alto.";
   }
 
-  const stiffnessDeficitPct = deltaTcPercent > 0 ? parseFloat(deltaTcPercent.toFixed(2)) : 0;
-  const contractileFatiguePct = deltaHPercent < 0 ? parseFloat(Math.abs(deltaHPercent).toFixed(2)) : 0;
+  const stiffnessDeficitPct = deltaTcPercent > 0 ? parseFloat(deltaTcPercent.toFixed(RSI_DECOMP_ROUND_DECIMALS)) : 0;
+  const contractileFatiguePct = deltaHPercent < 0 ? parseFloat(Math.abs(deltaHPercent).toFixed(RSI_DECOMP_ROUND_DECIMALS)) : 0;
 
   return {
-    deltaRsiPct: parseFloat(deltaRsiPercent.toFixed(2)),
-    deltaTcPct: parseFloat(deltaTcPercent.toFixed(2)),
-    deltaHeightPct: parseFloat(deltaHPercent.toFixed(2)),
+    deltaRsiPct: parseFloat(deltaRsiPercent.toFixed(RSI_DECOMP_ROUND_DECIMALS)),
+    deltaTcPct: parseFloat(deltaTcPercent.toFixed(RSI_DECOMP_ROUND_DECIMALS)),
+    deltaHeightPct: parseFloat(deltaHPercent.toFixed(RSI_DECOMP_ROUND_DECIMALS)),
     mechanism,
     interpretation,
     stiffnessDeficitPct,

@@ -103,6 +103,20 @@ const CLINICAL_KNEE_ID_PREFIX = 'cli_';
 
 const BODYWEIGHT_EQUIPMENT_CANONICAL = 'corpo libero';
 const BODYWEIGHT_EQUIPMENT_LEGACY = 'a corpo libero';
+
+// Pesi di scoring clinico (funzione scoreClinicalExerciseCandidate)
+const CLINICAL_SCORE_BEGINNER_BONUS = 4;
+const CLINICAL_SCORE_INTERMEDIATE_BONUS = 2;
+const CLINICAL_SCORE_ADVANCED_PENALTY = 3;
+const CLINICAL_SCORE_STABILITY_BONUS = 3;
+const CLINICAL_SCORE_POWER_PENALTY = 4;
+const CLINICAL_SCORE_CONTROLLED_EQ_BONUS = 2;
+const CLINICAL_SCORE_CARDIO_ISO_PENALTY = 6;
+const CLINICAL_SCORE_REGION_MATCH_BONUS = 3;
+const CLINICAL_SCORE_SPINE_BARBELL_PENALTY = 3;
+const CLINICAL_SCORE_SYSTEMIC_COMPOUND_BONUS = 2;
+const CLINICAL_SCORE_DAY_SPLIT_BONUS = 2;
+const CLINICAL_DAY_SPLIT_CYCLE = 3;
 const PULLUP_BAR_EQUIPMENT = 'sbarra trazioni';
 const MINIMAL_HOME_EQUIPMENT: readonly string[] = [
   BODYWEIGHT_EQUIPMENT_CANONICAL,
@@ -315,17 +329,17 @@ function scoreClinicalExerciseCandidate(
 
   // Preferenza per livelli controllati e qualita terapeutiche
   if (exercise.level === 'Principiante') {
-    score += 4;
+    score += CLINICAL_SCORE_BEGINNER_BONUS;
   } else if (exercise.level === 'Intermedio') {
-    score += 2;
+    score += CLINICAL_SCORE_INTERMEDIATE_BONUS;
   } else {
-    score -= 3;
+    score -= CLINICAL_SCORE_ADVANCED_PENALTY;
   }
 
   if (exercise.quality === 'Stabilità' || exercise.quality === 'Resistenza') {
-    score += 3;
+    score += CLINICAL_SCORE_STABILITY_BONUS;
   } else if (exercise.quality === 'Potenza') {
-    score -= 4;
+    score -= CLINICAL_SCORE_POWER_PENALTY;
   }
 
   const normalizedEq = normalizeEquipmentLabel(exercise.equipment);
@@ -335,7 +349,7 @@ function scoreClinicalExerciseCandidate(
     normalizedEq === 'manubri' ||
     normalizedEq === BODYWEIGHT_EQUIPMENT_CANONICAL
   ) {
-    score += 2;
+    score += CLINICAL_SCORE_CONTROLLED_EQ_BONUS;
   }
 
   const muscleText = `${exercise.primaryMuscle} ${exercise.muscles.join(' ')}`.toLowerCase();
@@ -343,7 +357,7 @@ function scoreClinicalExerciseCandidate(
   const cardioActive = isCardiovascularConditionActive(selectedConditions);
 
   if (cardioActive && exercise.type === 'Isometrico') {
-    score -= 6;
+    score -= CLINICAL_SCORE_CARDIO_ISO_PENALTY;
   }
 
   if (categories.has('arti_superiori')) {
@@ -356,7 +370,7 @@ function scoreClinicalExerciseCandidate(
       muscleText.includes('glute') ||
       muscleText.includes('quadricipit')
     ) {
-      score += 3;
+      score += CLINICAL_SCORE_REGION_MATCH_BONUS;
     }
   }
 
@@ -368,21 +382,21 @@ function scoreClinicalExerciseCandidate(
       muscleText.includes('glute') ||
       muscleText.includes('dorsale')
     ) {
-      score += 3;
+      score += CLINICAL_SCORE_REGION_MATCH_BONUS;
     }
     if (normalizedEq === 'bilanciere') {
-      score -= 3;
+      score -= CLINICAL_SCORE_SPINE_BARBELL_PENALTY;
     }
   }
 
   if (categories.has('sistemiche') || categories.has('reumatologiche') || categories.has('neurologiche')) {
     if (exercise.type === 'Multiarticolare' && exercise.level !== 'Avanzato') {
-      score += 2;
+      score += CLINICAL_SCORE_SYSTEMIC_COMPOUND_BONUS;
     }
   }
 
   // Bilanciamento leggero tra giorni della settimana (alternanza upper / lower / core)
-  const dayMod = (dayIndex - 1) % 3;
+  const dayMod = (dayIndex - 1) % CLINICAL_DAY_SPLIT_CYCLE;
   const isLower =
     muscleText.includes('quadricipit') ||
     muscleText.includes('vasto') ||
@@ -395,11 +409,11 @@ function scoreClinicalExerciseCandidate(
     muscleText.includes('obliqui');
 
   if (dayMod === 0 && !isLower && !isCore) {
-    score += 2;
+    score += CLINICAL_SCORE_DAY_SPLIT_BONUS;
   } else if (dayMod === 1 && isLower) {
-    score += 2;
+    score += CLINICAL_SCORE_DAY_SPLIT_BONUS;
   } else if (dayMod === 2 && isCore) {
-    score += 2;
+    score += CLINICAL_SCORE_DAY_SPLIT_BONUS;
   }
 
   return score;

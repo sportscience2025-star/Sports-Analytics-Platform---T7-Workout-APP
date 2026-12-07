@@ -17,6 +17,7 @@ import {
   estimate1RM,
   analyzeLoadVelocity,
   generateVBTProgression,
+  generateBryanMannVBTTable,
   calculateForce,
   calculatePower,
   calculateRSI,
@@ -53,6 +54,7 @@ import {
   convertContactTimeMsToSec,
 } from '../src/physics/test-registry.ts';
 import { parseJumpCSV } from '../src/physics/pap-benchmark-data.ts';
+import { evaluatePAPCoachState } from '../src/physics/pap-coach-engine.ts';
 
 const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 const FLOAT_TOLERANCE = 1e-4;
@@ -387,5 +389,115 @@ const mbNegAngle = calculateMedicineBallThrow({ mass: 3.0, distance: 10.0, relea
 assert.strictEqual(mbNegAngle.valid, true);
 assert.ok(Number.isFinite(mbNegAngle.exitVelocity) && mbNegAngle.exitVelocity > 0);
 assert.ok(mbNegAngle.trajectory.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
+
+// ----------------------------------------------------------------------------
+// 7. BRYAN MANN VBT TABLE EDGE CASES & PAP COACH ENGINE
+// ----------------------------------------------------------------------------
+console.log('[7/7] Testing generateBryanMannVBTTable edge cases & evaluatePAPCoachState...');
+
+assert.deepStrictEqual(generateBryanMannVBTTable(0, linReg, 'Squat'), []);
+assert.deepStrictEqual(generateBryanMannVBTTable(-50, linReg, 'Squat'), []);
+assert.deepStrictEqual(generateBryanMannVBTTable(NaN, linReg, 'Squat'), []);
+assert.deepStrictEqual(generateBryanMannVBTTable(Infinity, linReg, 'Squat'), []);
+assert.deepStrictEqual(generateBryanMannVBTTable(160, null, 'Squat'), []);
+assert.deepStrictEqual(generateBryanMannVBTTable(160, undefined, 'Squat'), []);
+
+const steepNegativeRegression = {
+  ...linReg,
+  predictVelocity: (loadKg: number): number => 1.5 - 0.02 * loadKg,
+};
+const steepTable = generateBryanMannVBTTable(160, steepNegativeRegression, 'Squat');
+assert.strictEqual(steepTable.length, 5);
+assert.ok(
+  steepTable.every(
+    (row) =>
+      Number.isFinite(row.velocity) &&
+      row.velocity >= 0 &&
+      Number.isFinite(row.forceN) &&
+      Number.isFinite(row.powerW) &&
+      row.powerW >= 0
+  ),
+  'generateBryanMannVBTTable con pendenza negativa ripida non deve produrre NaN o velocita negative'
+);
+
+const zeroSlopeRegression = {
+  ...linReg,
+  predictVelocity: (): number => 0.85,
+};
+const benchTable = generateBryanMannVBTTable(120, zeroSlopeRegression, 'Panca Piana');
+assert.strictEqual(benchTable.length, 5);
+assert.strictEqual(benchTable[0].targetVelocity, '<0.35 m/s');
+const squatTable = generateBryanMannVBTTable(120, zeroSlopeRegression, 'Squat');
+assert.strictEqual(squatTable[0].targetVelocity, '<0.50 m/s');
+
+// PAP Coach Engine: Potenziamento Reale, Fatica Reale (stiffness), Invariato (NaN/0)
+const coachPotentiation = evaluatePAPCoachState({
+  tTest: {
+    tStat: 8.5,
+    df: 3,
+    pValue: 0.002,
+    isSignificant: true,
+    meanDiff: 3.1,
+    meanDifference: 3.1,
+    sdDiff: 0.5,
+    cohenD: 2.1,
+    mdc95: 1.2,
+  },
+  meanPreHeightCm: 38.0,
+  meanPostHeightCm: 41.1,
+  athleteAge: 24,
+  bodyMassKg: 78,
+});
+assert.strictEqual(coachPotentiation.diagnosis, 'POTENZIAMENTO_REALE');
+assert.strictEqual(coachPotentiation.fatigueType, 'NESSUNA_FATICA');
+
+const coachStiffnessFatigue = evaluatePAPCoachState({
+  tTest: {
+    tStat: -4.2,
+    df: 4,
+    pValue: 0.01,
+    isSignificant: true,
+    meanDiff: -2.4,
+    meanDifference: -2.4,
+    sdDiff: 0.8,
+    cohenD: -1.4,
+    mdc95: 1.5,
+  },
+  rsiDecomposition: {
+    deltaRsiPct: -8.0,
+    deltaTcPct: 6.5,
+    deltaHeightPct: -2.0,
+    mechanism: 'Fatica da stiffness',
+    interpretation: 'Allungamento tempo di contatto',
+    stiffnessDeficitPct: 6.5,
+    contractileFatiguePct: 2.0,
+  },
+  meanPreHeightCm: 40.0,
+  meanPostHeightCm: 37.6,
+  athleteAge: 32,
+  bodyMassKg: 88,
+});
+assert.strictEqual(coachStiffnessFatigue.diagnosis, 'FATICA_REALE');
+assert.strictEqual(coachStiffnessFatigue.fatigueType, 'FATICA_REATTIVA_STIFFNESS');
+
+const coachNoiseNan = evaluatePAPCoachState({
+  tTest: {
+    tStat: 0,
+    df: 0,
+    pValue: NaN,
+    isSignificant: false,
+    meanDiff: NaN,
+    meanDifference: NaN,
+    sdDiff: NaN,
+    cohenD: NaN,
+  },
+  meanPreHeightCm: 0,
+  meanPostHeightCm: NaN,
+});
+assert.strictEqual(coachNoiseNan.diagnosis, 'INVARIATO_RUMORE');
+assert.ok(
+  Number.isFinite(coachNoiseNan.optimalRecoveryMinutes[0]) &&
+    Number.isFinite(coachNoiseNan.optimalRecoveryMinutes[1])
+);
 
 console.log('ALL PHYSICS & SI METROLOGY TESTS PASSED.');

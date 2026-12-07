@@ -273,6 +273,18 @@ function testBuildPrintDossierHtmlXss(): void {
     html.includes(ESCAPED_QUOTES_AMP),
     'Escaped quotes and ampersand payload should be preserved as inert text'
   );
+
+  // Regressione prefisso duplicato: phase.name gia prefissato "Fase 1: ..." non deve produrre "Fase 1: Fase 1:"
+  const prefixedFixture = createXssFixtureProgram();
+  prefixedFixture.phases[0].name = 'Fase 1: Accumulo Base';
+  const prefixedHtml = buildPrintDossierHtml(prefixedFixture);
+  assert.ok(prefixedHtml.includes('Fase 1: Accumulo Base'), 'Expected normalized phase title in summary table');
+  assert.ok(prefixedHtml.includes('FASE 1: ACCUMULO BASE'), 'Expected normalized phase title in phase banner');
+  assert.strictEqual(
+    /fase\s+1\s*:\s*fase\s+1\s*:/i.test(prefixedHtml),
+    false,
+    'Output HTML must not duplicate "Fase 1: Fase 1:" prefix'
+  );
 }
 
 /**

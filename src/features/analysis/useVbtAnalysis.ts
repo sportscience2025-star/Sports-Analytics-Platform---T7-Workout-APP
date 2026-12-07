@@ -13,6 +13,7 @@ import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import { useBle } from '../../hooks/useBle';
 import { useEngineApi } from '../../services/api/useEngineApi';
+import { parseMeasurementFile } from '../../parser';
 import type { EngineExecutionSource, VbtAnalysisResponse } from '../../services/api/contracts';
 import type { Athlete } from '../../types/athlete';
 import type {
@@ -42,6 +43,96 @@ const MAX_BLE_POINTS_WINDOW = 24;
 const DECIMAL_1_FACTOR = 10;
 const DECIMAL_2_FACTOR = 100;
 const DECIMAL_3_FACTOR = 1000;
+const MIN_ATHLETE_FILENAME_LEN = 3;
+const GENERIC_PARSER_ATHLETE = 'Atleta';
+const UNKNOWN_PARSER_LABEL = 'Sconosciuto';
+
+/**
+ * Estrae una rappresentazione testuale pulita da una cella ExcelJS senza usare `any`.
+ *
+ * @param cellValue - Valore tipizzato della cella ExcelJS
+ * @returns Stringa pronta per serializzazione tabellare
+ */
+function formatExcelCellValue(cellValue: ExcelJS.CellValue): string {
+  if (cellValue === null || cellValue === undefined) {
+    return '';
+  }
+  if (typeof cellValue === 'number' || typeof cellValue === 'string' || typeof cellValue === 'boolean') {
+    return String(cellValue).trim();
+  }
+  if (cellValue instanceof Date) {
+    return cellValue.toISOString();
+  }
+  if (typeof cellValue === 'object') {
+    if ('result' in cellValue && cellValue.result !== undefined && cellValue.result !== null) {
+      return String(cellValue.result).trim();
+    }
+    if ('richText' in cellValue && Array.isArray(cellValue.richText)) {
+      return cellValue.richText.map((part) => part.text).join('').trim();
+    }
+    if ('text' in cellValue && typeof cellValue.text === 'string') {
+      return cellValue.text.trim();
+    }
+  }
+  return '';
+}
+
+/**
+ * Serializza un foglio ExcelJS in stringa TSV compatibile con `parseMeasurementFile`.
+ *
+ * @param worksheet - Primo foglio di lavoro Excel carico in memoria
+ * @returns Testo delimitato da tabulazioni (TSV)
+ */
+function serializeWorksheetToTsv(worksheet: ExcelJS.Worksheet): string {
+  const lines: string[] = [];
+  worksheet.eachRow((row) => {
+    const cells: string[] = [];
+    const colCount = row.cellCount;
+    for (let colIdx = 1; colIdx <= colCount; colIdx++) {
+      cells.push(formatExcelCellValue(row.getCell(colIdx).value).replace(/[\t\r\n]+/g, ' '));
+    }
+    if (cells.some((c) => c.length > 0)) {
+      lines.push(cells.join('\t'));
+    }
+  });
+  return lines.join('\n');
+}
+
+/**
+ * Esegue il parsing di fallback su file delimitati privi di riga d'intestazione
+ * leggendo le prime due colonne come Carico (kg) e Velocita (m/s).
+ *
+ * @param text - Testo delimitato CSV/TSV grezzo
+ * @returns Lista di punti Carico-Velocita entro i limiti fisiologici VBT
+ */
+function parseHeaderlessLoadVelocityFallback(text: string): LoadVelocityPoint[] {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+  if (lines.length < MIN_POINTS_OLS) {
+    return [];
+  }
+  const delimiter = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
+  const points: LoadVelocityPoint[] = [];
+
+  for (const line of lines) {
+    const cols = line.split(delimiter).map((col) => col.trim().replace(/"/g, ''));
+    if (cols.length < 2) {
+      continue;
+    }
+    const loadVal = parseFloat(cols[0].replace(',', '.'));
+    const velocityVal = parseFloat(cols[1].replace(',', '.'));
+    if (
+      !Number.isNaN(loadVal) &&
+      !Number.isNaN(velocityVal) &&
+      loadVal > 0 &&
+      loadVal <= MAX_LOAD_KG &&
+      velocityVal > MIN_VELOCITY_MPS &&
+      velocityVal <= MAX_VELOCITY_MPS
+    ) {
+      points.push({ load: loadVal, velocity: velocityVal });
+    }
+  }
+  return points;
+}
 
 export interface VbtExercisePreset {
   name: string;
@@ -395,7 +486,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     async (file: File): Promise<{ success: boolean; message: string; count?: number }> => {
       try {
         const fileNameLower = file.name.toLowerCase();
-        const extractedPoints: LoadVelocityPoint[] = [];
+        let delimitedText = '';
 
         if (fileNameLower.endsWith('.xlsx') || fileNameLower.endsWith('.xls')) {
           const buffer = await file.arrayBuffer();
@@ -405,100 +496,29 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
           if (!worksheet) {
             return { success: false, message: 'Nessun foglio di lavoro trovato nel file Excel.' };
           }
-
-          let loadColIdx = -1;
-          let velColIdx = -1;
-
-          worksheet.eachRow((row, rowNumber) => {
-            if (rowNumber === 1 || (loadColIdx === -1 && velColIdx === -1)) {
-              row.eachCell((cell, colNumber) => {
-                const text = String(cell.value || '').toLowerCase();
-                if (
-                  text.includes('load') ||
-                  text.includes('carico') ||
-                  text.includes('peso') ||
-                  text.includes('kg')
-                ) {
-                  loadColIdx = colNumber;
-                } else if (
-                  text.includes('vel') ||
-                  text.includes('speed') ||
-                  text.includes('v_mean') ||
-                  text.includes('vmean') ||
-                  text.includes('m/s')
-                ) {
-                  velColIdx = colNumber;
-                }
-              });
-            } else {
-              const loadCell = row.getCell(loadColIdx >= 1 ? loadColIdx : 1).value;
-              const velCell = row.getCell(velColIdx >= 1 ? velColIdx : 2).value;
-              const l =
-                typeof loadCell === 'number'
-                  ? loadCell
-                  : parseFloat(String(loadCell || '').replace(',', '.'));
-              const v =
-                typeof velCell === 'number'
-                  ? velCell
-                  : parseFloat(String(velCell || '').replace(',', '.'));
-              if (
-                !isNaN(l) &&
-                !isNaN(v) &&
-                l > 0 &&
-                l <= MAX_LOAD_KG &&
-                v > MIN_VELOCITY_MPS &&
-                v <= MAX_VELOCITY_MPS
-              ) {
-                extractedPoints.push({ load: l, velocity: v });
-              }
-            }
-          });
+          delimitedText = serializeWorksheetToTsv(worksheet);
         } else {
-          const text = await file.text();
-          const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-          if (lines.length < 2) {
-            return { success: false, message: 'File vuoto o privo di righe dati.' };
-          }
+          delimitedText = await file.text();
+        }
 
-          const delimiter = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
-          const headers = lines[0].split(delimiter).map((h) => h.trim().toLowerCase());
+        if (!delimitedText.trim()) {
+          return { success: false, message: 'File vuoto o privo di righe dati.' };
+        }
 
-          let loadIdx = headers.findIndex(
-            (h) =>
-              h.includes('load') || h.includes('carico') || h.includes('peso') || h.includes('kg')
-          );
-          let velIdx = headers.findIndex(
-            (h) =>
-              h.includes('vel') ||
-              h.includes('speed') ||
-              h.includes('v_mean') ||
-              h.includes('vmean') ||
-              h.includes('m/s')
-          );
+        const parsedResult = parseMeasurementFile(delimitedText, file.name);
+        let extractedPoints = parsedResult.points.filter(
+          (pt) =>
+            Number.isFinite(pt.load) &&
+            Number.isFinite(pt.velocity) &&
+            pt.load > 0 &&
+            pt.load <= MAX_LOAD_KG &&
+            pt.velocity > MIN_VELOCITY_MPS &&
+            pt.velocity <= MAX_VELOCITY_MPS
+        );
 
-          const startRow = loadIdx >= 0 && velIdx >= 0 ? 1 : 0;
-          if (loadIdx < 0 || velIdx < 0) {
-            loadIdx = 0;
-            velIdx = 1;
-          }
-
-          for (let i = startRow; i < lines.length; i++) {
-            const cols = lines[i].split(delimiter).map((c) => c.trim().replace(/"/g, ''));
-            if (cols.length > Math.max(loadIdx, velIdx)) {
-              const l = parseFloat(cols[loadIdx].replace(',', '.'));
-              const v = parseFloat(cols[velIdx].replace(',', '.'));
-              if (
-                !isNaN(l) &&
-                !isNaN(v) &&
-                l > 0 &&
-                l <= MAX_LOAD_KG &&
-                v > MIN_VELOCITY_MPS &&
-                v <= MAX_VELOCITY_MPS
-              ) {
-                extractedPoints.push({ load: l, velocity: v });
-              }
-            }
-          }
+        // Ripiega sul parser senza intestazione per file a 2 colonne numeriche pure
+        if (extractedPoints.length < MIN_POINTS_OLS) {
+          extractedPoints = parseHeaderlessLoadVelocityFallback(delimitedText);
         }
 
         if (extractedPoints.length < MIN_POINTS_OLS) {
@@ -512,17 +532,30 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
         extractedPoints.sort((a, b) => a.load - b.load);
         setPoints(extractedPoints);
 
-        if (fileNameLower.includes('squat')) {
+        const resolvedExLower = parsedResult.exerciseName.toLowerCase();
+        if (
+          parsedResult.exerciseName !== UNKNOWN_PARSER_LABEL &&
+          EXERCISE_PRESETS.some((preset) => preset.name === parsedResult.exerciseName)
+        ) {
+          setExerciseName(parsedResult.exerciseName);
+        } else if (resolvedExLower === 'stacco' || fileNameLower.includes('stacco') || fileNameLower.includes('deadlift')) {
+          setExerciseName('Stacco da Terra');
+        } else if (fileNameLower.includes('squat')) {
           setExerciseName('Squat');
         } else if (fileNameLower.includes('panca') || fileNameLower.includes('bench')) {
           setExerciseName('Panca Piana');
-        } else if (fileNameLower.includes('stacco') || fileNameLower.includes('deadlift')) {
-          setExerciseName('Stacco da Terra');
         }
 
         const cleanFileName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
         if (
-          cleanFileName.length > 3 &&
+          parsedResult.athleteName &&
+          parsedResult.athleteName !== GENERIC_PARSER_ATHLETE &&
+          !parsedResult.athleteName.toLowerCase().includes('data') &&
+          !parsedResult.athleteName.toLowerCase().includes('test')
+        ) {
+          setAthleteName(parsedResult.athleteName);
+        } else if (
+          cleanFileName.length > MIN_ATHLETE_FILENAME_LEN &&
           !cleanFileName.toLowerCase().includes('data') &&
           !cleanFileName.toLowerCase().includes('test')
         ) {

@@ -33,6 +33,7 @@ export interface ManualInputFormProps {
 }
 
 const MVT_STEP = 0.05;
+const MIN_TOUCH_TARGET_PX = '44px';
 
 /**
  * Componente form di input e configurazione per il cruscotto VBT.
@@ -303,14 +304,15 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
             >
               <button
                 type="button"
+                aria-label="Diminuisci soglia MVT"
                 onClick={() => onMvtStep(-MVT_STEP)}
                 style={{
                   background: '#1e293b',
                   color: '#f1f5f9',
                   border: 'none',
                   borderRadius: '0.25rem',
-                  width: '28px',
-                  height: '28px',
+                  minWidth: MIN_TOUCH_TARGET_PX,
+                  minHeight: MIN_TOUCH_TARGET_PX,
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'flex',
@@ -333,14 +335,15 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               </span>
               <button
                 type="button"
+                aria-label="Aumenta soglia MVT"
                 onClick={() => onMvtStep(MVT_STEP)}
                 style={{
                   background: '#1e293b',
                   color: '#f1f5f9',
                   border: 'none',
                   borderRadius: '0.25rem',
-                  width: '28px',
-                  height: '28px',
+                  minWidth: MIN_TOUCH_TARGET_PX,
+                  minHeight: MIN_TOUCH_TARGET_PX,
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'flex',
@@ -457,7 +460,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1' }}>
                 Punti Carico-Velocità ({points.length})
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={onLoadDemo}
@@ -468,6 +471,12 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                     fontSize: '0.75rem',
                     cursor: 'pointer',
                     textDecoration: 'underline',
+                    minWidth: MIN_TOUCH_TARGET_PX,
+                    minHeight: MIN_TOUCH_TARGET_PX,
+                    padding: '0 0.5rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   Carica Dati Demo
@@ -482,6 +491,12 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                     fontSize: '0.75rem',
                     cursor: 'pointer',
                     textDecoration: 'underline',
+                    minWidth: MIN_TOUCH_TARGET_PX,
+                    minHeight: MIN_TOUCH_TARGET_PX,
+                    padding: '0 0.5rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   Svuota
@@ -524,6 +539,12 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                             color: '#f87171',
                             cursor: 'pointer',
                             fontSize: '0.75rem',
+                            minWidth: MIN_TOUCH_TARGET_PX,
+                            minHeight: MIN_TOUCH_TARGET_PX,
+                            padding: '0 0.5rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                           }}
                         >
                           Elimina

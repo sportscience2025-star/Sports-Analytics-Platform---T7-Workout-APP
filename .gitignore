@@ -28,6 +28,19 @@ scratch/
 # Ensure critical architecture and agent sync files are explicitly tracked
 !.agents/
 .agents/teamwork/
+# Ephemeral subagent run logs inside .agents/ (keep rules, skills, mcp_config, project docs)
+.agents/auditor_*/
+.agents/challenger_*/
+.agents/e2e_test_writer/
+.agents/explorer_*/
+.agents/m1_*/
+.agents/orchestrator*/
+.agents/reviewer_*/
+.agents/sentinel/
+.agents/spec_miner_survey/
+.agents/teamwork_preview_*/
+.agents/victory_auditor*/
+.agents/worker_*/
 !.vscode/extensions.json
 !architecture-blueprint/
 

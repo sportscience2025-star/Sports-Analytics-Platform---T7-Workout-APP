@@ -521,6 +521,7 @@ export const RagView: React.FC = () => {
         >
           <div
             ref={infoDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby={infoTitleId}
