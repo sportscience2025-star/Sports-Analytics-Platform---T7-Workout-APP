@@ -28,6 +28,7 @@ import {
   type AuthTokenProvider,
   type ClubTenantIdProvider,
   type FetchLike,
+  type UnauthorizedRefreshHandler,
 } from './http-engine-adapter';
 import { mapHttpStatusToGatewayError } from './contracts';
 
@@ -81,6 +82,7 @@ export interface EngineClientFactoryOptions {
   readonly apiBaseUrl?: string;
   readonly getAuthToken?: AuthTokenProvider;
   readonly getClubTenantId?: ClubTenantIdProvider;
+  readonly onUnauthorized?: UnauthorizedRefreshHandler;
   readonly timeoutMs?: number;
   readonly fetchFn?: FetchLike;
 }
@@ -157,6 +159,7 @@ export function createEngineClient(
       baseUrl: resolvedBaseUrl,
       getAuthToken: options.getAuthToken,
       getClubTenantId: options.getClubTenantId,
+      onUnauthorized: options.onUnauthorized,
       timeoutMs: options.timeoutMs,
       fetchFn: options.fetchFn,
     });

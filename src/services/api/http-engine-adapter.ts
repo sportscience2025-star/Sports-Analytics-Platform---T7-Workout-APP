@@ -22,6 +22,7 @@ import {
   ENDPOINT_RAG_QUERY,
   ENDPOINT_VBT_CALCULATE_PROFILE,
   EXECUTION_SOURCE_CLOUD,
+  HTTP_STATUS_UNAUTHORIZED,
   mapHttpStatusToGatewayError,
   type ClinicalRiskRequest,
   type ClinicalRiskResponse,
@@ -74,11 +75,15 @@ export type AuthTokenProvider = () => string | null | undefined | Promise<string
 /** Funzione fornitrice dell'identificativo tenant Club (Silo 2) */
 export type ClubTenantIdProvider = () => string | null | undefined;
 
+/** Handler invocato su HTTP 401 Unauthorized per ottenere un nuovo accessToken JWT tramite silent refresh */
+export type UnauthorizedRefreshHandler = () => Promise<string | null | undefined>;
+
 /** Parametri di configurazione per HttpEngineAdapter */
 export interface HttpEngineAdapterConfig {
   readonly baseUrl: string;
   readonly getAuthToken?: AuthTokenProvider;
   readonly getClubTenantId?: ClubTenantIdProvider;
+  readonly onUnauthorized?: UnauthorizedRefreshHandler;
   readonly timeoutMs?: number;
   readonly fetchFn?: FetchLike;
 }
@@ -154,6 +159,7 @@ export class HttpEngineAdapter implements T7EngineAdapter {
   private readonly baseUrl: string;
   private readonly getAuthToken?: AuthTokenProvider;
   private readonly getClubTenantId?: ClubTenantIdProvider;
+  private readonly onUnauthorized?: UnauthorizedRefreshHandler;
   private readonly timeoutMs: number;
   private readonly fetchFn: FetchLike;
 
@@ -171,6 +177,7 @@ export class HttpEngineAdapter implements T7EngineAdapter {
     this.baseUrl = normalizedBaseUrl;
     this.getAuthToken = config.getAuthToken;
     this.getClubTenantId = config.getClubTenantId;
+    this.onUnauthorized = config.onUnauthorized;
     this.timeoutMs =
       config.timeoutMs !== undefined && Number.isFinite(config.timeoutMs) && config.timeoutMs > 0
         ? Math.floor(config.timeoutMs)
@@ -304,63 +311,35 @@ export class HttpEngineAdapter implements T7EngineAdapter {
   }
 
   /**
-   * Esegue una richiesta HTTP POST tipizzata con AbortController timeout e mappatura errori ApiGatewayError.
+   * Esegue una singola chiamata fetch POST con AbortController timeout dedicato e normalizzazione errori di trasporto.
    *
-   * @param endpoint - Percorso relativo dell'endpoint API
-   * @param payload - Corpo JSON serializzabile della richiesta
-   * @param siloPartition - Partizione Silo opzionale da propagare nell'header
-   * @returns Envelope EngineApiResponse con payload deserializzato
+   * @param url - URL assoluto dell'endpoint
+   * @param headers - Header HTTP della richiesta
+   * @param serializedBody - Payload JSON serializzato
+   * @param requestId - Identificatore univoco della richiesta
+   * @param endpoint - Percorso relativo dell'endpoint per i metadati errore
+   * @returns Risposta HTTP grezza del server
    */
-  private async postJson<TReq, TRes>(
-    endpoint: string,
-    payload: TReq,
-    siloPartition?: DataSiloPartition
-  ): Promise<EngineApiResponse<TRes>> {
-    const startedAtMs = nowMs();
-    const requestId = generateUuidV4();
-    const idempotencyKey = generateUuidV4();
-    const url = buildEndpointUrl(this.baseUrl, endpoint);
-    const headers = await this.buildRequestHeaders(requestId, idempotencyKey, siloPartition);
-
+  private async executeFetchWithTimeout(
+    url: string,
+    headers: Record<string, string>,
+    serializedBody: string,
+    requestId: string,
+    endpoint: string
+  ): Promise<Response> {
     const controller = new AbortController();
     const timeoutHandle = setTimeout(() => {
       controller.abort();
     }, this.timeoutMs);
 
     try {
-      const response = await this.fetchFn(url, {
+      return await this.fetchFn(url, {
         method: HTTP_METHOD_POST,
         headers,
-        body: JSON.stringify(payload),
+        body: serializedBody,
         signal: controller.signal,
       });
-
-      if (!response.ok) {
-        const mapped = mapHttpStatusToGatewayError(response.status);
-        const errorBody = await extractErrorPayload(response);
-        throw new ApiGatewayError({
-          code: mapped.code,
-          status: response.status,
-          message: errorBody.message ?? mapped.defaultMessage,
-          retryable: mapped.retryable,
-          requestId,
-          endpoint,
-          details: errorBody.details,
-        });
-      }
-
-      const data = (await response.json()) as TRes;
-      return {
-        data,
-        executionSource: EXECUTION_SOURCE_CLOUD,
-        latencyMs: computeElapsedLatencyMs(startedAtMs),
-        requestId,
-      };
     } catch (error: unknown) {
-      if (error instanceof ApiGatewayError) {
-        throw error;
-      }
-
       if (isAbortOrTimeoutError(error, controller.signal.aborted)) {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_TIMEOUT,
@@ -388,5 +367,75 @@ export class HttpEngineAdapter implements T7EngineAdapter {
     } finally {
       clearTimeout(timeoutHandle);
     }
+  }
+
+  /**
+   * Esegue una richiesta HTTP POST tipizzata con AbortController timeout, silent refresh & single-retry
+   * su HTTP 401 Unauthorized (F-01) e mappatura errori ApiGatewayError.
+   *
+   * @param endpoint - Percorso relativo dell'endpoint API
+   * @param payload - Corpo JSON serializzabile della richiesta
+   * @param siloPartition - Partizione Silo opzionale da propagare nell'header
+   * @returns Envelope EngineApiResponse con payload deserializzato
+   */
+  private async postJson<TReq, TRes>(
+    endpoint: string,
+    payload: TReq,
+    siloPartition?: DataSiloPartition
+  ): Promise<EngineApiResponse<TRes>> {
+    const startedAtMs = nowMs();
+    const requestId = generateUuidV4();
+    const idempotencyKey = generateUuidV4();
+    const url = buildEndpointUrl(this.baseUrl, endpoint);
+    const headers = await this.buildRequestHeaders(requestId, idempotencyKey, siloPartition);
+    const serializedBody = JSON.stringify(payload);
+
+    let response = await this.executeFetchWithTimeout(
+      url,
+      headers,
+      serializedBody,
+      requestId,
+      endpoint
+    );
+
+    // Su 401 Unauthorized esegue al massimo un retry dopo silent refresh tramite onUnauthorized (F-01)
+    if (response.status === HTTP_STATUS_UNAUTHORIZED && this.onUnauthorized) {
+      const refreshedToken = await this.onUnauthorized();
+      if (typeof refreshedToken === 'string' && refreshedToken.trim().length > 0) {
+        const retryHeaders: Record<string, string> = {
+          ...headers,
+          [HEADER_AUTHORIZATION]: `${AUTH_SCHEME_BEARER} ${refreshedToken.trim()}`,
+        };
+        response = await this.executeFetchWithTimeout(
+          url,
+          retryHeaders,
+          serializedBody,
+          requestId,
+          endpoint
+        );
+      }
+    }
+
+    if (!response.ok) {
+      const mapped = mapHttpStatusToGatewayError(response.status);
+      const errorBody = await extractErrorPayload(response);
+      throw new ApiGatewayError({
+        code: mapped.code,
+        status: response.status,
+        message: errorBody.message ?? mapped.defaultMessage,
+        retryable: mapped.retryable,
+        requestId,
+        endpoint,
+        details: errorBody.details,
+      });
+    }
+
+    const data = (await response.json()) as TRes;
+    return {
+      data,
+      executionSource: EXECUTION_SOURCE_CLOUD,
+      latencyMs: computeElapsedLatencyMs(startedAtMs),
+      requestId,
+    };
   }
 }

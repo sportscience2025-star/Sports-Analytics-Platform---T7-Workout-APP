@@ -9,18 +9,18 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import {
   DataSiloPartition,
-  SILO1_CONSUMER,
-  SILO1_PRO,
-  SILO2_CLUB_BUNKER,
-  SILO3_RESEARCH,
   TIER_LEVEL_CONSUMER,
-  TIER_LEVEL_ELITE,
-  TIER_LEVEL_PRO,
   TierLevel,
   UserRole
 } from '../types/tier';
 import { athleteScopedStorage } from '../services/storage/athlete-scoped-storage';
-import { canHoldClinicalLicense, resolveDefaultSimulatorEnabled } from './TierContext';
+import {
+  canHoldClinicalLicense,
+  isValidRole,
+  isValidTier,
+  resolveDataSilo,
+  resolveDefaultSimulatorEnabled
+} from '../utils/rbac-policy';
 
 // ============================================================================
 // COSTANTI DI CONFIGURAZIONE AUTH & JWT (REGOLA 02)
@@ -32,12 +32,15 @@ export const AUTH_ENDPOINT_LOGIN = '/api/v1/auth/login';
 export const AUTH_ENDPOINT_REGISTER = '/api/v1/auth/register';
 export const AUTH_ENDPOINT_REFRESH = '/api/v1/auth/refresh';
 export const AUTH_ENDPOINT_LOGOUT = '/api/v1/auth/logout';
+export const AUTH_ENDPOINT_CLUB_INVITE = '/api/v1/auth/club-invite';
 export const HTTP_STATUS_UNAUTHORIZED = 401;
 
 const DEFAULT_TENANT_ID = 'tenant_consumer_default';
 const DEFAULT_USER_EMAIL = 'atleta@t7workout.local';
 const DEFAULT_DISPLAY_NAME = 'Marco Rossi';
 const AUTH_ERROR_OUTSIDE_PROVIDER = 'useAuth deve essere utilizzato dentro un AuthProvider.';
+const AUTH_ERROR_INVALID_SESSION = 'Risposta di sessione dal server non valida o incompleta.';
+const AUTH_ERROR_SESSION_EXPIRED = 'Sessione scaduta: effettuare nuovamente il login.';
 
 // ============================================================================
 // INTERFACCE DI SESSIONE & CLAIM JWT
@@ -99,24 +102,49 @@ export interface AuthContextValue {
 
 /**
  * Risolve la partizione Silo deterministica dai claim di tier e ruolo (ADR-02).
- * @param tier Livello di abbonamento dell'utente
- * @param role Ruolo RBAC assegnato
- * @returns Partizione Silo di appartenenza
+ * Alias del modulo foglia `resolveDataSilo` per evitare duplicazione (F-08).
  */
-export function resolveSiloFromClaims(tier: TierLevel, role: UserRole): DataSiloPartition {
-  if (tier === TIER_LEVEL_ELITE) {
-    if (role === 'researcher') {
-      return SILO3_RESEARCH;
-    }
-    if (role === 'athlete') {
-      return SILO1_CONSUMER;
-    }
-    return SILO2_CLUB_BUNKER;
+export const resolveSiloFromClaims = resolveDataSilo;
+
+/**
+ * Type guard runtime per verificare la validita strutturale di una risposta JSON AuthSession dal BFF (F-09).
+ *
+ * @param value - Payload sconosciuto deserializzato da JSON
+ * @returns true se il payload rispetta integralmente il contratto AuthSession e JwtClaims
+ */
+export function isValidAuthSession(value: unknown): value is AuthSession {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
   }
-  if (tier === TIER_LEVEL_PRO) {
-    return SILO1_PRO;
+  const candidate = value as Record<string, unknown>;
+  if (typeof candidate.accessToken !== 'string' || candidate.accessToken.trim().length === 0) {
+    return false;
   }
-  return SILO1_CONSUMER;
+  if (candidate.refreshToken !== undefined && typeof candidate.refreshToken !== 'string') {
+    return false;
+  }
+  const rawClaims = candidate.claims;
+  if (typeof rawClaims !== 'object' || rawClaims === null || Array.isArray(rawClaims)) {
+    return false;
+  }
+  const claims = rawClaims as Record<string, unknown>;
+  return (
+    typeof claims.sub === 'string' &&
+    claims.sub.trim().length > 0 &&
+    typeof claims.email === 'string' &&
+    claims.email.trim().length > 0 &&
+    typeof claims.displayName === 'string' &&
+    isValidTier(claims.tier) &&
+    isValidRole(claims.role) &&
+    typeof claims.hasClinicalLicense === 'boolean' &&
+    typeof claims.tenantId === 'string' &&
+    typeof claims.siloPartition === 'string' &&
+    claims.siloPartition.trim().length > 0 &&
+    typeof claims.issuedAtMs === 'number' &&
+    Number.isFinite(claims.issuedAtMs) &&
+    typeof claims.expiresAtMs === 'number' &&
+    Number.isFinite(claims.expiresAtMs)
+  );
 }
 
 /**
@@ -197,7 +225,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const lastSubjectRef = useRef<string | null>(initialSession?.claims.sub ?? null);
+  const inFlightRefreshRef = useRef<Promise<AuthSession | null> | null>(null);
 
+  /**
+   * Svuota IndexedDB e cache di sessione quando cambia il soggetto autenticato (`sub`) tra due login/refresh.
+   *
+   * @param nextSub - Identificativo `sub` della nuova sessione (o `null` al logout)
+   */
   const purgeIfSubjectChanged = useCallback(async (nextSub: string | null): Promise<void> => {
     if (lastSubjectRef.current && lastSubjectRef.current !== nextSub) {
       await athleteScopedStorage.purgeSessionStorage();
@@ -205,6 +239,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     lastSubjectRef.current = nextSub;
   }, []);
 
+  /**
+   * Esegue il login utente: in modalita dev usa sessione simulata, in produzione invia al BFF
+   * esclusivamente email e password (stripping di tutti i campi di privilegio client-side, F-04).
+   *
+   * @param credentials - Credenziali di accesso utente
+   * @returns Nuova AuthSession validata
+   */
   const login = useCallback(async (credentials: LoginCredentials): Promise<AuthSession> => {
     setAuthError(null);
     const email = credentials.email.trim() || DEFAULT_USER_EMAIL;
@@ -226,22 +267,38 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       return nextSession;
     }
 
+    const prodLoginPayload = {
+      email,
+      ...(credentials.password !== undefined ? { password: credentials.password } : {})
+    };
+
     const response = await fetch(AUTH_ENDPOINT_LOGIN, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(credentials)
+      body: JSON.stringify(prodLoginPayload)
     });
     if (!response.ok) {
       const msg = `Autenticazione fallita (HTTP ${response.status}).`;
       setAuthError(msg);
       throw new Error(msg);
     }
-    const nextSession = (await response.json()) as AuthSession;
-    await purgeIfSubjectChanged(nextSession.claims.sub);
-    setSession(nextSession);
-    return nextSession;
+    const rawSession: unknown = await response.json();
+    if (!isValidAuthSession(rawSession)) {
+      setAuthError(AUTH_ERROR_INVALID_SESSION);
+      throw new Error(AUTH_ERROR_INVALID_SESSION);
+    }
+    await purgeIfSubjectChanged(rawSession.claims.sub);
+    setSession(rawSession);
+    return rawSession;
   }, [useLocalSimulation, purgeIfSubjectChanged]);
 
+  /**
+   * Registra un nuovo account: in produzione trasmette al BFF solo email, displayName e companyCode
+   * rimuovendo `tier` e `role` client-side (F-04) e validando la risposta con `isValidAuthSession` (F-09).
+   *
+   * @param payload - Dati anagrafici e codice azienda opzionale
+   * @returns Nuova AuthSession validata
+   */
   const register = useCallback(async (payload: RegisterPayload): Promise<AuthSession> => {
     setAuthError(null);
     if (useLocalSimulation) {
@@ -257,22 +314,37 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       return nextSession;
     }
 
+    const trimmedCompanyCode = payload.companyCode?.trim();
+    const prodRegisterPayload = {
+      email: payload.email.trim(),
+      displayName: payload.displayName.trim(),
+      ...(trimmedCompanyCode ? { companyCode: trimmedCompanyCode } : {})
+    };
+
     const response = await fetch(AUTH_ENDPOINT_REGISTER, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(prodRegisterPayload)
     });
     if (!response.ok) {
       const msg = `Registrazione fallita (HTTP ${response.status}).`;
       setAuthError(msg);
       throw new Error(msg);
     }
-    const nextSession = (await response.json()) as AuthSession;
-    await purgeIfSubjectChanged(nextSession.claims.sub);
-    setSession(nextSession);
-    return nextSession;
+    const rawSession: unknown = await response.json();
+    if (!isValidAuthSession(rawSession)) {
+      setAuthError(AUTH_ERROR_INVALID_SESSION);
+      throw new Error(AUTH_ERROR_INVALID_SESSION);
+    }
+    await purgeIfSubjectChanged(rawSession.claims.sub);
+    setSession(rawSession);
+    return rawSession;
   }, [useLocalSimulation, purgeIfSubjectChanged]);
 
+  /**
+   * Termina la sessione corrente notificando il BFF (in produzione) e svuotando integralmente
+   * tutti i 4 store IndexedDB + cache in-memory per conformita GDPR Art. 9.
+   */
   const logout = useCallback(async (): Promise<void> => {
     setAuthError(null);
     if (!useLocalSimulation && session?.accessToken) {
@@ -290,44 +362,72 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     await athleteScopedStorage.purgeSessionStorage();
   }, [useLocalSimulation, session]);
 
+  /**
+   * Rinnova la sessione JWT con lock single-flight (`inFlightRefreshRef`) per deduplicare
+   * refresh concorrenti su 401/scadenza (F-05) e validazione runtime del payload BFF (F-09).
+   *
+   * @returns Sessione rinnovata oppure `null` in caso di sessione assente o revocata (auto-logout)
+   */
   const refreshSession = useCallback(async (): Promise<AuthSession | null> => {
     if (!session) {
       return null;
     }
-    setIsRefreshing(true);
-    setAuthError(null);
-    try {
-      if (useLocalSimulation) {
-        const refreshed = buildSimulatedAuthSession({
-          email: session.claims.email,
-          displayName: session.claims.displayName,
-          tier: session.claims.tier,
-          role: session.claims.role,
-          hasClinicalLicense: session.claims.hasClinicalLicense,
-          tenantId: session.claims.tenantId
-        });
-        setSession(refreshed);
-        return refreshed;
-      }
-
-      const response = await fetch(AUTH_ENDPOINT_REFRESH, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: session.refreshToken })
-      });
-      if (response.status === HTTP_STATUS_UNAUTHORIZED || !response.ok) {
-        await logout();
-        setAuthError('Sessione scaduta: effettuare nuovamente il login.');
-        return null;
-      }
-      const refreshed = (await response.json()) as AuthSession;
-      setSession(refreshed);
-      return refreshed;
-    } finally {
-      setIsRefreshing(false);
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current;
     }
-  }, [session, useLocalSimulation, logout]);
 
+    const refreshPromise = (async (): Promise<AuthSession | null> => {
+      setIsRefreshing(true);
+      setAuthError(null);
+      try {
+        if (useLocalSimulation) {
+          const refreshed = buildSimulatedAuthSession({
+            email: session.claims.email,
+            displayName: session.claims.displayName,
+            tier: session.claims.tier,
+            role: session.claims.role,
+            hasClinicalLicense: session.claims.hasClinicalLicense,
+            tenantId: session.claims.tenantId
+          });
+          await purgeIfSubjectChanged(refreshed.claims.sub);
+          setSession(refreshed);
+          return refreshed;
+        }
+
+        const response = await fetch(AUTH_ENDPOINT_REFRESH, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: session.refreshToken })
+        });
+        if (response.status === HTTP_STATUS_UNAUTHORIZED || !response.ok) {
+          await logout();
+          setAuthError(AUTH_ERROR_SESSION_EXPIRED);
+          return null;
+        }
+        const rawRefreshed: unknown = await response.json();
+        if (!isValidAuthSession(rawRefreshed)) {
+          await logout();
+          setAuthError(AUTH_ERROR_INVALID_SESSION);
+          return null;
+        }
+        await purgeIfSubjectChanged(rawRefreshed.claims.sub);
+        setSession(rawRefreshed);
+        return rawRefreshed;
+      } finally {
+        setIsRefreshing(false);
+        inFlightRefreshRef.current = null;
+      }
+    })();
+
+    inFlightRefreshRef.current = refreshPromise;
+    return refreshPromise;
+  }, [session, useLocalSimulation, logout, purgeIfSubjectChanged]);
+
+  /**
+   * Restituisce un accessToken JWT valido effettuando un silent refresh se i claim risultano scaduti.
+   *
+   * @returns Token Bearer valido oppure `undefined` se non autenticato
+   */
   const getValidAccessToken = useCallback(async (): Promise<string | undefined> => {
     if (!session) {
       return undefined;

@@ -16,9 +16,11 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { AppModuleId, TierLevel } from './types';
 import { AuthProvider, TierProvider, AthleteProvider, BleProvider } from './context';
+import { useAuth } from './hooks/useAuth';
 import { useTier } from './hooks/useTier';
 import { useAthleteContext } from './hooks/useAthleteContext';
 import { useFavorites } from './hooks/useFavorites';
+import { createEngineClient, EngineApiProvider } from './services/api';
 import {
   GlobalNavigationShell,
   TierUpgradeModal,
@@ -379,15 +381,44 @@ export const T7AppShell: React.FC = () => {
 };
 
 /**
- * Componente radice dell'applicazione T7 Workout PWA con TierProvider globale.
- * @returns Provider Tier globale che incapsula la shell applicativa T7AppShell
+ * Bridge React che collega AuthContext (JWT Bearer, tenant Club e silent refresh su HTTP 401)
+ * all'adapter API esposto tramite EngineApiProvider (F-01 / ADR-01).
+ * @param props Figli React da avvolgere nel contesto API autenticato
+ * @returns EngineApiProvider configurato con i callback auth piu recenti tramite ref
+ */
+const AuthBoundApiProvider: React.FC<{ readonly children: React.ReactNode }> = ({ children }) => {
+  const auth = useAuth();
+  const authRef = useRef(auth);
+  authRef.current = auth;
+
+  const adapter = useMemo(
+    () =>
+      createEngineClient({
+        getAuthToken: () => authRef.current.getValidAccessToken(),
+        getClubTenantId: () => authRef.current.claims?.tenantId,
+        onUnauthorized: async () => {
+          const refreshed = await authRef.current.refreshSession();
+          return refreshed?.accessToken ?? null;
+        }
+      }),
+    []
+  );
+
+  return <EngineApiProvider adapter={adapter}>{children}</EngineApiProvider>;
+};
+
+/**
+ * Componente radice dell'applicazione T7 Workout PWA con AuthProvider, EngineApiProvider e TierProvider globali.
+ * @returns Albero Provider globale che incapsula la shell applicativa T7AppShell
  */
 export const App: React.FC = () => {
   return (
     <AuthProvider>
-      <TierProvider>
-        <T7AppShell />
-      </TierProvider>
+      <AuthBoundApiProvider>
+        <TierProvider>
+          <T7AppShell />
+        </TierProvider>
+      </AuthBoundApiProvider>
     </AuthProvider>
   );
 };

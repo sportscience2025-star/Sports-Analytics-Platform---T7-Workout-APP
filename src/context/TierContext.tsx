@@ -15,12 +15,7 @@ import {
   TIER_LEVEL_CONSUMER,
   TIER_LEVEL_PRO,
   TIER_LEVEL_ELITE,
-  SILO1_CONSUMER,
-  SILO1_PRO,
-  SILO2_CLUB_BUNKER,
-  SILO3_RESEARCH,
   MAX_ATHLETES_TIER1,
-  NUTRITION_PRESCRIPTION_ROLES,
   isClinicalStaff,
   canPrescribeNutrition
 } from '../types/tier';
@@ -29,7 +24,28 @@ import {
   writeStorageSafe,
   removeStorageSafe
 } from '../utils/storage-safe';
+import {
+  VALID_TIER_LEVELS,
+  VALID_USER_ROLES,
+  resolveDefaultSimulatorEnabled,
+  isValidTier,
+  isValidRole,
+  canHoldClinicalLicense,
+  resolveDataSilo,
+  type RuntimeEnvFlags
+} from '../utils/rbac-policy';
 import { useOptionalAuth } from '../hooks/useAuth';
+
+export {
+  VALID_TIER_LEVELS,
+  VALID_USER_ROLES,
+  resolveDefaultSimulatorEnabled,
+  isValidTier,
+  isValidRole,
+  canHoldClinicalLicense,
+  resolveDataSilo
+};
+export type { RuntimeEnvFlags };
 
 // ============================================================================
 // COSTANTI DI CONFIGURAZIONE E CONTROLLO RBAC
@@ -38,28 +54,6 @@ import { useOptionalAuth } from '../hooks/useAuth';
 export const STORAGE_KEY_TIER = 't7_simulated_tier';
 export const STORAGE_KEY_ROLE = 't7_simulated_role';
 export const STORAGE_KEY_CLINICAL_LICENSE = 't7_simulated_clinical_license';
-
-export interface RuntimeEnvFlags {
-  readonly PROD?: boolean;
-}
-
-interface TypedImportMeta extends ImportMeta {
-  readonly env?: RuntimeEnvFlags;
-}
-
-/**
- * Determina in modo sicuro se il simulatore RBAC client-side deve essere abilitato di default.
- * Restituisce `false` nei build di produzione Vite (`import.meta.env.PROD === true`) e `true` in dev/test Node.
- * @param envOverride Eventuale override dei flag ambiente per collaudo deterministico
- * @returns true in sviluppo e test Node, false nei build di produzione Vite
- */
-export function resolveDefaultSimulatorEnabled(envOverride?: RuntimeEnvFlags): boolean {
-  if (envOverride !== undefined) {
-    return envOverride.PROD !== true;
-  }
-  const metaEnv = (import.meta as TypedImportMeta).env;
-  return metaEnv?.PROD !== true;
-}
 
 export const DEFAULT_TIER: TierLevel = TIER_LEVEL_CONSUMER;
 export const DEFAULT_ROLE: UserRole = 'athlete';
@@ -73,26 +67,6 @@ const ROLE_RESEARCHER: UserRole = 'researcher';
 const SERIALIZED_TRUE = 'true';
 const SERIALIZED_FALSE = 'false';
 const CONTEXT_ERROR_MESSAGE = 'useTierContext must be used within a TierProvider';
-
-export const VALID_TIER_LEVELS: readonly TierLevel[] = Object.freeze([
-  TIER_LEVEL_CONSUMER,
-  TIER_LEVEL_PRO,
-  TIER_LEVEL_ELITE
-]);
-
-export const VALID_USER_ROLES: readonly UserRole[] = Object.freeze([
-  'athlete',
-  'head_coach',
-  'sc_coach',
-  'physiotherapist',
-  'team_doctor',
-  'sports_doctor',
-  'clinical_nutritionist',
-  'dietitian',
-  'match_analyst',
-  'researcher',
-  'admin'
-]);
 
 const TIER1_ALLOWED_ROLES: readonly UserRole[] = Object.freeze([ROLE_ATHLETE]);
 const TIER2_ALLOWED_ROLES: readonly UserRole[] = Object.freeze([
@@ -180,30 +154,6 @@ export interface TierProviderProps {
 // ============================================================================
 
 /**
- * Type guard runtime per verificare la validita di un livello Tier.
- * @param value Valore da esaminare
- * @returns true se il valore e un TierLevel valido
- */
-export function isValidTier(value: unknown): value is TierLevel {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  return VALID_TIER_LEVELS.includes(value as TierLevel);
-}
-
-/**
- * Type guard runtime per verificare la validita di un ruolo RBAC utente.
- * @param value Valore da esaminare
- * @returns true se il valore e un UserRole valido
- */
-export function isValidRole(value: unknown): value is UserRole {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  return VALID_USER_ROLES.includes(value as UserRole);
-}
-
-/**
  * Verifica se un ruolo RBAC e consentito all'interno di un determinato livello Tier.
  * @param tier Livello di abbonamento target
  * @param role Ruolo utente da verificare
@@ -225,46 +175,6 @@ export function normalizeRoleForTier(tier: TierLevel, role: UserRole): UserRole 
     return role;
   }
   return DEFAULT_ROLE;
-}
-
-/**
- * Verifica l'idoneita legale a possedere una licenza clinica per prescrizione nutrizionale (Art. 348 c.p.).
- * @param tier Livello di abbonamento attivo
- * @param role Ruolo RBAC dell'utente
- * @returns true solo per Tier >= 2 e professioni sanitarie/nutrizionali abilitate
- */
-export function canHoldClinicalLicense(tier: TierLevel, role: UserRole): boolean {
-  if (tier === TIER_LEVEL_CONSUMER) {
-    return false;
-  }
-  return NUTRITION_PRESCRIPTION_ROLES.includes(role);
-}
-
-/**
- * Risolve la partizione del Silo dati multi-tenant in base a Tier e Ruolo.
- * Conforme ad ADR-02 (3 Silos Stagni):
- * - Tier 1 -> silo1_consumer
- * - Tier 2 -> silo1_pro
- * - Tier 3 staff -> silo2_club_bunker
- * - Tier 3 researcher -> silo3_research
- * @param tier Livello di abbonamento attivo
- * @param role Ruolo RBAC dell'utente
- * @returns Partizione isolata di appartenenza (Silo 1 Consumer/Pro, Silo 2 o Silo 3)
- */
-export function resolveDataSilo(tier: TierLevel, role: UserRole): DataSiloPartition {
-  if (tier === TIER_LEVEL_ELITE) {
-    if (role === ROLE_RESEARCHER) {
-      return SILO3_RESEARCH;
-    }
-    if (role !== ROLE_ATHLETE) {
-      return SILO2_CLUB_BUNKER;
-    }
-    return SILO1_CONSUMER;
-  }
-  if (tier === TIER_LEVEL_PRO) {
-    return SILO1_PRO;
-  }
-  return SILO1_CONSUMER;
 }
 
 /**
@@ -513,16 +423,32 @@ export const TierProvider: React.FC<TierProviderProps> = ({
   const auth = useOptionalAuth();
 
   // In produzione (simulatorEnabled === false), tier/role/licenza derivano in sola lettura dai claim JWT
+  // con fallback stretto al privilegio minimo quando AuthProvider e montato ma non autenticato (F-03)
   const effectiveState = useMemo<TierRbacState>(() => {
-    if (!simulatorEnabled && auth?.claims) {
-      return {
-        tier: auth.claims.tier,
-        role: auth.claims.role,
-        hasClinicalLicense: auth.claims.hasClinicalLicense && canHoldClinicalLicense(auth.claims.tier, auth.claims.role)
-      };
+    if (!simulatorEnabled) {
+      if (auth !== null) {
+        if (!auth.claims) {
+          return {
+            tier: DEFAULT_TIER,
+            role: DEFAULT_ROLE,
+            hasClinicalLicense: DEFAULT_CLINICAL_LICENSE
+          };
+        }
+        const safeTier = isValidTier(auth.claims.tier) ? auth.claims.tier : DEFAULT_TIER;
+        const candidateRole = isValidRole(auth.claims.role) ? auth.claims.role : DEFAULT_ROLE;
+        const safeRole = normalizeRoleForTier(safeTier, candidateRole);
+        const safeLicense =
+          Boolean(auth.claims.hasClinicalLicense) && canHoldClinicalLicense(safeTier, safeRole);
+        return {
+          tier: safeTier,
+          role: safeRole,
+          hasClinicalLicense: safeLicense
+        };
+      }
+      return baselineState;
     }
     return state;
-  }, [simulatorEnabled, auth?.claims, state]);
+  }, [simulatorEnabled, auth, baselineState, state]);
 
   /**
    * Aggiorna il livello Tier simulato applicando il downgrade di ruolo/licenza se necessario.
@@ -647,9 +573,9 @@ export const TierProvider: React.FC<TierProviderProps> = ({
       resetToDefaults
     };
   }, [
-    state.tier,
-    state.role,
-    state.hasClinicalLicense,
+    effectiveState.tier,
+    effectiveState.role,
+    effectiveState.hasClinicalLicense,
     simulatorEnabled,
     permissions,
     maxAthletes,

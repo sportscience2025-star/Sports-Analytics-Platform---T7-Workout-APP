@@ -34,24 +34,29 @@ export const HEADER_FOCUS_OUTLINE = '2px solid #38bdf8';
 export const HEADER_FOCUS_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 export const PROFILE_BUTTON_LABEL = 'Menu profilo e impostazioni utente';
 export const PROFILE_POPOVER_NOTE = 'Impostazioni complete profilo in arrivo.';
+export const DEV_SIMULATOR_DEFAULT_EMAIL = 'coach@t7workout.local';
+export const AUTH_REQUIRED_NOTICE = 'Accesso richiesto per le funzioni avanzate.';
 
 export interface GlobalHeaderProps {
   /** Callback opzionale invocata al click sul pulsante profilo utente. */
   onProfileClick?: () => void;
   /** Stato opzionale di apertura del menu profilo associato per `aria-expanded`. */
   isProfileMenuOpen?: boolean;
+  /** Stato opzionale iniziale del popover di sessione (default false; utile nei test SSR). */
+  defaultSessionPopoverOpen?: boolean;
   /** Ref opzionale inoltrato all'elemento `<header>` per la misura dinamica via ResizeObserver. */
   headerRef?: React.RefObject<HTMLElement>;
 }
 
 /**
  * Barra fissa superiore della Global Navigation Shell con supporto safe-area e wrap mobile.
- * @param props Proprieta della testata (`onProfileClick`, `isProfileMenuOpen`, `headerRef`)
+ * @param props Proprieta della testata (`onProfileClick`, `isProfileMenuOpen`, `defaultSessionPopoverOpen`, `headerRef`)
  * @returns Elemento `<header>` fisso ad alto contrasto con selettore di contesto e stato hardware
  */
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   onProfileClick,
   isProfileMenuOpen,
+  defaultSessionPopoverOpen = false,
   headerRef
 }) => {
   const { tier, role, dataSilo, simulatorEnabled } = useTier();
@@ -69,7 +74,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     containerRef: profileContainerRef,
     triggerRef: profileTriggerRef
   } = useDismissiblePopover({
-    initialOpen: false,
+    initialOpen: defaultSessionPopoverOpen,
     onClose: handleSessionPopoverClose
   });
 
@@ -294,7 +299,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   {auth?.isAuthenticated ? `Autenticato (${auth.claims?.email})` : 'Sessione locale'}
                 </strong>
               </div>
-              {auth && (
+              {auth && (auth.isAuthenticated || simulatorEnabled) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -302,7 +307,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                       void auth.logout();
                     } else if (simulatorEnabled) {
                       void auth.login({
-                        email: 'coach@t7workout.local',
+                        email: DEV_SIMULATOR_DEFAULT_EMAIL,
                         requestedTier: tier,
                         requestedRole: role
                       });
@@ -310,7 +315,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   }}
                   style={{
                     marginTop: '0.25rem',
-                    minHeight: '44px',
+                    minHeight: `${PROFILE_BUTTON_SIZE_PX}px`,
                     width: '100%',
                     borderRadius: '8px',
                     border: '1px solid rgba(56, 189, 248, 0.35)',
@@ -323,6 +328,23 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                 >
                   {auth.isAuthenticated ? 'Disconnetti Sessione' : 'Accedi (Simulatore Dev)'}
                 </button>
+              )}
+              {auth && !auth.isAuthenticated && !simulatorEnabled && (
+                <div
+                  role="status"
+                  style={{
+                    marginTop: '0.25rem',
+                    padding: '0.5rem 0.6rem',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(148, 163, 184, 0.25)',
+                    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                    color: '#cbd5e1',
+                    fontSize: '0.72rem',
+                    lineHeight: 1.4
+                  }}
+                >
+                  {AUTH_REQUIRED_NOTICE}
+                </div>
               )}
               <div style={{ marginTop: '0.35rem', paddingTop: '0.45rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '0.7rem', color: '#94a3b8' }}>
                 {PROFILE_POPOVER_NOTE}

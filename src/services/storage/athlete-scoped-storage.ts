@@ -13,6 +13,9 @@ import { readStorageSafe } from '../../utils/storage-safe';
 import {
   INDEX_FAVORITES_USER_ID,
   STORE_FAVORITES_CACHE,
+  STORE_OFFLINE_QUEUE,
+  STORE_STUDY_NOTES,
+  STORE_WORKOUT_SESSIONS,
 } from './constants';
 import { indexedDBService } from './indexeddb';
 import type { FavoritesCacheRecord, IStorageEngine } from './types';
@@ -162,6 +165,21 @@ function dispatchScopedFavoritesEvent(scope: NormalizedAthleteScope): void {
         },
       })
     );
+  } catch {
+    // Ignora in ambienti privi di CustomEvent DOM completo
+  }
+}
+
+/**
+ * Notifica i consumer browser del purge completo della sessione (logout / cambio utente)
+ * emettendo FAVORITES_UPDATED_EVENT privo di `detail` per forzare il reset di tutti gli hook useFavorites (F-02).
+ */
+function dispatchSessionPurgedFavoritesEvent(): void {
+  if (typeof window === TYPEOF_WINDOW || typeof window.dispatchEvent !== 'function') {
+    return;
+  }
+  try {
+    window.dispatchEvent(new CustomEvent(FAVORITES_UPDATED_EVENT));
   } catch {
     // Ignora in ambienti privi di CustomEvent DOM completo
   }
@@ -675,8 +693,8 @@ export class AthleteScopedStorageService {
   }
 
   /**
-   * Pulisce integralmente cache in-memory e store IndexedDB di sessione al logout o cambio utente.
-   * Garantisce che nessun dato clinico o preferito residuo rimanga accessibile tra sessioni diverse.
+   * Pulisce integralmente cache in-memory e tutti i 4 store IndexedDB canonici al logout o cambio utente,
+   * emettendo FAVORITES_UPDATED_EVENT per azzerare i badge UI montati (F-02 / GDPR Art. 9).
    *
    * @returns Promise risolta al termine della pulizia
    */
@@ -684,7 +702,13 @@ export class AthleteScopedStorageService {
     this.favoritesCache.clear();
     this.customExercisesCache.clear();
     this.kvCache.clear();
-    await this.engine.clear(STORE_FAVORITES_CACHE);
+    await Promise.all([
+      this.engine.clear(STORE_FAVORITES_CACHE),
+      this.engine.clear(STORE_WORKOUT_SESSIONS),
+      this.engine.clear(STORE_STUDY_NOTES),
+      this.engine.clear(STORE_OFFLINE_QUEUE),
+    ]);
+    dispatchSessionPurgedFavoritesEvent();
   }
 }
 
