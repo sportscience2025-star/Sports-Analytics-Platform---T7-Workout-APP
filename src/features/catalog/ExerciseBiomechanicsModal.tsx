@@ -8,9 +8,14 @@
  * - Regola R1: Strict TypeScript, zero any.
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import type { Exercise } from '../../types/exercise';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { Exercise3DViewer } from './Exercise3DViewer';
+import { MuscularHeatmapHUD } from './MuscularHeatmapHUD';
+import { WhyAndFixSection } from './WhyAndFixSection';
+
+export type BiomechanicsModalTab = 'overview' | 'viewer3d' | 'heatmap' | 'whyfix';
 
 export interface ExerciseBiomechanicsModalProps {
   exercise: Exercise | null;
@@ -18,11 +23,20 @@ export interface ExerciseBiomechanicsModalProps {
   onClose: () => void;
   isFavorite?: boolean;
   onToggleFavorite?: (id: string) => void;
+  initialTab?: BiomechanicsModalTab;
 }
 
 const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
 const MODAL_Z_INDEX = 9999;
 const MIN_TOUCH_TARGET_PX = 44;
+
+const BIOMECHANICS_TABS: ReadonlyArray<{ readonly id: BiomechanicsModalTab; readonly label: string }> =
+  Object.freeze([
+    { id: 'overview', label: 'Scheda Tecnica' },
+    { id: 'viewer3d', label: 'Modello 3D / Anatomia' },
+    { id: 'heatmap', label: 'Mappa Muscolare HUD' },
+    { id: 'whyfix', label: 'Why & Fix' },
+  ]);
 
 const QUALITY_COLOR_MAP: Record<string, string> = {
   Forza: '#6366f1',
@@ -50,12 +64,18 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
   onClose,
   isFavorite = false,
   onToggleFavorite,
+  initialTab = 'overview',
 }) => {
+  const [activeTab, setActiveTab] = useState<BiomechanicsModalTab>(initialTab);
   const isDialogActive = Boolean(isOpen && exercise);
   const { dialogRef, titleId } = useModalDialog({
     isOpen: isDialogActive,
     onClose,
   });
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [exercise?.id, initialTab]);
 
   if (!isDialogActive || !exercise) {
     return null;
@@ -259,8 +279,53 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
           </div>
         </div>
 
+        {/* Barra Tab WAI-ARIA per navigazione interna alla scheda */}
+        <div
+          role="tablist"
+          aria-label="Sezioni scheda biomeccanica esercizio"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.4rem',
+            padding: '0.65rem 1.25rem',
+            background: '#0b0e14',
+            borderBottom: '1px solid #1f293d',
+          }}
+        >
+          {BIOMECHANICS_TABS.map((tab) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={`tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={`tabpanel-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  minHeight: '38px',
+                  padding: '0.4rem 0.85rem',
+                  borderRadius: '0.375rem',
+                  border: isSelected ? '1px solid #6366f1' : '1px solid #1f293d',
+                  background: isSelected ? 'rgba(99, 102, 241, 0.22)' : '#111827',
+                  color: isSelected ? '#e0e7ff' : '#94a3b8',
+                  fontSize: '0.82rem',
+                  fontWeight: isSelected ? 700 : 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Corpo modale con scroll */}
         <div
+          id={`tabpanel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
           style={{
             padding: '1.25rem',
             overflowY: 'auto',
@@ -269,156 +334,112 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
             gap: '1.25rem',
           }}
         >
-          {/* Quadro Biomeccanico */}
-          {exercise.description && (
-            <div
-              style={{
-                background: '#0f172a',
-                padding: '0.875rem 1rem',
-                borderRadius: '0.5rem',
-                borderLeft: '4px solid #6366f1',
-                color: '#cbd5e1',
-                fontSize: '0.9rem',
-                lineHeight: 1.5,
-              }}
-            >
-              <strong style={{ color: '#818cf8' }}>Razionale Biomeccanico:</strong> {exercise.description}
-            </div>
-          )}
+          {activeTab === 'viewer3d' && <Exercise3DViewer exercise={exercise} />}
 
-          {/* Griglia Informazioni Muscolari & Attrezzatura */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
-              gap: '0.75rem',
-            }}
-          >
-            <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Muscolo Primario</div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f1f5f9', marginTop: '0.2rem' }}>
-                {exercise.primaryMuscle}
-              </div>
-            </div>
+          {activeTab === 'heatmap' && <MuscularHeatmapHUD exercise={exercise} />}
 
-            <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Attrezzatura</div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f1f5f9', marginTop: '0.2rem' }}>
-                {exercise.equipment}
-              </div>
-            </div>
+          {activeTab === 'whyfix' && <WhyAndFixSection exercise={exercise} />}
 
-            {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
-              <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Sinergici / Stabilizzatori</div>
-                <div style={{ fontSize: '0.9rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
-                  {exercise.secondaryMuscles.join(', ')}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Sezione Come Eseguire: Setup ed Esecuzione */}
-          {exercise.execution && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Come Eseguire
-              </h3>
-
-              {/* Setup Iniziale */}
-              {exercise.execution.setup && exercise.execution.setup.length > 0 && (
-                <div style={{ background: '#0b0e14', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
-                  <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#38bdf8', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
-                    Setup Iniziale
-                  </h4>
-                  <ul style={{ margin: 0, paddingLeft: '1.25rem', color: '#cbd5e1', fontSize: '0.875rem' }}>
-                    {exercise.execution.setup.map((s, idx) => (
-                      <li key={idx} style={{ marginBottom: '0.25rem' }}>{s}</li>
-                    ))}
-                  </ul>
+          {activeTab === 'overview' && (
+            <>
+              {/* Quadro Biomeccanico */}
+              {exercise.description && (
+                <div
+                  style={{
+                    background: '#0f172a',
+                    padding: '0.875rem 1rem',
+                    borderRadius: '0.5rem',
+                    borderLeft: '4px solid #6366f1',
+                    color: '#cbd5e1',
+                    fontSize: '0.9rem',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <strong style={{ color: '#818cf8' }}>Razionale Biomeccanico:</strong> {exercise.description}
                 </div>
               )}
 
-              {/* Step di Esecuzione */}
-              {exercise.execution.steps && exercise.execution.steps.length > 0 && (
-                <div style={{ background: '#0b0e14', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
-                  <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#10b981', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
-                    Fasi di Esecuzione
-                  </h4>
-                  <ol style={{ margin: 0, paddingLeft: '1.25rem', color: '#cbd5e1', fontSize: '0.875rem' }}>
-                    {exercise.execution.steps.map((st, idx) => (
-                      <li key={idx} style={{ marginBottom: '0.35rem' }}>{st}</li>
-                    ))}
-                  </ol>
+              {/* Griglia Informazioni Muscolari & Attrezzatura */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
+                  gap: '0.75rem',
+                }}
+              >
+                <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Muscolo Primario</div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f1f5f9', marginTop: '0.2rem' }}>
+                    {exercise.primaryMuscle}
+                  </div>
                 </div>
-              )}
 
-              {/* Cue Tecnici Verbali */}
-              {exercise.execution.cues && exercise.execution.cues.length > 0 && (
-                <div style={{ background: 'rgba(99, 102, 241, 0.08)', padding: '1rem', borderRadius: '0.5rem', border: '1px solid rgba(99, 102, 241, 0.25)' }}>
-                  <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#818cf8', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
-                    Cue Tecnici Propriocettivi
-                  </h4>
-                  <ul style={{ margin: 0, paddingLeft: '1.25rem', color: '#e0e7ff', fontSize: '0.875rem' }}>
-                    {exercise.execution.cues.map((cue, idx) => (
-                      <li key={idx} style={{ marginBottom: '0.25rem', fontStyle: 'italic' }}>&quot;{cue}&quot;</li>
-                    ))}
-                  </ul>
+                <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Attrezzatura</div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f1f5f9', marginTop: '0.2rem' }}>
+                    {exercise.equipment}
+                  </div>
                 </div>
-              )}
 
-              {/* Criteri di Validità */}
-              {exercise.execution.criteria && exercise.execution.criteria.length > 0 && (
-                <div style={{ background: 'rgba(16, 185, 129, 0.08)', padding: '1rem', borderRadius: '0.5rem', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
-                  <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#34d399', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
-                    Criteri Oggettivi di Validità
-                  </h4>
-                  <ul style={{ margin: 0, paddingLeft: '1.25rem', color: '#d1fae5', fontSize: '0.875rem' }}>
-                    {exercise.execution.criteria.map((crit, idx) => (
-                      <li key={idx} style={{ marginBottom: '0.25rem' }}>{crit}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Box Errori Comuni da Evitare */}
-          {exercise.errors && exercise.errors.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Errori Comuni da Evitare
-              </h3>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {exercise.errors.map((err, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      background: 'rgba(239, 68, 68, 0.06)',
-                      border: '1px solid rgba(239, 68, 68, 0.25)',
-                      borderRadius: '0.5rem',
-                      padding: '0.875rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#f87171', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.35rem' }}>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                        <line x1="12" y1="9" x2="12" y2="13" />
-                        <line x1="12" y1="17" x2="12.01" y2="17" />
-                      </svg>
-                      <span>{err.error}</span>
-                    </div>
-                    <div style={{ fontSize: '0.825rem', color: '#cbd5e1', marginBottom: '0.25rem' }}>
-                      <strong style={{ color: '#fca5a5' }}>Perché:</strong> {err.why}
-                    </div>
-                    <div style={{ fontSize: '0.825rem', color: '#86efac' }}>
-                      <strong style={{ color: '#4ade80' }}>Correzione:</strong> {err.fix}
+                {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
+                  <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Sinergici / Stabilizzatori</div>
+                    <div style={{ fontSize: '0.9rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+                      {exercise.secondaryMuscles.join(', ')}
                     </div>
                   </div>
-                ))}
+                )}
               </div>
-            </div>
+
+              {/* Varianti Tecniche */}
+              {exercise.variants && exercise.variants.length > 0 && (
+                <div style={{ background: '#0b0e14', padding: '0.85rem 1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
+                  <h3 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#38bdf8', margin: '0 0 0.4rem 0', textTransform: 'uppercase' }}>
+                    Varianti Certificate
+                  </h3>
+                  <div style={{ fontSize: '0.875rem', color: '#cbd5e1' }}>
+                    {exercise.variants.join(' | ')}
+                  </div>
+                </div>
+              )}
+
+              {/* Sezione Come Eseguire: Setup ed Esecuzione */}
+              {exercise.execution && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Come Eseguire
+                  </h3>
+
+                  {/* Setup Iniziale */}
+                  {exercise.execution.setup && exercise.execution.setup.length > 0 && (
+                    <div style={{ background: '#0b0e14', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
+                      <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#38bdf8', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
+                        Setup Iniziale
+                      </h4>
+                      <ul style={{ margin: 0, paddingLeft: '1.25rem', color: '#cbd5e1', fontSize: '0.875rem' }}>
+                        {exercise.execution.setup.map((s, idx) => (
+                          <li key={idx} style={{ marginBottom: '0.25rem' }}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Step di Esecuzione */}
+                  {exercise.execution.steps && exercise.execution.steps.length > 0 && (
+                    <div style={{ background: '#0b0e14', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
+                      <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#10b981', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
+                        Fasi di Esecuzione
+                      </h4>
+                      <ol style={{ margin: 0, paddingLeft: '1.25rem', color: '#cbd5e1', fontSize: '0.875rem' }}>
+                        {exercise.execution.steps.map((st, idx) => (
+                          <li key={idx} style={{ marginBottom: '0.35rem' }}>{st}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

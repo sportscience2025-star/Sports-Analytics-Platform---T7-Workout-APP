@@ -5,7 +5,7 @@
  * Zero any: interfacce rigorose tipizzate da src/types/exercise.ts.
  */
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Exercise, ExerciseLevel, ExerciseQuality } from '../types/exercise';
 import {
   getAllExercises,
@@ -13,6 +13,131 @@ import {
   getQualities,
   getLevels,
 } from '../data/exercises/index';
+
+export const SEARCH_DEBOUNCE_MS = 250;
+export const DRACO_DECODER_PATH = '/draco/';
+export const MODEL_ASSET_BASE_URL = '/models/exercises';
+export const MAX_MODEL_LRU_CACHE_ENTRIES = 24;
+export const EXPECTED_CERTIFIED_EXERCISE_COUNT = 328;
+
+const EXERCISE_ID_SANITIZE_PATTERN = /[^a-z0-9_-]/g;
+
+/**
+ * Descrittore dell'asset 3D compresso Draco risolto a runtime (mai in precache SW).
+ */
+export interface ExerciseModelAssetDescriptor {
+  readonly exerciseId: string;
+  readonly glbUrl: string;
+  readonly dracoDecoderPath: string;
+  readonly fallbackSvgAvailable: true;
+  readonly cachePolicy: 'runtime-lru-only';
+  readonly cachedAtMs: number;
+}
+
+/**
+ * Cache LRU in memoria a dimensione limitata per i descrittori 3D GLB/Draco.
+ * Evita la crescita incontrollata della memoria durante la navigazione nel catalogo.
+ */
+export class ExerciseModelLruCache {
+  private readonly entries = new Map<string, ExerciseModelAssetDescriptor>();
+  private readonly maxEntries: number;
+
+  /**
+   * Crea una cache LRU per asset 3D con limite massimo di voci.
+   * @param maxEntries - Numero massimo di descrittori mantenuti in memoria
+   */
+  constructor(maxEntries: number = MAX_MODEL_LRU_CACHE_ENTRIES) {
+    this.maxEntries = Math.max(1, maxEntries);
+  }
+
+  /**
+   * Recupera un descrittore dalla cache aggiornandone la posizione come usato di recente.
+   * @param exerciseId - Identificativo univoco dell'esercizio
+   * @returns Descrittore trovato oppure undefined
+   */
+  get(exerciseId: string): ExerciseModelAssetDescriptor | undefined {
+    const existing = this.entries.get(exerciseId);
+    if (!existing) {
+      return undefined;
+    }
+    // Reinserimento per aggiornare l'ordine LRU (piu recente in coda alla Map)
+    this.entries.delete(exerciseId);
+    this.entries.set(exerciseId, existing);
+    return existing;
+  }
+
+  /**
+   * Inserisce o aggiorna un descrittore nella cache rimuovendo la voce piu vecchia se piena.
+   * @param descriptor - Descrittore dell'asset 3D da memorizzare
+   */
+  set(descriptor: ExerciseModelAssetDescriptor): void {
+    if (this.entries.has(descriptor.exerciseId)) {
+      this.entries.delete(descriptor.exerciseId);
+    } else if (this.entries.size >= this.maxEntries) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.entries.delete(oldestKey);
+      }
+    }
+    this.entries.set(descriptor.exerciseId, descriptor);
+  }
+
+  /**
+   * Verifica se un esercizio e presente nella cache runtime LRU.
+   * @param exerciseId - Identificativo dell'esercizio
+   * @returns true se presente in cache
+   */
+  has(exerciseId: string): boolean {
+    return this.entries.has(exerciseId);
+  }
+
+  /**
+   * Restituisce il numero corrente di descrittori memorizzati in cache.
+   * @returns Dimensione attuale della cache LRU
+   */
+  size(): number {
+    return this.entries.size;
+  }
+
+  /**
+   * Svuota completamente la cache LRU dei modelli 3D.
+   */
+  clear(): void {
+    this.entries.clear();
+  }
+}
+
+export const exerciseModelLruCache = new ExerciseModelLruCache(MAX_MODEL_LRU_CACHE_ENTRIES);
+
+/**
+ * Risolve il descrittore del modello GLB/Draco self-hosted per un esercizio
+ * utilizzando la cache LRU runtime ed escludendo il precache del Service Worker.
+ *
+ * @param exerciseId - ID dell'esercizio dal catalogo certificato
+ * @param cache - Istanza LRU opzionale (default: singleton di modulo)
+ * @returns Descrittore completo del modello con decoder /draco/ e fallback SVG 2D
+ */
+export function resolveExerciseModelAsset(
+  exerciseId: string,
+  cache: ExerciseModelLruCache = exerciseModelLruCache
+): ExerciseModelAssetDescriptor {
+  const safeId = exerciseId.trim().toLowerCase().replace(EXERCISE_ID_SANITIZE_PATTERN, '_');
+  const cached = cache.get(safeId);
+  if (cached) {
+    return cached;
+  }
+
+  const descriptor: ExerciseModelAssetDescriptor = {
+    exerciseId: safeId,
+    glbUrl: `${MODEL_ASSET_BASE_URL}/${safeId}.glb`,
+    dracoDecoderPath: DRACO_DECODER_PATH,
+    fallbackSvgAvailable: true,
+    cachePolicy: 'runtime-lru-only',
+    cachedAtMs: Date.now(),
+  };
+  cache.set(descriptor);
+  return descriptor;
+}
 
 export interface UseExerciseCatalogOptions {
   initialPageSize?: number;
@@ -24,6 +149,7 @@ export interface UseExerciseCatalogOptions {
 
 export interface UseExerciseCatalogReturn {
   searchQuery: string;
+  debouncedSearchQuery: string;
   setSearchQuery: (query: string) => void;
   selectedMuscle: string;
   setSelectedMuscle: (muscle: string) => void;
@@ -46,6 +172,7 @@ export interface UseExerciseCatalogReturn {
   levels: ExerciseLevel[];
   equipments: string[];
   resetFilters: () => void;
+  resolveModelAsset: (exerciseId: string) => ExerciseModelAssetDescriptor;
 }
 
 const CANONICAL_EQUIPMENTS = [
@@ -244,6 +371,7 @@ export function useExerciseCatalog(
   options: UseExerciseCatalogOptions = {}
 ): UseExerciseCatalogReturn {
   const [searchQuery, setSearchQueryState] = useState<string>('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
   const [selectedMuscle, setSelectedMuscleState] = useState<string>(
     options.initialMuscle ?? 'Tutti'
   );
@@ -265,8 +393,24 @@ export function useExerciseCatalog(
   const levels = useMemo<ExerciseLevel[]>(() => getLevels(), []);
   const equipments = useMemo<string[]>(() => CANONICAL_EQUIPMENTS, []);
 
+  useEffect(() => {
+    if (searchQuery === '') {
+      setDebouncedSearchQuery('');
+      return;
+    }
+    const timerId = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timerId);
+    };
+  }, [searchQuery]);
+
   const setSearchQuery = useCallback((query: string) => {
     setSearchQueryState(query);
+    if (query === '') {
+      setDebouncedSearchQuery('');
+    }
     setPageState(1);
   }, []);
 
@@ -301,6 +445,7 @@ export function useExerciseCatalog(
 
   const resetFilters = useCallback(() => {
     setSearchQueryState('');
+    setDebouncedSearchQuery('');
     setSelectedMuscleState('Tutti');
     setSelectedQualityState('Tutte');
     setSelectedLevelState('Tutti');
@@ -308,8 +453,13 @@ export function useExerciseCatalog(
     setPageState(1);
   }, []);
 
+  const resolveModelAsset = useCallback(
+    (exerciseId: string): ExerciseModelAssetDescriptor => resolveExerciseModelAsset(exerciseId),
+    []
+  );
+
   const filteredExercises = useMemo<Exercise[]>(() => {
-    const queryNorm = searchQuery.trim().toLowerCase();
+    const queryNorm = debouncedSearchQuery.trim().toLowerCase();
 
     return allExercises.filter((exercise) => {
       // Filtro testuale (nome, nome inglese, muscoli, tags, descrizione)
@@ -361,7 +511,7 @@ export function useExerciseCatalog(
 
       return true;
     });
-  }, [allExercises, searchQuery, selectedMuscle, selectedQuality, selectedLevel, selectedEquipment]);
+  }, [allExercises, debouncedSearchQuery, selectedMuscle, selectedQuality, selectedLevel, selectedEquipment]);
 
   const totalCount = filteredExercises.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -373,6 +523,7 @@ export function useExerciseCatalog(
 
   return {
     searchQuery,
+    debouncedSearchQuery,
     setSearchQuery,
     selectedMuscle,
     setSelectedMuscle,
@@ -395,5 +546,6 @@ export function useExerciseCatalog(
     levels,
     equipments,
     resetFilters,
+    resolveModelAsset,
   };
 }
