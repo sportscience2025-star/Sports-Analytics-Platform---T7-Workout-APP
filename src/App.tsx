@@ -189,6 +189,26 @@ const LazySeasonCalendarView = lazy(() =>
   }))
 );
 
+const LazyProVideoUploader = lazy(() =>
+  import('./features/catalog/ProVideoUploader').then((module) => ({
+    default: module.ProVideoUploader
+  }))
+);
+
+const PRO_VIDEO_CATALOG_HASHES: ReadonlySet<string> = new Set([
+  '#catalog-pro-video',
+  '#pro-video-uploader'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta allo Studio Video Pro 1080p (#catalog-pro-video).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#catalog-pro-video` o `#pro-video-uploader`
+ */
+export function isProVideoCatalogHash(hash: string): boolean {
+  return PRO_VIDEO_CATALOG_HASHES.has(hash.trim().toLowerCase());
+}
+
 const CALENDAR_HASHES: ReadonlySet<string> = new Set([
   CALENDAR_HASH,
   '#calendar'
@@ -217,6 +237,9 @@ function getInitialCandidateModule(): AppModuleId {
     }
     if (isCalendarHash(window.location.hash)) {
       return CALENDAR_MODULE_ID;
+    }
+    if (isProVideoCatalogHash(window.location.hash)) {
+      return 'catalog';
     }
     return resolveModuleFromHash(window.location.hash);
   }
@@ -332,6 +355,13 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [isProVideoCatalogOpen, setIsProVideoCatalogOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isProVideoCatalogHash(window.location.hash);
+    }
+    return false;
+  });
+
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
@@ -394,6 +424,14 @@ const T7WorkspaceShell: React.FC = () => {
     if (typeof window !== 'undefined' && isEnterpriseOnboardingHash(window.location.hash)) {
       syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
     }
+  }, []);
+
+  /**
+   * Chiude lo Studio Video Pro 1080p e ripristina il catalogo esercizi standard (#catalog).
+   */
+  const handleCloseProVideoCatalog = useCallback((): void => {
+    setIsProVideoCatalogOpen(false);
+    syncBrowserHash('catalog', true);
   }, []);
 
   /**
@@ -487,12 +525,15 @@ const T7WorkspaceShell: React.FC = () => {
       setIsConsumerOnboardingOpen(false);
       setIsProOnboardingOpen(false);
       setIsEnterpriseOnboardingOpen(false);
+      setIsProVideoCatalogOpen(isProVideoCatalogHash(window.location.hash));
       const resolved = isRosterHash(window.location.hash)
         ? ROSTER_MODULE_ID
         : isCommunicationsHash(window.location.hash)
         ? INBOX_MODULE_ID
         : isCalendarHash(window.location.hash)
         ? CALENDAR_MODULE_ID
+        : isProVideoCatalogHash(window.location.hash)
+        ? 'catalog'
         : resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
@@ -559,7 +600,14 @@ const T7WorkspaceShell: React.FC = () => {
               onStartSession={handleStartSession}
             />
           )}
-          {effectiveModule === 'catalog' && <LazyCatalogView />}
+          {effectiveModule === 'catalog' &&
+            (isProVideoCatalogOpen ? (
+              <FeatureGate moduleId="catalog" requiredTier={ROSTER_REQUIRED_TIER}>
+                <LazyProVideoUploader onClose={handleCloseProVideoCatalog} />
+              </FeatureGate>
+            ) : (
+              <LazyCatalogView />
+            ))}
           {effectiveModule === 'programming' && <LazyProgrammingView />}
           {effectiveModule === 'analysis' && <LazyAnalysisView />}
           {effectiveModule === 'sources' && <LazySourcesView />}

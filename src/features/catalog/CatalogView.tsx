@@ -272,6 +272,32 @@ export const CatalogView: React.FC = () => {
             Libreria tassonomica con biomeccanica, cue tecnici verbali, criteri oggettivi ed errori comuni.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!canAddCustomExercise || isTier1) {
+              setIsUpgradeModalOpen(true);
+              return;
+            }
+            if (typeof window !== 'undefined') {
+              window.location.hash = '#catalog-pro-video';
+            }
+          }}
+          style={{
+            minHeight: '44px',
+            padding: '0.5rem 0.95rem',
+            borderRadius: '0.5rem',
+            border: isTier1 ? '1px solid #334155' : '1px solid #6366f1',
+            background: isTier1 ? '#111827' : 'rgba(99, 102, 241, 0.2)',
+            color: isTier1 ? '#94a3b8' : '#e0e7ff',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          Studio Video Pro 1080p
+        </button>
       </section>
 
       {/* Banner Allerta Controindicazioni Cliniche per Atleta in Rehab/Injured/Caution */}

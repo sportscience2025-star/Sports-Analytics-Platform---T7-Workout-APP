@@ -13,6 +13,7 @@ import type {
   ExerciseType,
 } from '../../types/exercise';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { getAllExercises } from '../../data/exercises/index';
 
 export interface AddExerciseModalProps {
   isOpen: boolean;
@@ -87,7 +88,9 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
   const [cuesStr, setCuesStr] = useState<string>('');
   const [commonError, setCommonError] = useState<string>('');
   const [errorFix, setErrorFix] = useState<string>('');
+  const [baseExerciseId, setBaseExerciseId] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const certifiedBaseExercises = getAllExercises();
 
   const { dialogRef, titleId } = useModalDialog({
     isOpen,
@@ -155,6 +158,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
         cues: cues.length > 0 ? cues : undefined,
       },
       errors,
+      baseExerciseId: baseExerciseId || undefined,
     };
 
     onSave(newExercise);
@@ -168,6 +172,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
     setCuesStr('');
     setCommonError('');
     setErrorFix('');
+    setBaseExerciseId('');
     setValidationError(null);
     onClose();
   };
@@ -427,6 +432,34 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 <option value="Resistenza">Resistenza</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+              Modello 3D Certificato Collegato (opzionale)
+            </label>
+            <select
+              value={baseExerciseId}
+              onChange={(e) => setBaseExerciseId(e.target.value)}
+              style={{
+                width: '100%',
+                minWidth: 0,
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                background: '#0f172a',
+                border: '1px solid #334155',
+                borderRadius: '0.375rem',
+                color: '#f8fafc',
+                padding: '0.5rem 0.75rem',
+                boxSizing: 'border-box',
+              }}
+            >
+              <option value="">-- Nessun modello 3D base collegato --</option>
+              {certifiedBaseExercises.slice(0, 60).map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.name} ({ex.id})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

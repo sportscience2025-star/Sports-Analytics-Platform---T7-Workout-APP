@@ -22,6 +22,29 @@ export interface ExecutionGuide {
   criteria?: string[];
 }
 
+export type ProVideoTranscodingStrategy = 'client-mp4-muxer' | 'cloud-run-ffmpeg-fallback';
+
+/**
+ * Metadati del video personalizzato 1080p caricato dal Coach Pro (Tier 2 - Silo 1 Pro).
+ */
+export interface ProCustomVideoMetadata {
+  readonly videoUrl: string;
+  readonly fileName: string;
+  readonly mimeType: 'video/mp4' | 'video/quicktime' | 'video/webm';
+  readonly resolution: '1080p';
+  readonly widthPx: number;
+  readonly heightPx: number;
+  readonly fps: number;
+  readonly durationMs: number;
+  readonly trimStartMs: number;
+  readonly trimEndMs: number;
+  readonly sizeBytes: number;
+  readonly transcodingStrategy: ProVideoTranscodingStrategy;
+  readonly assignedAthleteId?: string;
+  readonly siloPartition: 'silo1_pro';
+  readonly gdprArt9ConsentAccepted: boolean;
+}
+
 export interface Exercise {
   id: string;
   name: string;
@@ -38,4 +61,6 @@ export interface Exercise {
   errors: CommonError[];
   description: string;
   tags?: string[];
+  baseExerciseId?: string;
+  customVideo?: ProCustomVideoMetadata;
 }

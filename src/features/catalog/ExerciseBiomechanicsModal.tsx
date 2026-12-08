@@ -14,8 +14,11 @@ import { useModalDialog } from '../../hooks/useModalDialog';
 import { Exercise3DViewer } from './Exercise3DViewer';
 import { MuscularHeatmapHUD } from './MuscularHeatmapHUD';
 import { WhyAndFixSection } from './WhyAndFixSection';
+import { VideoTimelineCanvas } from '../../components/media/VideoTimelineCanvas';
+import { getAllExercises } from '../../data/exercises/index';
 
 export type BiomechanicsModalTab = 'overview' | 'viewer3d' | 'heatmap' | 'whyfix';
+export type ViewerMediaMode = 'real-video' | 'model-3d';
 
 export interface ExerciseBiomechanicsModalProps {
   exercise: Exercise | null;
@@ -67,6 +70,9 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
   initialTab = 'overview',
 }) => {
   const [activeTab, setActiveTab] = useState<BiomechanicsModalTab>(initialTab);
+  const [viewerMediaMode, setViewerMediaMode] = useState<ViewerMediaMode>(
+    exercise?.customVideo ? 'real-video' : 'model-3d'
+  );
   const isDialogActive = Boolean(isOpen && exercise);
   const { dialogRef, titleId } = useModalDialog({
     isOpen: isDialogActive,
@@ -75,11 +81,17 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
 
   useEffect(() => {
     setActiveTab(initialTab);
-  }, [exercise?.id, initialTab]);
+    setViewerMediaMode(exercise?.customVideo ? 'real-video' : 'model-3d');
+  }, [exercise?.id, exercise?.customVideo, initialTab]);
 
   if (!isDialogActive || !exercise) {
     return null;
   }
+
+  const linkedBaseExercise =
+    (exercise.baseExerciseId
+      ? getAllExercises().find((ex) => ex.id === exercise.baseExerciseId)
+      : undefined) ?? exercise;
 
   const qualityColor = QUALITY_COLOR_MAP[exercise.quality] || '#64748b';
   const levelColor = LEVEL_COLOR_MAP[exercise.level] || '#64748b';
@@ -334,7 +346,72 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
             gap: '1.25rem',
           }}
         >
-          {activeTab === 'viewer3d' && <Exercise3DViewer exercise={exercise} />}
+          {activeTab === 'viewer3d' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {exercise.customVideo && (
+                <div
+                  role="group"
+                  aria-label="Selettore vista Video 1080p Reale vs Modello 3D"
+                  style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={viewerMediaMode === 'real-video'}
+                    onClick={() => setViewerMediaMode('real-video')}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0.35rem 0.85rem',
+                      borderRadius: '0.375rem',
+                      border: viewerMediaMode === 'real-video' ? '1px solid #10b981' : '1px solid #334155',
+                      background: viewerMediaMode === 'real-video' ? 'rgba(16, 185, 129, 0.18)' : '#111827',
+                      color: viewerMediaMode === 'real-video' ? '#a7f3d0' : '#cbd5e1',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Video 1080p Reale
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewerMediaMode === 'model-3d'}
+                    onClick={() => setViewerMediaMode('model-3d')}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0.35rem 0.85rem',
+                      borderRadius: '0.375rem',
+                      border: viewerMediaMode === 'model-3d' ? '1px solid #38bdf8' : '1px solid #334155',
+                      background: viewerMediaMode === 'model-3d' ? 'rgba(56, 189, 248, 0.18)' : '#111827',
+                      color: viewerMediaMode === 'model-3d' ? '#e0f2fe' : '#cbd5e1',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Modello 3D
+                  </button>
+                  {exercise.baseExerciseId && (
+                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                      Collegato a base: <code>{exercise.baseExerciseId}</code>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {exercise.customVideo && viewerMediaMode === 'real-video' ? (
+                <VideoTimelineCanvas
+                  src={exercise.customVideo.videoUrl}
+                  fps={exercise.customVideo.fps}
+                  showFilmstrip={true}
+                  showGoniometerToggle={true}
+                  showSplitToggle={false}
+                  watermarkText="T7 PRO 1080p - SILO 1 PRO"
+                />
+              ) : (
+                <Exercise3DViewer exercise={linkedBaseExercise} />
+              )}
+            </div>
+          )}
 
           {activeTab === 'heatmap' && <MuscularHeatmapHUD exercise={exercise} />}
 
