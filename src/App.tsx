@@ -36,9 +36,12 @@ const NUTRITION_MODULE_ID: AppModuleId = 'nutrition';
 const RAG_MODULE_ID: AppModuleId = 'rag';
 const PROGRAMMING_MODULE_ID: AppModuleId = 'programming';
 const ROSTER_MODULE_ID: AppModuleId = 'roster';
+const INBOX_MODULE_ID: AppModuleId = 'inbox';
 const RAG_REQUIRED_TIER: TierLevel = 'tier3';
 const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
+const INBOX_REQUIRED_TIER: TierLevel = 'tier2';
 const ROSTER_HASH = '#roster';
+const COMMUNICATIONS_HASH = '#comunicazioni';
 const SUSPENSE_SKELETON_ROWS = 4;
 
 const LazyControlRoomView = lazy(() =>
@@ -158,6 +161,26 @@ export function isRosterHash(hash: string): boolean {
   return hash.trim().toLowerCase() === ROSTER_HASH;
 }
 
+const LazyPrivateStaffChatView = lazy(() =>
+  import('./features/communications/PrivateStaffChatView').then((module) => ({
+    default: module.PrivateStaffChatView
+  }))
+);
+
+const COMMUNICATIONS_HASHES: ReadonlySet<string> = new Set([
+  COMMUNICATIONS_HASH,
+  '#inbox'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Comunicazioni & Inbox (#comunicazioni / #inbox).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#comunicazioni` o `#inbox`
+ */
+export function isCommunicationsHash(hash: string): boolean {
+  return COMMUNICATIONS_HASHES.has(hash.trim().toLowerCase());
+}
+
 /**
  * Determina in modo SSR-safe il modulo candidato iniziale leggendo `window.location.hash`.
  * @returns Identificativo AppModuleId risolto dall'hash oppure DEFAULT_ACTIVE_MODULE ('cockpit')
@@ -166,6 +189,9 @@ function getInitialCandidateModule(): AppModuleId {
   if (typeof window !== 'undefined' && window.location.hash) {
     if (isRosterHash(window.location.hash)) {
       return ROSTER_MODULE_ID;
+    }
+    if (isCommunicationsHash(window.location.hash)) {
+      return INBOX_MODULE_ID;
     }
     return resolveModuleFromHash(window.location.hash);
   }
@@ -182,7 +208,13 @@ function syncBrowserHash(moduleId: AppModuleId, replace: boolean = false): void 
     return;
   }
   const canonical = getCanonicalModuleById(moduleId);
-  const targetHash = canonical?.hash ?? (moduleId === ROSTER_MODULE_ID ? ROSTER_HASH : undefined);
+  const targetHash =
+    canonical?.hash ??
+    (moduleId === ROSTER_MODULE_ID
+      ? ROSTER_HASH
+      : moduleId === INBOX_MODULE_ID
+      ? COMMUNICATIONS_HASH
+      : undefined);
   if (!targetHash || window.location.hash === targetHash) {
     return;
   }
@@ -430,6 +462,8 @@ const T7WorkspaceShell: React.FC = () => {
       setIsEnterpriseOnboardingOpen(false);
       const resolved = isRosterHash(window.location.hash)
         ? ROSTER_MODULE_ID
+        : isCommunicationsHash(window.location.hash)
+        ? INBOX_MODULE_ID
         : resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
@@ -513,6 +547,11 @@ const T7WorkspaceShell: React.FC = () => {
           {effectiveModule === ROSTER_MODULE_ID && (
             <FeatureGate moduleId={ROSTER_MODULE_ID} requiredTier={ROSTER_REQUIRED_TIER}>
               <LazyRosterListView />
+            </FeatureGate>
+          )}
+          {effectiveModule === INBOX_MODULE_ID && (
+            <FeatureGate moduleId={INBOX_MODULE_ID} requiredTier={INBOX_REQUIRED_TIER}>
+              <LazyPrivateStaffChatView />
             </FeatureGate>
           )}
           {effectiveModule === NUTRITION_MODULE_ID && (

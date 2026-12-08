@@ -17,3 +17,4 @@ export * from './onboarding-client';
 export * from './pro-onboarding-client';
 export * from './enterprise-onboarding-client';
 export * from './roster-emr-client';
+export * from './communications-client';
