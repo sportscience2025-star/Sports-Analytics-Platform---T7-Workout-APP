@@ -100,6 +100,26 @@ export function isConsumerOnboardingHash(hash: string): boolean {
   return CONSUMER_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
 }
 
+const LazyProOnboardingModal = lazy(() =>
+  import('./features/onboarding/ProOnboardingModal').then((module) => ({
+    default: module.ProOnboardingModal
+  }))
+);
+
+const PRO_ONBOARDING_HASHES: ReadonlySet<string> = new Set([
+  '#onboarding-pro',
+  '#pro-onboarding'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL richiede l'apertura del wizard Pro Onboarding (FLOW-1B).
+ * @param hash Hash URL corrente (es. `#onboarding-pro` o `#pro-onboarding`)
+ * @returns true se il wizard Pro Onboarding deve risultare aperto
+ */
+export function isProOnboardingHash(hash: string): boolean {
+  return PRO_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
+}
+
 /**
  * Determina in modo SSR-safe il modulo candidato iniziale leggendo `window.location.hash`.
  * @returns Identificativo AppModuleId risolto dall'hash oppure DEFAULT_ACTIVE_MODULE ('cockpit')
@@ -197,6 +217,13 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [isProOnboardingOpen, setIsProOnboardingOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isProOnboardingHash(window.location.hash);
+    }
+    return false;
+  });
+
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
@@ -237,6 +264,16 @@ const T7WorkspaceShell: React.FC = () => {
   const handleCloseConsumerOnboarding = useCallback((): void => {
     setIsConsumerOnboardingOpen(false);
     if (typeof window !== 'undefined' && isConsumerOnboardingHash(window.location.hash)) {
+      syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
+    }
+  }, []);
+
+  /**
+   * Chiude la modale Pro Onboarding e normalizza l'hash URL verso il Cockpit se attivo su #onboarding-pro.
+   */
+  const handleCloseProOnboarding = useCallback((): void => {
+    setIsProOnboardingOpen(false);
+    if (typeof window !== 'undefined' && isProOnboardingHash(window.location.hash)) {
       syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
     }
   }, []);
@@ -310,10 +347,18 @@ const T7WorkspaceShell: React.FC = () => {
     const handleHashNavigation = (): void => {
       if (isConsumerOnboardingHash(window.location.hash)) {
         setLockedDeepLinkModule(null);
+        setIsProOnboardingOpen(false);
         setIsConsumerOnboardingOpen(true);
         return;
       }
+      if (isProOnboardingHash(window.location.hash)) {
+        setLockedDeepLinkModule(null);
+        setIsConsumerOnboardingOpen(false);
+        setIsProOnboardingOpen(true);
+        return;
+      }
       setIsConsumerOnboardingOpen(false);
+      setIsProOnboardingOpen(false);
       const resolved = resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
@@ -417,6 +462,15 @@ const T7WorkspaceShell: React.FC = () => {
           isOpen={isConsumerOnboardingOpen}
           onClose={handleCloseConsumerOnboarding}
           onComplete={handleCloseConsumerOnboarding}
+        />
+      </Suspense>
+
+      {/* Modale lazy Pro Coach Onboarding FLOW-1B (#onboarding-pro / #pro-onboarding) */}
+      <Suspense fallback={null}>
+        <LazyProOnboardingModal
+          isOpen={isProOnboardingOpen}
+          onClose={handleCloseProOnboarding}
+          onComplete={handleCloseProOnboarding}
         />
       </Suspense>
     </GlobalNavigationShell>
