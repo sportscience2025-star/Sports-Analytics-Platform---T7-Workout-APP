@@ -35,7 +35,10 @@ import { LoadingSkeleton, FeatureGate, EmptyState } from './components/common';
 const NUTRITION_MODULE_ID: AppModuleId = 'nutrition';
 const RAG_MODULE_ID: AppModuleId = 'rag';
 const PROGRAMMING_MODULE_ID: AppModuleId = 'programming';
+const ROSTER_MODULE_ID: AppModuleId = 'roster';
 const RAG_REQUIRED_TIER: TierLevel = 'tier3';
+const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
+const ROSTER_HASH = '#roster';
 const SUSPENSE_SKELETON_ROWS = 4;
 
 const LazyControlRoomView = lazy(() =>
@@ -140,12 +143,30 @@ export function isEnterpriseOnboardingHash(hash: string): boolean {
   return ENTERPRISE_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
 }
 
+const LazyRosterListView = lazy(() =>
+  import('./features/roster/RosterListView').then((module) => ({
+    default: module.RosterListView
+  }))
+);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Gestione Roster (#roster).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#roster`
+ */
+export function isRosterHash(hash: string): boolean {
+  return hash.trim().toLowerCase() === ROSTER_HASH;
+}
+
 /**
  * Determina in modo SSR-safe il modulo candidato iniziale leggendo `window.location.hash`.
  * @returns Identificativo AppModuleId risolto dall'hash oppure DEFAULT_ACTIVE_MODULE ('cockpit')
  */
 function getInitialCandidateModule(): AppModuleId {
   if (typeof window !== 'undefined' && window.location.hash) {
+    if (isRosterHash(window.location.hash)) {
+      return ROSTER_MODULE_ID;
+    }
     return resolveModuleFromHash(window.location.hash);
   }
   return DEFAULT_ACTIVE_MODULE;
@@ -161,13 +182,14 @@ function syncBrowserHash(moduleId: AppModuleId, replace: boolean = false): void 
     return;
   }
   const canonical = getCanonicalModuleById(moduleId);
-  if (!canonical || window.location.hash === canonical.hash) {
+  const targetHash = canonical?.hash ?? (moduleId === ROSTER_MODULE_ID ? ROSTER_HASH : undefined);
+  if (!targetHash || window.location.hash === targetHash) {
     return;
   }
   if (replace) {
-    window.history.replaceState(null, '', canonical.hash);
+    window.history.replaceState(null, '', targetHash);
   } else {
-    window.history.pushState(null, '', canonical.hash);
+    window.history.pushState(null, '', targetHash);
   }
 }
 
@@ -406,7 +428,9 @@ const T7WorkspaceShell: React.FC = () => {
       setIsConsumerOnboardingOpen(false);
       setIsProOnboardingOpen(false);
       setIsEnterpriseOnboardingOpen(false);
-      const resolved = resolveModuleFromHash(window.location.hash);
+      const resolved = isRosterHash(window.location.hash)
+        ? ROSTER_MODULE_ID
+        : resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
         const lockedItem = getCanonicalModuleById(resolved) ?? null;
@@ -486,6 +510,11 @@ const T7WorkspaceShell: React.FC = () => {
             </FeatureGate>
           )}
           {effectiveModule === 'favorites' && <LazyFavoritesView />}
+          {effectiveModule === ROSTER_MODULE_ID && (
+            <FeatureGate moduleId={ROSTER_MODULE_ID} requiredTier={ROSTER_REQUIRED_TIER}>
+              <LazyRosterListView />
+            </FeatureGate>
+          )}
           {effectiveModule === NUTRITION_MODULE_ID && (
             <NutritionWorkspacePlaceholder
               canPrescribeDiet={canPrescribeDiet}
