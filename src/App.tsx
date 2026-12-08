@@ -120,6 +120,26 @@ export function isProOnboardingHash(hash: string): boolean {
   return PRO_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
 }
 
+const LazyEnterpriseOnboardingModal = lazy(() =>
+  import('./features/onboarding/EnterpriseOnboardingModal').then((module) => ({
+    default: module.EnterpriseOnboardingModal
+  }))
+);
+
+const ENTERPRISE_ONBOARDING_HASHES: ReadonlySet<string> = new Set([
+  '#onboarding-enterprise',
+  '#bunker-onboarding'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL richiede l'apertura del wizard Enterprise Bunker (FLOW-1C).
+ * @param hash Hash URL corrente (es. `#onboarding-enterprise` o `#bunker-onboarding`)
+ * @returns true se il wizard Enterprise Bunker deve risultare aperto
+ */
+export function isEnterpriseOnboardingHash(hash: string): boolean {
+  return ENTERPRISE_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
+}
+
 /**
  * Determina in modo SSR-safe il modulo candidato iniziale leggendo `window.location.hash`.
  * @returns Identificativo AppModuleId risolto dall'hash oppure DEFAULT_ACTIVE_MODULE ('cockpit')
@@ -224,6 +244,13 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [isEnterpriseOnboardingOpen, setIsEnterpriseOnboardingOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isEnterpriseOnboardingHash(window.location.hash);
+    }
+    return false;
+  });
+
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
@@ -274,6 +301,16 @@ const T7WorkspaceShell: React.FC = () => {
   const handleCloseProOnboarding = useCallback((): void => {
     setIsProOnboardingOpen(false);
     if (typeof window !== 'undefined' && isProOnboardingHash(window.location.hash)) {
+      syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
+    }
+  }, []);
+
+  /**
+   * Chiude la modale Enterprise Bunker Onboarding e normalizza l'hash URL verso il Cockpit.
+   */
+  const handleCloseEnterpriseOnboarding = useCallback((): void => {
+    setIsEnterpriseOnboardingOpen(false);
+    if (typeof window !== 'undefined' && isEnterpriseOnboardingHash(window.location.hash)) {
       syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
     }
   }, []);
@@ -348,17 +385,27 @@ const T7WorkspaceShell: React.FC = () => {
       if (isConsumerOnboardingHash(window.location.hash)) {
         setLockedDeepLinkModule(null);
         setIsProOnboardingOpen(false);
+        setIsEnterpriseOnboardingOpen(false);
         setIsConsumerOnboardingOpen(true);
         return;
       }
       if (isProOnboardingHash(window.location.hash)) {
         setLockedDeepLinkModule(null);
         setIsConsumerOnboardingOpen(false);
+        setIsEnterpriseOnboardingOpen(false);
         setIsProOnboardingOpen(true);
+        return;
+      }
+      if (isEnterpriseOnboardingHash(window.location.hash)) {
+        setLockedDeepLinkModule(null);
+        setIsConsumerOnboardingOpen(false);
+        setIsProOnboardingOpen(false);
+        setIsEnterpriseOnboardingOpen(true);
         return;
       }
       setIsConsumerOnboardingOpen(false);
       setIsProOnboardingOpen(false);
+      setIsEnterpriseOnboardingOpen(false);
       const resolved = resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
@@ -471,6 +518,15 @@ const T7WorkspaceShell: React.FC = () => {
           isOpen={isProOnboardingOpen}
           onClose={handleCloseProOnboarding}
           onComplete={handleCloseProOnboarding}
+        />
+      </Suspense>
+
+      {/* Modale lazy Enterprise Bunker Onboarding FLOW-1C (#onboarding-enterprise / #bunker-onboarding) */}
+      <Suspense fallback={null}>
+        <LazyEnterpriseOnboardingModal
+          isOpen={isEnterpriseOnboardingOpen}
+          onClose={handleCloseEnterpriseOnboarding}
+          onComplete={handleCloseEnterpriseOnboarding}
         />
       </Suspense>
     </GlobalNavigationShell>
