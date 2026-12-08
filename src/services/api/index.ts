@@ -13,3 +13,4 @@ export * from './local-simulation-adapter';
 export * from './http-engine-adapter';
 export * from './api-client';
 export * from './useEngineApi';
+export * from './onboarding-client';

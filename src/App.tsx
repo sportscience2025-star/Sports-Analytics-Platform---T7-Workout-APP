@@ -80,6 +80,26 @@ const LazyFavoritesView = lazy(() =>
   }))
 );
 
+const LazyConsumerOnboardingModal = lazy(() =>
+  import('./features/onboarding/ConsumerOnboardingModal').then((module) => ({
+    default: module.ConsumerOnboardingModal
+  }))
+);
+
+const CONSUMER_ONBOARDING_HASHES: ReadonlySet<string> = new Set([
+  '#onboarding',
+  '#onboarding-consumer'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL richiede l'apertura del wizard Consumer Onboarding (FLOW-1A).
+ * @param hash Hash URL corrente (es. `#onboarding` o `#onboarding-consumer`)
+ * @returns true se il wizard Consumer Onboarding deve risultare aperto
+ */
+export function isConsumerOnboardingHash(hash: string): boolean {
+  return CONSUMER_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
+}
+
 /**
  * Determina in modo SSR-safe il modulo candidato iniziale leggendo `window.location.hash`.
  * @returns Identificativo AppModuleId risolto dall'hash oppure DEFAULT_ACTIVE_MODULE ('cockpit')
@@ -170,6 +190,13 @@ const T7WorkspaceShell: React.FC = () => {
     return null;
   });
 
+  const [isConsumerOnboardingOpen, setIsConsumerOnboardingOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isConsumerOnboardingHash(window.location.hash);
+    }
+    return false;
+  });
+
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
@@ -182,6 +209,13 @@ const T7WorkspaceShell: React.FC = () => {
    */
   const handleSelectModule = useCallback(
     (moduleId: AppModuleId): void => {
+      if (moduleId === 'onboarding') {
+        setIsConsumerOnboardingOpen(true);
+        if (typeof window !== 'undefined' && window.location.hash !== '#onboarding') {
+          window.history.pushState(null, '', '#onboarding');
+        }
+        return;
+      }
       suppressSameModuleModalCloseRef.current = false;
       if (!isModuleAllowed(moduleId)) {
         const lockedItem = getCanonicalModuleById(moduleId) ?? null;
@@ -196,6 +230,16 @@ const T7WorkspaceShell: React.FC = () => {
     },
     [isModuleAllowed]
   );
+
+  /**
+   * Chiude la modale Consumer Onboarding e normalizza l'hash URL verso il Cockpit se attivo su #onboarding.
+   */
+  const handleCloseConsumerOnboarding = useCallback((): void => {
+    setIsConsumerOnboardingOpen(false);
+    if (typeof window !== 'undefined' && isConsumerOnboardingHash(window.location.hash)) {
+      syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
+    }
+  }, []);
 
   /**
    * Avvia una sessione di allenamento dalla Control Room reindirizzando al modulo Programmazione.
@@ -264,6 +308,12 @@ const T7WorkspaceShell: React.FC = () => {
      * Risolve l'hash URL corrente e verifica il permesso del Tier prima di cambiare vista.
      */
     const handleHashNavigation = (): void => {
+      if (isConsumerOnboardingHash(window.location.hash)) {
+        setLockedDeepLinkModule(null);
+        setIsConsumerOnboardingOpen(true);
+        return;
+      }
+      setIsConsumerOnboardingOpen(false);
       const resolved = resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
@@ -360,6 +410,15 @@ const T7WorkspaceShell: React.FC = () => {
         onClose={handleCloseDeepLinkModal}
         onUpgradeSuccess={handleDeepLinkUpgradeSuccess}
       />
+
+      {/* Modale lazy Consumer Onboarding FLOW-1A (#onboarding / #onboarding-consumer) */}
+      <Suspense fallback={null}>
+        <LazyConsumerOnboardingModal
+          isOpen={isConsumerOnboardingOpen}
+          onClose={handleCloseConsumerOnboarding}
+          onComplete={handleCloseConsumerOnboarding}
+        />
+      </Suspense>
     </GlobalNavigationShell>
   );
 };
