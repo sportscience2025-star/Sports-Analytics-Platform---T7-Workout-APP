@@ -37,11 +37,13 @@ const RAG_MODULE_ID: AppModuleId = 'rag';
 const PROGRAMMING_MODULE_ID: AppModuleId = 'programming';
 const ROSTER_MODULE_ID: AppModuleId = 'roster';
 const INBOX_MODULE_ID: AppModuleId = 'inbox';
+const CALENDAR_MODULE_ID: AppModuleId = 'calendar';
 const RAG_REQUIRED_TIER: TierLevel = 'tier3';
 const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
 const INBOX_REQUIRED_TIER: TierLevel = 'tier2';
 const ROSTER_HASH = '#roster';
 const COMMUNICATIONS_HASH = '#comunicazioni';
+const CALENDAR_HASH = '#calendario';
 const SUSPENSE_SKELETON_ROWS = 4;
 
 const LazyControlRoomView = lazy(() =>
@@ -181,6 +183,26 @@ export function isCommunicationsHash(hash: string): boolean {
   return COMMUNICATIONS_HASHES.has(hash.trim().toLowerCase());
 }
 
+const LazySeasonCalendarView = lazy(() =>
+  import('./features/calendar/SeasonCalendarView').then((module) => ({
+    default: module.SeasonCalendarView
+  }))
+);
+
+const CALENDAR_HASHES: ReadonlySet<string> = new Set([
+  CALENDAR_HASH,
+  '#calendar'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Calendario & Pianificazione (#calendario).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#calendario` o `#calendar`
+ */
+export function isCalendarHash(hash: string): boolean {
+  return CALENDAR_HASHES.has(hash.trim().toLowerCase());
+}
+
 /**
  * Determina in modo SSR-safe il modulo candidato iniziale leggendo `window.location.hash`.
  * @returns Identificativo AppModuleId risolto dall'hash oppure DEFAULT_ACTIVE_MODULE ('cockpit')
@@ -192,6 +214,9 @@ function getInitialCandidateModule(): AppModuleId {
     }
     if (isCommunicationsHash(window.location.hash)) {
       return INBOX_MODULE_ID;
+    }
+    if (isCalendarHash(window.location.hash)) {
+      return CALENDAR_MODULE_ID;
     }
     return resolveModuleFromHash(window.location.hash);
   }
@@ -214,6 +239,8 @@ function syncBrowserHash(moduleId: AppModuleId, replace: boolean = false): void 
       ? ROSTER_HASH
       : moduleId === INBOX_MODULE_ID
       ? COMMUNICATIONS_HASH
+      : moduleId === CALENDAR_MODULE_ID
+      ? CALENDAR_HASH
       : undefined);
   if (!targetHash || window.location.hash === targetHash) {
     return;
@@ -464,6 +491,8 @@ const T7WorkspaceShell: React.FC = () => {
         ? ROSTER_MODULE_ID
         : isCommunicationsHash(window.location.hash)
         ? INBOX_MODULE_ID
+        : isCalendarHash(window.location.hash)
+        ? CALENDAR_MODULE_ID
         : resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
@@ -554,6 +583,7 @@ const T7WorkspaceShell: React.FC = () => {
               <LazyPrivateStaffChatView />
             </FeatureGate>
           )}
+          {effectiveModule === CALENDAR_MODULE_ID && <LazySeasonCalendarView />}
           {effectiveModule === NUTRITION_MODULE_ID && (
             <NutritionWorkspacePlaceholder
               canPrescribeDiet={canPrescribeDiet}
