@@ -234,6 +234,20 @@ const CALENDAR_HASHES: ReadonlySet<string> = new Set([
   '#calendar'
 ]);
 
+const WORKOUT_PLAYER_HASHES: ReadonlySet<string> = new Set([
+  '#workout-player',
+  '#player'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta direttamente al Workout Player offline (#workout-player).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#workout-player` o `#player`
+ */
+export function isWorkoutPlayerHash(hash: string): boolean {
+  return WORKOUT_PLAYER_HASHES.has(hash.trim().toLowerCase());
+}
+
 /**
  * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Calendario & Pianificazione (#calendario).
  * @param hash Hash URL corrente
@@ -257,6 +271,9 @@ function getInitialCandidateModule(): AppModuleId {
     }
     if (isCalendarHash(window.location.hash)) {
       return CALENDAR_MODULE_ID;
+    }
+    if (isWorkoutPlayerHash(window.location.hash)) {
+      return PROGRAMMING_MODULE_ID;
     }
     if (isProVideoCatalogHash(window.location.hash) || isEliteVideoCatalogHash(window.location.hash)) {
       return 'catalog';
@@ -389,6 +406,13 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [isWorkoutPlayerDirect, setIsWorkoutPlayerDirect] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isWorkoutPlayerHash(window.location.hash);
+    }
+    return false;
+  });
+
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
@@ -417,6 +441,7 @@ const T7WorkspaceShell: React.FC = () => {
         return;
       }
       setLockedDeepLinkModule(null);
+      setIsWorkoutPlayerDirect(false);
       setActiveModule(moduleId);
       syncBrowserHash(moduleId, false);
     },
@@ -463,14 +488,19 @@ const T7WorkspaceShell: React.FC = () => {
   }, []);
 
   /**
-   * Avvia una sessione di allenamento dalla Control Room reindirizzando al modulo Programmazione.
+   * Avvia una sessione di allenamento dalla Control Room aprendo il Workout Player in Programmazione.
    * @param _workoutId Identificativo della scheda giornaliera selezionata
    */
   const handleStartSession = useCallback(
     (_workoutId: string): void => {
-      handleSelectModule(PROGRAMMING_MODULE_ID);
+      setLockedDeepLinkModule(null);
+      setIsWorkoutPlayerDirect(true);
+      setActiveModule(PROGRAMMING_MODULE_ID);
+      if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
+        window.history.pushState(null, '', '#workout-player');
+      }
     },
-    [handleSelectModule]
+    []
   );
 
   /**
@@ -555,12 +585,15 @@ const T7WorkspaceShell: React.FC = () => {
       setIsEnterpriseOnboardingOpen(false);
       setIsProVideoCatalogOpen(isProVideoCatalogHash(window.location.hash));
       setIsEliteVideoCatalogOpen(isEliteVideoCatalogHash(window.location.hash));
+      setIsWorkoutPlayerDirect(isWorkoutPlayerHash(window.location.hash));
       const resolved = isRosterHash(window.location.hash)
         ? ROSTER_MODULE_ID
         : isCommunicationsHash(window.location.hash)
         ? INBOX_MODULE_ID
         : isCalendarHash(window.location.hash)
         ? CALENDAR_MODULE_ID
+        : isWorkoutPlayerHash(window.location.hash)
+        ? PROGRAMMING_MODULE_ID
         : isProVideoCatalogHash(window.location.hash) || isEliteVideoCatalogHash(window.location.hash)
         ? 'catalog'
         : resolveModuleFromHash(window.location.hash);
@@ -641,7 +674,9 @@ const T7WorkspaceShell: React.FC = () => {
             ) : (
               <LazyCatalogView />
             ))}
-          {effectiveModule === 'programming' && <LazyProgrammingView />}
+          {effectiveModule === 'programming' && (
+            <LazyProgrammingView initialMode={isWorkoutPlayerDirect ? 'player' : undefined} />
+          )}
           {effectiveModule === 'analysis' && <LazyAnalysisView />}
           {effectiveModule === 'sources' && <LazySourcesView />}
           {effectiveModule === RAG_MODULE_ID && (
