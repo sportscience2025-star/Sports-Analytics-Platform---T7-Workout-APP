@@ -19,3 +19,4 @@ export * from './enterprise-onboarding-client';
 export * from './roster-emr-client';
 export * from './communications-client';
 export * from './pro-video-client';
+export * from './elite-video-fea-client';

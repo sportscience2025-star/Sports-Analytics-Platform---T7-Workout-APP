@@ -138,7 +138,7 @@ function assessExerciseClinicalCaution(
  * View principale del modulo Catalogo Esercizi.
  */
 export const CatalogView: React.FC = () => {
-  const { isTier1 } = useTier();
+  const { isTier1, isTier3 } = useTier();
   const { selectedAthlete, athleteFullName, activeAvailabilityStatus } = useAthleteContext();
   const {
     isFavorite,
@@ -273,31 +273,59 @@ export const CatalogView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (!canAddCustomExercise || isTier1) {
-              setIsUpgradeModalOpen(true);
-              return;
-            }
-            if (typeof window !== 'undefined') {
-              window.location.hash = '#catalog-pro-video';
-            }
-          }}
-          style={{
-            minHeight: '44px',
-            padding: '0.5rem 0.95rem',
-            borderRadius: '0.5rem',
-            border: isTier1 ? '1px solid #334155' : '1px solid #6366f1',
-            background: isTier1 ? '#111827' : 'rgba(99, 102, 241, 0.2)',
-            color: isTier1 ? '#94a3b8' : '#e0e7ff',
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          Studio Video Pro 1080p
-        </button>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!canAddCustomExercise || isTier1) {
+                setIsUpgradeModalOpen(true);
+                return;
+              }
+              if (typeof window !== 'undefined') {
+                window.location.hash = '#catalog-pro-video';
+              }
+            }}
+            style={{
+              minHeight: '44px',
+              padding: '0.5rem 0.95rem',
+              borderRadius: '0.5rem',
+              border: isTier1 ? '1px solid #334155' : '1px solid #6366f1',
+              background: isTier1 ? '#111827' : 'rgba(99, 102, 241, 0.2)',
+              color: isTier1 ? '#94a3b8' : '#e0e7ff',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Studio Video Pro 1080p
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!isTier3) {
+                setIsUpgradeModalOpen(true);
+                return;
+              }
+              if (typeof window !== 'undefined') {
+                window.location.hash = '#catalog-elite-4k';
+              }
+            }}
+            style={{
+              minHeight: '44px',
+              padding: '0.5rem 0.95rem',
+              borderRadius: '0.5rem',
+              border: !isTier3 ? '1px solid #334155' : '1px solid #a855f7',
+              background: !isTier3 ? '#111827' : 'rgba(168, 85, 247, 0.2)',
+              color: !isTier3 ? '#94a3b8' : '#f3e8ff',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Suite Elite 4K &amp; FEA
+          </button>
+        </div>
       </section>
 
       {/* Banner Allerta Controindicazioni Cliniche per Atleta in Rehab/Injured/Caution */}

@@ -195,9 +195,20 @@ const LazyProVideoUploader = lazy(() =>
   }))
 );
 
+const LazyEliteVideoFeaSuiteView = lazy(() =>
+  import('./features/catalog/EliteVideoFeaSuiteView').then((module) => ({
+    default: module.EliteVideoFeaSuiteView
+  }))
+);
+
 const PRO_VIDEO_CATALOG_HASHES: ReadonlySet<string> = new Set([
   '#catalog-pro-video',
   '#pro-video-uploader'
+]);
+
+const ELITE_VIDEO_CATALOG_HASHES: ReadonlySet<string> = new Set([
+  '#catalog-elite-4k',
+  '#elite-video-fea'
 ]);
 
 /**
@@ -207,6 +218,15 @@ const PRO_VIDEO_CATALOG_HASHES: ReadonlySet<string> = new Set([
  */
 export function isProVideoCatalogHash(hash: string): boolean {
   return PRO_VIDEO_CATALOG_HASHES.has(hash.trim().toLowerCase());
+}
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta alla Suite Elite 4K & FEA (#catalog-elite-4k).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#catalog-elite-4k` o `#elite-video-fea`
+ */
+export function isEliteVideoCatalogHash(hash: string): boolean {
+  return ELITE_VIDEO_CATALOG_HASHES.has(hash.trim().toLowerCase());
 }
 
 const CALENDAR_HASHES: ReadonlySet<string> = new Set([
@@ -238,7 +258,7 @@ function getInitialCandidateModule(): AppModuleId {
     if (isCalendarHash(window.location.hash)) {
       return CALENDAR_MODULE_ID;
     }
-    if (isProVideoCatalogHash(window.location.hash)) {
+    if (isProVideoCatalogHash(window.location.hash) || isEliteVideoCatalogHash(window.location.hash)) {
       return 'catalog';
     }
     return resolveModuleFromHash(window.location.hash);
@@ -362,6 +382,13 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [isEliteVideoCatalogOpen, setIsEliteVideoCatalogOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isEliteVideoCatalogHash(window.location.hash);
+    }
+    return false;
+  });
+
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
@@ -431,6 +458,7 @@ const T7WorkspaceShell: React.FC = () => {
    */
   const handleCloseProVideoCatalog = useCallback((): void => {
     setIsProVideoCatalogOpen(false);
+    setIsEliteVideoCatalogOpen(false);
     syncBrowserHash('catalog', true);
   }, []);
 
@@ -526,13 +554,14 @@ const T7WorkspaceShell: React.FC = () => {
       setIsProOnboardingOpen(false);
       setIsEnterpriseOnboardingOpen(false);
       setIsProVideoCatalogOpen(isProVideoCatalogHash(window.location.hash));
+      setIsEliteVideoCatalogOpen(isEliteVideoCatalogHash(window.location.hash));
       const resolved = isRosterHash(window.location.hash)
         ? ROSTER_MODULE_ID
         : isCommunicationsHash(window.location.hash)
         ? INBOX_MODULE_ID
         : isCalendarHash(window.location.hash)
         ? CALENDAR_MODULE_ID
-        : isProVideoCatalogHash(window.location.hash)
+        : isProVideoCatalogHash(window.location.hash) || isEliteVideoCatalogHash(window.location.hash)
         ? 'catalog'
         : resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
@@ -601,7 +630,11 @@ const T7WorkspaceShell: React.FC = () => {
             />
           )}
           {effectiveModule === 'catalog' &&
-            (isProVideoCatalogOpen ? (
+            (isEliteVideoCatalogOpen ? (
+              <FeatureGate moduleId="catalog" requiredTier={RAG_REQUIRED_TIER}>
+                <LazyEliteVideoFeaSuiteView onClose={handleCloseProVideoCatalog} />
+              </FeatureGate>
+            ) : isProVideoCatalogOpen ? (
               <FeatureGate moduleId="catalog" requiredTier={ROSTER_REQUIRED_TIER}>
                 <LazyProVideoUploader onClose={handleCloseProVideoCatalog} />
               </FeatureGate>
