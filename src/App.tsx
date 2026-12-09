@@ -46,6 +46,75 @@ const COMMUNICATIONS_HASH = '#comunicazioni';
 const CALENDAR_HASH = '#calendario';
 const SUSPENSE_SKELETON_ROWS = 4;
 
+const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleItem>> = Object.freeze({
+  roster: {
+    id: 'roster',
+    label: 'Gestione Roster & Cartella Clinica EMR',
+    shortLabel: 'Roster Pro',
+    hash: ROSTER_HASH,
+    description: 'Gestione multi-atleta, semaforo RTP e cartella clinica isolata.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Gestione roster fino a 50 atleti su Silo 1 Pro (illimitati in Tier 3)',
+      'Cartella clinica EMR segregata GDPR Art. 9 e registro infortuni',
+      'Semaforo RTP e storico disponibilita per atleta'
+    ])
+  },
+  inbox: {
+    id: 'inbox',
+    label: 'Centro Notifiche, Approvazioni & Chat Privata',
+    shortLabel: 'Inbox Pro',
+    hash: COMMUNICATIONS_HASH,
+    description: 'Chat privata 1:1 criptata, approvazioni e comunicazioni di staff.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Chat cifrata 1:1 tra coach e atleta con storage protetto',
+      'Workflow di approvazione human-in-the-loop e notifiche prioritarie',
+      'Canali staff multi-disciplinari sbloccati in Tier 3 Elite'
+    ])
+  },
+  catalog_pro_video: {
+    id: 'catalog',
+    label: 'Studio Video Pro 1080p & AI Coach',
+    shortLabel: 'Video Pro',
+    hash: '#catalog-pro-video',
+    description: 'Caricamento video 1080p, trimmer frame-accurate e correzioni AI Coach.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Upload e trimming frame-accurate fino a 1080p Full HD',
+      'Analisi tecnica AI Coach ancorata alle 322 fonti scientifiche',
+      'Condivisione privata 1:1 con singolo atleta su Silo 1 Pro'
+    ])
+  },
+  catalog_elite_4k: {
+    id: 'catalog',
+    label: 'Suite Elite Multi-Camera 4K & FEA',
+    shortLabel: 'Suite Elite 4K',
+    hash: '#catalog-elite-4k',
+    description: 'Player multi-camera 4K, mappe stress FEA (N/MPa) e Secret Vault.',
+    requiredTier: 'tier3',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Riproduzione sincronizzata multi-camera fino a 4K con watermark forense',
+      'Viewer 3D passivo delle mappe di stress muscolare FEA (N / MPa)',
+      'Doppia firma congiunta FIDO2 (Medico + Head S&C) su Silo 2 Club Bunker'
+    ])
+  }
+});
+
+/**
+ * Risolve il descrittore `CanonicalModuleItem` per la `TierUpgradeModal`,
+ * includendo i moduli secondari non elencati in `CANONICAL_MODULES`.
+ * @param moduleId Identificativo del modulo bloccato
+ * @returns Descrittore per modale upgrade oppure `null`
+ */
+function getUpgradeTargetForModule(moduleId: AppModuleId): CanonicalModuleItem | null {
+  return getCanonicalModuleById(moduleId) ?? SECONDARY_UPGRADE_TARGETS[moduleId] ?? null;
+}
+
 const LazyControlRoomView = lazy(() =>
   import('./features/home/ControlRoomView').then((module) => ({
     default: module.ControlRoomView
@@ -366,7 +435,7 @@ const T7WorkspaceShell: React.FC = () => {
   const [lockedDeepLinkModule, setLockedDeepLinkModule] = useState<CanonicalModuleItem | null>(() => {
     const candidate = getInitialCandidateModule();
     if (!isModuleAllowed(candidate)) {
-      return getCanonicalModuleById(candidate) ?? null;
+      return getUpgradeTargetForModule(candidate);
     }
     return null;
   });
@@ -413,6 +482,8 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [pendingWorkoutId, setPendingWorkoutId] = useState<string | null>(null);
+
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
@@ -434,14 +505,17 @@ const T7WorkspaceShell: React.FC = () => {
       }
       suppressSameModuleModalCloseRef.current = false;
       if (!isModuleAllowed(moduleId)) {
-        const lockedItem = getCanonicalModuleById(moduleId) ?? null;
+        const lockedItem = getUpgradeTargetForModule(moduleId);
         if (lockedItem) {
           setLockedDeepLinkModule(lockedItem);
         }
         return;
       }
       setLockedDeepLinkModule(null);
+      setIsProVideoCatalogOpen(false);
+      setIsEliteVideoCatalogOpen(false);
       setIsWorkoutPlayerDirect(false);
+      setPendingWorkoutId(null);
       setActiveModule(moduleId);
       syncBrowserHash(moduleId, false);
     },
@@ -489,11 +563,12 @@ const T7WorkspaceShell: React.FC = () => {
 
   /**
    * Avvia una sessione di allenamento dalla Control Room aprendo il Workout Player in Programmazione.
-   * @param _workoutId Identificativo della scheda giornaliera selezionata
+   * @param workoutId Identificativo della scheda giornaliera selezionata
    */
   const handleStartSession = useCallback(
-    (_workoutId: string): void => {
+    (workoutId: string): void => {
       setLockedDeepLinkModule(null);
+      setPendingWorkoutId(workoutId || null);
       setIsWorkoutPlayerDirect(true);
       setActiveModule(PROGRAMMING_MODULE_ID);
       if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
@@ -502,6 +577,15 @@ const T7WorkspaceShell: React.FC = () => {
     },
     []
   );
+
+  /**
+   * Ripristina la navigazione standard del modulo Programmazione all uscita dal Workout Player diretto.
+   */
+  const handleExitDirectPlayer = useCallback((): void => {
+    setIsWorkoutPlayerDirect(false);
+    setPendingWorkoutId(null);
+    syncBrowserHash(PROGRAMMING_MODULE_ID, true);
+  }, []);
 
   /**
    * Apre la TierUpgradeModal per il modulo AI Studio & RAG su richiesta del FeatureGate interno.
@@ -599,7 +683,7 @@ const T7WorkspaceShell: React.FC = () => {
         : resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
-        const lockedItem = getCanonicalModuleById(resolved) ?? null;
+        const lockedItem = getUpgradeTargetForModule(resolved);
         if (lockedItem) {
           setLockedDeepLinkModule(lockedItem);
         }
@@ -664,18 +748,30 @@ const T7WorkspaceShell: React.FC = () => {
           )}
           {effectiveModule === 'catalog' &&
             (isEliteVideoCatalogOpen ? (
-              <FeatureGate moduleId="catalog" requiredTier={RAG_REQUIRED_TIER}>
+              <FeatureGate
+                moduleId="catalog"
+                requiredTier={RAG_REQUIRED_TIER}
+                onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.catalog_elite_4k)}
+              >
                 <LazyEliteVideoFeaSuiteView onClose={handleCloseProVideoCatalog} />
               </FeatureGate>
             ) : isProVideoCatalogOpen ? (
-              <FeatureGate moduleId="catalog" requiredTier={ROSTER_REQUIRED_TIER}>
+              <FeatureGate
+                moduleId="catalog"
+                requiredTier={ROSTER_REQUIRED_TIER}
+                onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.catalog_pro_video)}
+              >
                 <LazyProVideoUploader onClose={handleCloseProVideoCatalog} />
               </FeatureGate>
             ) : (
               <LazyCatalogView />
             ))}
           {effectiveModule === 'programming' && (
-            <LazyProgrammingView initialMode={isWorkoutPlayerDirect ? 'player' : undefined} />
+            <LazyProgrammingView
+              initialMode={isWorkoutPlayerDirect ? 'player' : undefined}
+              initialWorkoutId={pendingWorkoutId}
+              onExitDirectPlayer={handleExitDirectPlayer}
+            />
           )}
           {effectiveModule === 'analysis' && <LazyAnalysisView />}
           {effectiveModule === 'sources' && <LazySourcesView />}
@@ -690,12 +786,20 @@ const T7WorkspaceShell: React.FC = () => {
           )}
           {effectiveModule === 'favorites' && <LazyFavoritesView />}
           {effectiveModule === ROSTER_MODULE_ID && (
-            <FeatureGate moduleId={ROSTER_MODULE_ID} requiredTier={ROSTER_REQUIRED_TIER}>
+            <FeatureGate
+              moduleId={ROSTER_MODULE_ID}
+              requiredTier={ROSTER_REQUIRED_TIER}
+              onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.roster)}
+            >
               <LazyRosterListView />
             </FeatureGate>
           )}
           {effectiveModule === INBOX_MODULE_ID && (
-            <FeatureGate moduleId={INBOX_MODULE_ID} requiredTier={INBOX_REQUIRED_TIER}>
+            <FeatureGate
+              moduleId={INBOX_MODULE_ID}
+              requiredTier={INBOX_REQUIRED_TIER}
+              onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.inbox)}
+            >
               <LazyPrivateStaffChatView />
             </FeatureGate>
           )}

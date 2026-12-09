@@ -17,9 +17,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   PREBUILT_PROGRAMS,
   filterPrebuiltPrograms,
+  resolvePresetForDailyWorkout,
   PrebuiltProgramsCatalog,
 } from '../src/features/programming/PrebuiltProgramsCatalog';
 import {
+  CERTIFIED_CARDS_UPDATED_EVENT,
   parsePrescribedRepsOrDuration,
   computeSetTonnageKg,
   computeSessionMetrics,
@@ -53,7 +55,9 @@ import {
   buildDefaultFreeWorkoutExercises,
 } from '../src/features/programming/WorkoutPlayerView';
 import { ProgrammingView } from '../src/features/programming/ProgrammingView';
-import { buildShareableT7Summary } from '../src/features/home/home-mock-data';
+import { CertifiedT7CardsHistory } from '../src/features/home/CertifiedT7CardsHistory';
+import { MicrocycleCalendarWidget } from '../src/features/home/MicrocycleCalendarWidget';
+import { buildShareableT7Summary, DEMO_MICROCYCLE_SLOTS } from '../src/features/home/home-mock-data';
 import { AthleteScopedStorageService } from '../src/services/storage/athlete-scoped-storage';
 import { InMemoryStorageEngine } from '../src/services/storage/in-memory-storage';
 import { UnifiedExportService } from '../src/services/export/UnifiedExportService';
@@ -437,6 +441,63 @@ async function main(): Promise<void> {
   );
   assert.ok(programmingTier2Html.includes('Generatore Macrocicli'));
   assert.ok(programmingTier2Html.includes('Avvia Workout Player'));
+
+  // 11. Raccordo ControlRoom -> DailyWorkoutCard -> WorkoutPlayerView + Evento Card T7 + Calendario
+  assert.strictEqual(CERTIFIED_CARDS_UPDATED_EVENT, 't7-certified-cards-updated');
+
+  const resolvedWkt1 = resolvePresetForDailyWorkout('wkt_today_01');
+  assert.ok(resolvedWkt1.preset !== null);
+  assert.strictEqual(resolvedWkt1.titleOverride, 'Forza Esplosiva & VBT Lower Body');
+
+  const resolvedWkt2 = resolvePresetForDailyWorkout('wkt_today_02');
+  assert.ok(resolvedWkt2.preset !== null);
+  assert.strictEqual(resolvedWkt2.titleOverride, 'Conditioning Adattato & Mobilita Anca');
+
+  const resolvedWkt3 = resolvePresetForDailyWorkout('wkt_today_03');
+  assert.ok(resolvedWkt3.preset !== null);
+  assert.strictEqual(resolvedWkt3.titleOverride, 'Ricondizionamento Neuromuscolare Controllato');
+
+  const resolvedUnknown = resolvePresetForDailyWorkout('non_existent_id');
+  assert.strictEqual(resolvedUnknown.preset, null);
+
+  const directDailyPlayerHtml = renderToStaticMarkup(
+    React.createElement(
+      TierProvider,
+      { defaultTier: 'tier1', defaultRole: 'athlete', persistState: false, simulatorEnabled: true },
+      React.createElement(
+        AthleteProvider,
+        { enforceSingleAthlete: true, persistState: false },
+        React.createElement(ProgrammingView, {
+          initialMode: 'player',
+          initialWorkoutId: 'wkt_today_01',
+        })
+      )
+    )
+  );
+  assert.ok(directDailyPlayerHtml.includes('Forza Esplosiva &amp; VBT Lower Body'));
+  assert.ok(directDailyPlayerHtml.includes('t7-player-set-row'));
+  assert.ok(!directDailyPlayerHtml.includes('Workout Libero T7'));
+
+  assert.ok(catalogHtml.includes('t7-prebuilt-grid'));
+
+  const historyHtml = renderToStaticMarkup(
+    React.createElement(CertifiedT7CardsHistory, {
+      cards: [card],
+      allowSharing: true,
+    })
+  );
+  assert.ok(historyHtml.includes('Dettaglio'));
+  assert.ok(historyHtml.includes(card.certificationCode));
+
+  const microcycleHtml = renderToStaticMarkup(
+    React.createElement(MicrocycleCalendarWidget, {
+      slots: DEMO_MICROCYCLE_SLOTS,
+      onOpenProgramming: () => undefined,
+      onOpenCalendar: () => undefined,
+    })
+  );
+  assert.ok(microcycleHtml.includes('Apri Calendario'));
+  assert.ok(microcycleHtml.includes('Apri Programmazione'));
 
   console.log('TASK-020 workout-player-base tests passed.');
 }

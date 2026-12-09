@@ -28,27 +28,33 @@ export interface MicrocycleCalendarWidgetProps {
   slots: readonly MicrocycleDaySlot[];
   /** Callback rapida verso il modulo di Programmazione (Regola dei 2 Click). */
   onOpenProgramming?: () => void;
+  /** Callback rapida verso la vista Calendario Stagionale completa (#calendario). */
+  onOpenCalendar?: () => void;
 }
 
 /**
  * Renderizza il calendario compatto del microciclo settimanale e i prossimi test o gare.
- * @param props Slot giornalieri MD-X e callback di navigazione verso Programmazione
+ * @param props Slot giornalieri MD-X e callback di navigazione verso Programmazione/Calendario
  * @returns Card calendario stagionale Dark Cockpit ad alto contrasto
  */
 export const MicrocycleCalendarWidget: React.FC<MicrocycleCalendarWidgetProps> = ({
   slots,
-  onOpenProgramming
+  onOpenProgramming,
+  onOpenCalendar
 }) => {
-  const [isButtonFocused, setIsButtonFocused] = useState<boolean>(false);
+  const [focusedBtn, setFocusedBtn] = useState<'prog' | 'cal' | null>(null);
 
-  const handleFocus = useCallback((event: React.FocusEvent<HTMLButtonElement>): void => {
-    if (isKeyboardFocusTarget(event.currentTarget)) {
-      setIsButtonFocused(true);
-    }
-  }, []);
+  const handleFocus = useCallback(
+    (btn: 'prog' | 'cal', event: React.FocusEvent<HTMLButtonElement>): void => {
+      if (isKeyboardFocusTarget(event.currentTarget)) {
+        setFocusedBtn(btn);
+      }
+    },
+    []
+  );
 
   const handleBlur = useCallback((): void => {
-    setIsButtonFocused(false);
+    setFocusedBtn(null);
   }, []);
 
   return (
@@ -75,27 +81,53 @@ export const MicrocycleCalendarWidget: React.FC<MicrocycleCalendarWidgetProps> =
           </h3>
         </div>
 
-        {onOpenProgramming && (
-          <button
-            type="button"
-            onClick={onOpenProgramming}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            style={{
-              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-              padding: '0.45rem 0.9rem',
-              borderRadius: '10px',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
-              backgroundColor: 'rgba(56, 189, 248, 0.12)',
-              color: ACCENT_CYAN,
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              ...getCommonFocusStyle(isButtonFocused)
-            }}
-          >
-            Apri Programmazione
-          </button>
+        {(onOpenCalendar || onOpenProgramming) && (
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {onOpenCalendar && (
+              <button
+                type="button"
+                onClick={onOpenCalendar}
+                onFocus={(e) => handleFocus('cal', e)}
+                onBlur={handleBlur}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '10px',
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  backgroundColor: SURFACE_SUBTLE_BG,
+                  color: TEXT_PRIMARY_CONTRAST,
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  ...getCommonFocusStyle(focusedBtn === 'cal')
+                }}
+              >
+                Apri Calendario
+              </button>
+            )}
+            {onOpenProgramming && (
+              <button
+                type="button"
+                onClick={onOpenProgramming}
+                onFocus={(e) => handleFocus('prog', e)}
+                onBlur={handleBlur}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                  color: ACCENT_CYAN,
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  ...getCommonFocusStyle(focusedBtn === 'prog')
+                }}
+              >
+                Apri Programmazione
+              </button>
+            )}
+          </div>
         )}
       </div>
 

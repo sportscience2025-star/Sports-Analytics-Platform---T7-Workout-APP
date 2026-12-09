@@ -24,6 +24,7 @@ import {
 import { WorkoutWizardView } from '../../components/wizard/WorkoutWizardView';
 import {
   PrebuiltProgramsCatalog,
+  resolvePresetForDailyWorkout,
   type PrebuiltProgramPreset,
 } from './PrebuiltProgramsCatalog';
 import { WorkoutPlayerView } from './WorkoutPlayerView';
@@ -33,18 +34,28 @@ export type ProgrammingWorkspaceMode = 'catalog' | 'player' | 'wizard';
 export interface ProgrammingViewProps {
   /** Modalita di ingresso iniziale (es. `player` quando lanciato da Control Room o `#workout-player`). */
   readonly initialMode?: ProgrammingWorkspaceMode;
+  /** Identificativo opzionale della sessione giornaliera avviata dalla Control Room. */
+  readonly initialWorkoutId?: string | null;
+  /** Callback invocata quando l utente esce dal player aperto in ingresso diretto. */
+  readonly onExitDirectPlayer?: () => void;
 }
 
 /**
  * Componente principale del modulo Programmazione & Workout Player.
  *
- * @param props Modalita iniziale opzionale per apertura diretta del Workout Player
+ * @param props Modalita iniziale, eventuale ID scheda Control Room e callback uscita player
  * @returns Vista integrata Tier-aware (Catalogo/Player Tier 1 vs +Wizard Tier 2/3)
  */
-export const ProgrammingView: React.FC<ProgrammingViewProps> = ({ initialMode }) => {
+export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
+  initialMode,
+  initialWorkoutId,
+  onExitDirectPlayer,
+}) => {
   const { isTier1, tier, dataSilo } = useTier();
 
-  const resolveDefaultMode = useCallback((): ProgrammingWorkspaceMode => {
+  const initialResolution = resolvePresetForDailyWorkout(initialWorkoutId);
+
+  const [mode, setMode] = useState<ProgrammingWorkspaceMode>(() => {
     if (initialMode === 'player') {
       return 'player';
     }
@@ -52,38 +63,77 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({ initialMode })
       return 'wizard';
     }
     return isTier1 ? 'catalog' : 'wizard';
-  }, [initialMode, isTier1]);
+  });
 
-  const [mode, setMode] = useState<ProgrammingWorkspaceMode>(resolveDefaultMode);
-  const [selectedPreset, setSelectedPreset] = useState<PrebuiltProgramPreset | null>(null);
-  const [isFreeWorkout, setIsFreeWorkout] = useState<boolean>(false);
+  const [selectedPreset, setSelectedPreset] = useState<PrebuiltProgramPreset | null>(
+    () => (initialMode === 'player' ? initialResolution.preset : null)
+  );
+  const [playerTitleOverride, setPlayerTitleOverride] = useState<string | undefined>(
+    () => (initialMode === 'player' ? initialResolution.titleOverride : undefined)
+  );
+  const [isFreeWorkout, setIsFreeWorkout] = useState<boolean>(
+    () => initialMode === 'player' && initialResolution.preset === null
+  );
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
 
+  // Sincronizza ingressi diretti esterni (es. #workout-player o Avvia Sessione da Control Room)
   useEffect(() => {
-    if (initialMode === 'player') {
-      setMode('player');
-      setSelectedPreset(null);
-      setIsFreeWorkout(true);
-    } else if (isTier1 && mode === 'wizard') {
+    if (initialMode !== 'player') {
+      return;
+    }
+    const resolved = resolvePresetForDailyWorkout(initialWorkoutId);
+    setSelectedPreset(resolved.preset);
+    setPlayerTitleOverride(resolved.titleOverride);
+    setIsFreeWorkout(resolved.preset === null);
+    setMode('player');
+  }, [initialMode, initialWorkoutId]);
+
+  // Protegge il confine Tier 1 impedendo la vista Wizard avanzata
+  useEffect(() => {
+    if (isTier1 && mode === 'wizard') {
       setMode('catalog');
     }
-  }, [initialMode, isTier1, mode]);
+  }, [isTier1, mode]);
 
   const handleStartProgram = useCallback((preset: PrebuiltProgramPreset): void => {
     setSelectedPreset(preset);
+    setPlayerTitleOverride(undefined);
     setIsFreeWorkout(false);
     setMode('player');
+    if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
+      window.history.replaceState(null, '', '#workout-player');
+    }
   }, []);
 
   const handleStartFreeWorkout = useCallback((): void => {
     setSelectedPreset(null);
+    setPlayerTitleOverride(undefined);
     setIsFreeWorkout(true);
     setMode('player');
+    if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
+      window.history.replaceState(null, '', '#workout-player');
+    }
   }, []);
 
   const handleExitPlayer = useCallback((): void => {
     setMode('catalog');
-  }, []);
+    if (typeof window !== 'undefined' && window.location.hash === '#workout-player') {
+      window.history.replaceState(null, '', '#programmazione');
+    }
+    onExitDirectPlayer?.();
+  }, [onExitDirectPlayer]);
+
+  const handleSelectTabMode = useCallback(
+    (nextMode: ProgrammingWorkspaceMode): void => {
+      if (nextMode === 'player') {
+        handleStartFreeWorkout();
+        return;
+      }
+      setMode(nextMode);
+      onExitDirectPlayer?.();
+    },
+    [handleStartFreeWorkout, onExitDirectPlayer]
+  );
 
   const handleFocus = useCallback((id: string, event: React.FocusEvent<HTMLButtonElement>): void => {
     if (isKeyboardFocusTarget(event.currentTarget)) {
@@ -122,7 +172,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({ initialMode })
             <button
               type="button"
               aria-pressed={mode === 'wizard'}
-              onClick={() => setMode('wizard')}
+              onClick={() => handleSelectTabMode('wizard')}
               onFocus={(e) => handleFocus('tab-wizard', e)}
               onBlur={handleBlur}
               style={{
@@ -147,7 +197,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({ initialMode })
             <button
               type="button"
               aria-pressed={mode === 'catalog'}
-              onClick={() => setMode('catalog')}
+              onClick={() => handleSelectTabMode('catalog')}
               onFocus={(e) => handleFocus('tab-catalog', e)}
               onBlur={handleBlur}
               style={{
@@ -173,7 +223,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({ initialMode })
             <button
               type="button"
               aria-pressed={mode === 'player'}
-              onClick={handleStartFreeWorkout}
+              onClick={() => handleSelectTabMode('player')}
               onFocus={(e) => handleFocus('tab-player', e)}
               onBlur={handleBlur}
               style={{
@@ -200,7 +250,9 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({ initialMode })
 
       {mode === 'player' ? (
         <WorkoutPlayerView
+          key={`${selectedPreset?.id ?? 'free'}::${playerTitleOverride ?? 'default'}`}
           initialProgram={selectedPreset}
+          titleOverride={playerTitleOverride}
           isFreeWorkout={isFreeWorkout}
           onExitPlayer={handleExitPlayer}
         />

@@ -50,6 +50,14 @@ export const DEFAULT_PRESCRIBED_REPS = 10;
 export const DEFAULT_PRESCRIBED_ISOMETRIC_SEC = 30;
 export const DEFAULT_REST_SECONDS = 90;
 export const CERTIFICATION_CODE_PREFIX = 'T7-CERT';
+export const CERTIFIED_CARDS_UPDATED_EVENT = 't7-certified-cards-updated';
+
+/** Payload evento CustomEvent emesso al salvataggio di una nuova Card Certificata T7. */
+export interface CertifiedCardsUpdatedEventDetail {
+  readonly athleteId: string;
+  readonly siloPartition: DataSiloPartition;
+  readonly cardId: string;
+}
 
 const ISOMETRIC_MIN_REGEX = /^(\d+(?:[.,]\d+)?)\s*(?:min|m)$/i;
 const ISOMETRIC_SEC_REGEX = /^(\d+(?:[.,]\d+)?)\s*(?:s|sec|secondi|")$/i;
@@ -699,10 +707,28 @@ export async function saveCertifiedT7Card(
   card: CertifiedT7Card,
   storage: AthleteScopedStorageService = athleteScopedStorage
 ): Promise<readonly CertifiedT7Card[]> {
-  const existing = await loadCertifiedT7Cards(scope, storage);
+  const normalizedScope = resolveStorageScope(scope);
+  const existing = await loadCertifiedT7Cards(normalizedScope, storage);
   const filtered = existing.filter((item) => item.id !== card.id);
   const updated = [card, ...filtered].slice(0, MAX_STORED_CARDS_PER_ATHLETE);
-  await storage.setScopedValue(resolveStorageScope(scope), STORAGE_KEY_CERTIFIED_CARDS, updated);
+  await storage.setScopedValue(normalizedScope, STORAGE_KEY_CERTIFIED_CARDS, updated);
+
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent<CertifiedCardsUpdatedEventDetail>(CERTIFIED_CARDS_UPDATED_EVENT, {
+          detail: {
+            athleteId: normalizedScope.athleteId ?? 'default',
+            siloPartition: normalizedScope.siloPartition ?? SILO1_CONSUMER,
+            cardId: card.id,
+          },
+        })
+      );
+    } catch {
+      // Ignora in ambienti privi di CustomEvent DOM completo
+    }
+  }
+
   return updated;
 }
 

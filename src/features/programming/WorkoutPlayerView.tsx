@@ -182,6 +182,8 @@ function formatElapsedClock(elapsedSec: number): string {
 export interface WorkoutPlayerViewProps {
   /** Scheda pre-confezionata opzionale da eseguire; se assente avvia Workout Libero. */
   readonly initialProgram?: PrebuiltProgramPreset | null;
+  /** Titolo operativo opzionale (es. da DailyWorkoutCard della Control Room). */
+  readonly titleOverride?: string;
   /** True quando la sessione viene avviata in modalita Workout Libero. */
   readonly isFreeWorkout?: boolean;
   /** Callback per tornare al catalogo schede. */
@@ -195,11 +197,12 @@ export interface WorkoutPlayerViewProps {
  * spunta serie, input kg/reps/isometria senza NaN, timer recuperi resiliente iOS,
  * PR Live Tracking, salvataggio su `AthleteScopedStorage` e Card Certificata T7.
  *
- * @param props Scheda iniziale, flag Workout Libero e callback uscita/completamento
+ * @param props Scheda iniziale, titolo opzionale, flag Workout Libero e callback uscita/completamento
  * @returns Interfaccia player da palestra ad alto contrasto Dark Cockpit
  */
 export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
   initialProgram = null,
+  titleOverride,
   isFreeWorkout = initialProgram === null,
   onExitPlayer,
   onCardCompleted,
@@ -217,7 +220,9 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
   );
 
   const [programTitle] = useState<string>(() =>
-    initialProgram
+    titleOverride && titleOverride.trim().length > 0
+      ? sanitizeDisplayText(titleOverride, FREE_WORKOUT_DEFAULT_TITLE)
+      : initialProgram
       ? sanitizeDisplayText(initialProgram.title, FREE_WORKOUT_DEFAULT_TITLE)
       : FREE_WORKOUT_DEFAULT_TITLE
   );
@@ -240,6 +245,8 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
 
   const timerTriggerSeqRef = useRef<number>(0);
   const draftHydratedRef = useRef<boolean>(false);
+  const exercisesRef = useRef<PlayerExerciseEntry[]>(exercises);
+  exercisesRef.current = exercises;
 
   // Caricamento iniziale PR storici ed eventuale bozza salvata su AthleteScopedStorage
   useEffect(() => {
@@ -313,7 +320,11 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
   const handleToggleSetCompleted = useCallback(
     (exerciseIndex: number, setIndex: number): void => {
       setValidationError(null);
-      let restSecToTrigger: number | null = null;
+
+      const currentEx = exercisesRef.current[exerciseIndex];
+      const currentSet = currentEx?.sets[setIndex];
+      const willComplete = currentSet ? !currentSet.completed : false;
+      const restSecToTrigger = willComplete && currentEx ? currentEx.restSec : null;
 
       setExercises((prev) =>
         prev.map((ex, eIdx) => {
@@ -325,9 +336,6 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
               return s;
             }
             const nextCompleted = !s.completed;
-            if (nextCompleted) {
-              restSecToTrigger = ex.restSec;
-            }
             return {
               ...s,
               completed: nextCompleted,
@@ -793,6 +801,8 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
             onChange={(e) => setExerciseSearchQuery(e.target.value)}
             placeholder="Cerca esercizio (es. Squat, Panca, Plank)..."
             style={{
+              width: '100%',
+              boxSizing: 'border-box',
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0.5rem 0.75rem',
               borderRadius: '8px',
@@ -897,11 +907,8 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
                   return (
                     <div
                       key={`${exercise.exerciseId}-set-${set.setNumber}`}
+                      className="t7-player-set-row"
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'auto minmax(90px, 1fr) minmax(90px, 1fr) auto',
-                        gap: '0.6rem',
-                        alignItems: 'center',
                         padding: '0.6rem 0.75rem',
                         borderRadius: '10px',
                         backgroundColor: set.completed
@@ -913,17 +920,17 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
                       }}
                     >
                       <span
+                        className="t7-player-set-label"
                         style={{
                           fontSize: '0.82rem',
                           fontWeight: 700,
                           color: TEXT_PRIMARY_CONTRAST,
-                          minWidth: '52px',
                         }}
                       >
                         Serie {set.setNumber}
                       </span>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                      <div className="t7-player-set-field" style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
                         <label
                           htmlFor={loadInputId}
                           style={{ fontSize: '0.7rem', color: TEXT_SECONDARY_CONTRAST }}
@@ -955,7 +962,7 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
                         />
                       </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                      <div className="t7-player-set-field" style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
                         <label
                           htmlFor={repInputId}
                           style={{ fontSize: '0.7rem', color: TEXT_SECONDARY_CONTRAST }}
@@ -993,6 +1000,7 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
 
                       <label
                         htmlFor={setCheckboxId}
+                        className="t7-player-set-check"
                         style={{
                           minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                           minWidth: `${MIN_TOUCH_TARGET_PX}px`,

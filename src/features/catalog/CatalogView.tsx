@@ -71,6 +71,38 @@ const CUSTOM_EXERCISE_UPGRADE_TARGET: CanonicalModuleItem = {
   ]),
 };
 
+const PRO_VIDEO_UPGRADE_TARGET: CanonicalModuleItem = {
+  id: 'catalog',
+  label: 'Studio Video Pro 1080p & AI Coach',
+  shortLabel: 'Video Pro',
+  hash: '#catalog-pro-video',
+  description:
+    'Caricamento clip 1080p, trimmer frame-accurate, slow-motion e correzioni AI Coach.',
+  requiredTier: 'tier2',
+  isMobilePrimary: false,
+  upgradeBenefits: Object.freeze([
+    'Upload e trimming video fino a 1080p Full HD con controlli velocita',
+    'Correzioni tecniche AI Coach ancorate a 322 paper peer-reviewed',
+    'Condivisione privata 1:1 su Silo 1 Pro nel rispetto GDPR Art. 9',
+  ]),
+};
+
+const ELITE_VIDEO_UPGRADE_TARGET: CanonicalModuleItem = {
+  id: 'catalog',
+  label: 'Suite Elite Multi-Camera 4K & FEA',
+  shortLabel: 'Suite Elite 4K',
+  hash: '#catalog-elite-4k',
+  description:
+    'Sincronizzazione multi-camera 4K, mappe stress muscolare FEA (N/MPa) e Secret Vault.',
+  requiredTier: 'tier3',
+  isMobilePrimary: false,
+  upgradeBenefits: Object.freeze([
+    'Player sincronizzato multi-camera 4K HLS-DRM con watermark forense',
+    'Viewer 3D passivo delle mappe di stress muscolare FEA (N / MPa)',
+    'Doppia firma congiunta FIDO2 (Medico Sociale + Head S&C) su Silo 2',
+  ]),
+};
+
 interface ExerciseClinicalCaution {
   readonly flagged: boolean;
   readonly severity: 'high' | 'moderate';
@@ -172,7 +204,7 @@ export const CatalogView: React.FC = () => {
 
   const [modalExercise, setModalExercise] = useState<Exercise | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
-  const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState<boolean>(false);
+  const [upgradeTarget, setUpgradeTarget] = useState<CanonicalModuleItem | null>(null);
 
   const isFilterActive =
     searchQuery.trim().length > 0 ||
@@ -197,7 +229,7 @@ export const CatalogView: React.FC = () => {
 
   const handleOpenAddModal = useCallback((): void => {
     if (!canAddCustomExercise || isTier1) {
-      setIsUpgradeModalOpen(true);
+      setUpgradeTarget(CUSTOM_EXERCISE_UPGRADE_TARGET);
       return;
     }
     setIsAddModalOpen(true);
@@ -278,7 +310,7 @@ export const CatalogView: React.FC = () => {
             type="button"
             onClick={() => {
               if (!canAddCustomExercise || isTier1) {
-                setIsUpgradeModalOpen(true);
+                setUpgradeTarget(PRO_VIDEO_UPGRADE_TARGET);
                 return;
               }
               if (typeof window !== 'undefined') {
@@ -304,7 +336,7 @@ export const CatalogView: React.FC = () => {
             type="button"
             onClick={() => {
               if (!isTier3) {
-                setIsUpgradeModalOpen(true);
+                setUpgradeTarget(ELITE_VIDEO_UPGRADE_TARGET);
                 return;
               }
               if (typeof window !== 'undefined') {
@@ -395,7 +427,7 @@ export const CatalogView: React.FC = () => {
         onQualityChange={setSelectedQuality}
         onOpenAddModal={handleOpenAddModal}
         canAddCustomExercise={canAddCustomExercise}
-        onLockedAddClick={() => setIsUpgradeModalOpen(true)}
+        onLockedAddClick={() => setUpgradeTarget(CUSTOM_EXERCISE_UPGRADE_TARGET)}
         onResetFilters={resetFilters}
         isFilterActive={isFilterActive}
       />
@@ -513,11 +545,22 @@ export const CatalogView: React.FC = () => {
         </FeatureGate>
       )}
 
-      {/* Modale Upgrade per Tier 1 su trigger Aggiungi */}
+      {/* Modale Upgrade contestuale per Esercizi Custom, Video 1080p e Suite Elite 4K */}
       <TierUpgradeModal
-        isOpen={isUpgradeModalOpen}
-        targetModule={CUSTOM_EXERCISE_UPGRADE_TARGET}
-        onClose={() => setIsUpgradeModalOpen(false)}
+        isOpen={upgradeTarget !== null}
+        targetModule={upgradeTarget}
+        onClose={() => setUpgradeTarget(null)}
+        onUpgradeSuccess={() => {
+          const targetHash = upgradeTarget?.hash;
+          setUpgradeTarget(null);
+          if (
+            targetHash &&
+            (targetHash === '#catalog-pro-video' || targetHash === '#catalog-elite-4k') &&
+            typeof window !== 'undefined'
+          ) {
+            window.location.hash = targetHash;
+          }
+        }}
       />
     </div>
   );

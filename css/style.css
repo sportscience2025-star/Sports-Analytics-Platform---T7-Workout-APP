@@ -5990,3 +5990,53 @@ textarea:focus-visible,
     color: var(--t7-text-secondary);
 }
 
+/* --- TASK-020 Catalogo Pre-Confezionato & Workout Player Responsive (Mobile 360-390px) --- */
+.t7-prebuilt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.t7-prebuilt-grid > * {
+    min-width: 0;
+}
+
+.t7-player-set-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+}
+
+.t7-player-set-label {
+    min-width: 52px;
+}
+
+.t7-player-set-field {
+    min-width: 0;
+}
+
+@media (max-width: 560px) {
+    .t7-player-set-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.55rem;
+    }
+
+    .t7-player-set-label {
+        grid-column: 1 / 2;
+        grid-row: 1;
+        min-width: 0;
+    }
+
+    .t7-player-set-check {
+        grid-column: 2 / 3;
+        grid-row: 1;
+        justify-self: end;
+    }
+}
+

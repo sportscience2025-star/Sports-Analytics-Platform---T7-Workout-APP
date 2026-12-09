@@ -487,6 +487,56 @@ export function filterPrebuiltPrograms(
   });
 }
 
+/** Mappatura deterministica tra ID sessione giornaliera Control Room e preset offline. */
+const DAILY_WORKOUT_PRESET_MAP: Readonly<
+  Record<string, { readonly presetId: string; readonly titleOverride: string }>
+> = Object.freeze({
+  wkt_today_01: {
+    presetId: 'preset_forza_base_02',
+    titleOverride: 'Forza Esplosiva & VBT Lower Body',
+  },
+  wkt_today_02: {
+    presetId: 'preset_sport_calcio_04',
+    titleOverride: 'Conditioning Adattato & Mobilita Anca',
+  },
+  wkt_today_03: {
+    presetId: 'preset_rehab_posturale_05',
+    titleOverride: 'Ricondizionamento Neuromuscolare Controllato',
+  },
+});
+
+/**
+ * Risolve in modo puro il preset pre-confezionato e il titolo operativo corrispondente
+ * a una sessione giornaliera avviata dalla Control Room (es. `wkt_today_01`).
+ *
+ * @param workoutId Identificativo della scheda giornaliera o preset
+ * @returns Oggetto con preset risolto (`null` per Workout Libero) e titolo opzionale
+ */
+export function resolvePresetForDailyWorkout(
+  workoutId: string | null | undefined
+): { readonly preset: PrebuiltProgramPreset | null; readonly titleOverride?: string } {
+  const cleanId = typeof workoutId === 'string' ? workoutId.trim() : '';
+  if (!cleanId) {
+    return { preset: null };
+  }
+
+  const mapped = DAILY_WORKOUT_PRESET_MAP[cleanId];
+  if (mapped) {
+    const preset = PREBUILT_PROGRAMS.find((p) => p.id === mapped.presetId) ?? null;
+    return {
+      preset,
+      titleOverride: mapped.titleOverride,
+    };
+  }
+
+  const directPreset = PREBUILT_PROGRAMS.find((p) => p.id === cleanId) ?? null;
+  if (directPreset) {
+    return { preset: directPreset };
+  }
+
+  return { preset: null };
+}
+
 // ============================================================================
 // COMPONENTE PRINCIPALE PREBUILT PROGRAMS CATALOG
 // ============================================================================
@@ -819,13 +869,7 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
           onAction={handleResetFilters}
         />
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
-            gap: '1rem',
-          }}
-        >
+        <div className="t7-prebuilt-grid">
           {filteredPrograms.map((program) => {
             const safeTitle = sanitizeDisplayText(program.title, 'Scheda Standard T7');
             const isExporting = exportingProgramId === program.id;
@@ -835,7 +879,7 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
                 key={program.id}
                 style={{
                   padding: '1.15rem',
-                  borderRadius: '16px',
+                  borderRadius: '12px',
                   backgroundColor: SURFACE_CARD_BG,
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                   display: 'flex',
@@ -843,6 +887,7 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
                   justifyContent: 'space-between',
                   gap: '0.85rem',
                   boxSizing: 'border-box',
+                  minWidth: 0,
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
@@ -946,9 +991,9 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
                       minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                       padding: '0.55rem 0.9rem',
                       borderRadius: '10px',
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      backgroundColor: 'rgba(56, 189, 248, 0.16)',
-                      color: ACCENT_CYAN,
+                      border: '1px solid rgba(94, 106, 210, 0.7)',
+                      backgroundColor: ACCENT_INDIGO,
+                      color: '#FFFFFF',
                       fontSize: '0.84rem',
                       fontWeight: 700,
                       cursor: 'pointer',

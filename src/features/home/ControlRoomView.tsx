@@ -6,12 +6,16 @@
  * Conforme a Regola 01 (zero emoji, strict TS) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { AppModuleId } from '../../types';
 import { useTier } from '../../hooks/useTier';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { ViewStateContainer, ViewStateStatus } from '../../components/common/ViewStateContainer';
+import {
+  CERTIFIED_CARDS_UPDATED_EVENT,
+  loadCertifiedT7Cards
+} from '../programming/PersonalRecordDetector';
 import {
   ACCENT_CYAN,
   MIN_TOUCH_TARGET_PX,
@@ -92,7 +96,7 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
   microcycleSlots = DEMO_MICROCYCLE_SLOTS,
   teamAlerts = DEMO_TEAM_HEALTH_ALERTS
 }) => {
-  const { role, isModuleAllowed } = useTier();
+  const { role, isModuleAllowed, dataSilo } = useTier();
   const {
     contextMode,
     selectedTeam,
@@ -108,7 +112,55 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
   } = useAthleteContext();
 
   const [focusedActionId, setFocusedActionId] = useState<string | null>(null);
+  const [storedCards, setStoredCards] = useState<readonly CertifiedT7Card[]>([]);
   const isResearcherRole = role === ROLE_RESEARCHER_RESTRICTED;
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshCards = async (): Promise<void> => {
+      const targetIds = isTeamMode
+        ? roster.map((ath) => ath.id)
+        : selectedAthleteId
+        ? [selectedAthleteId]
+        : ['default'];
+      const results = await Promise.all(
+        targetIds.map((athleteId) =>
+          loadCertifiedT7Cards({ athleteId, siloPartition: dataSilo })
+        )
+      );
+      if (cancelled) {
+        return;
+      }
+      const merged: CertifiedT7Card[] = [];
+      const seenIds = new Set<string>();
+      for (const batch of results) {
+        for (const card of batch) {
+          if (!seenIds.has(card.id)) {
+            seenIds.add(card.id);
+            merged.push(card);
+          }
+        }
+      }
+      setStoredCards(merged);
+    };
+
+    void refreshCards();
+
+    const handleCardsUpdated = (): void => {
+      void refreshCards();
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener(CERTIFIED_CARDS_UPDATED_EVENT, handleCardsUpdated);
+    }
+
+    return () => {
+      cancelled = true;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(CERTIFIED_CARDS_UPDATED_EVENT, handleCardsUpdated);
+      }
+    };
+  }, [isTeamMode, roster, selectedAthleteId, dataSilo]);
 
   const rosterIdSet = useMemo<ReadonlySet<string>>(() => {
     return new Set(roster.map((ath) => ath.id));
@@ -131,14 +183,22 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
     if (isResearcherRole) {
       return [];
     }
+    const mergedCards: CertifiedT7Card[] = [...storedCards];
+    const seenIds = new Set(storedCards.map((c) => c.id));
+    for (const fallbackCard of certifiedCards) {
+      if (!seenIds.has(fallbackCard.id)) {
+        seenIds.add(fallbackCard.id);
+        mergedCards.push(fallbackCard);
+      }
+    }
     return resolveCertifiedCardsForContext(
-      certifiedCards,
+      mergedCards,
       contextMode,
       selectedAthleteId,
       selectedTeamId,
       rosterIdSet
     );
-  }, [isResearcherRole, certifiedCards, contextMode, selectedAthleteId, selectedTeamId, rosterIdSet]);
+  }, [isResearcherRole, storedCards, certifiedCards, contextMode, selectedAthleteId, selectedTeamId, rosterIdSet]);
 
   const activeMicrocycleSlots = useMemo<readonly MicrocycleDaySlot[]>(() => {
     return microcycleSlots.filter(
@@ -322,6 +382,7 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
               {/* Calendario Stagionale & Microciclo */}
               <MicrocycleCalendarWidget
                 slots={activeMicrocycleSlots}
+                onOpenCalendar={() => onNavigateModule?.('calendar')}
                 onOpenProgramming={() => onNavigateModule?.('programming')}
               />
 

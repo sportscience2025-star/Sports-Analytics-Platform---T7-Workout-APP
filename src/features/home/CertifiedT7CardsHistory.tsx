@@ -58,7 +58,15 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
   onExploreProgramming
 }) => {
   const [sharedSummaryPreview, setSharedSummaryPreview] = useState<ShareableT7Summary | null>(null);
+  const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
   const [focusedButtonId, setFocusedButtonId] = useState<string | null>(null);
+
+  const inspectedCard = cards.find((c) => c.id === inspectedCardId) ?? null;
+
+  const handleInspectClick = useCallback((card: CertifiedT7Card): void => {
+    setInspectedCardId((prev) => (prev === card.id ? null : card.id));
+    onInspectCard?.(card.id);
+  }, [onInspectCard]);
 
   const handleShareClick = useCallback((card: CertifiedT7Card): void => {
     if (!allowSharing) {
@@ -121,6 +129,70 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
           }}
         >
           Card &quot;{sharedSummaryPreview.workoutTitle}&quot; ({sharedSummaryPreview.formattedVolumeKg}): riepilogo privo di dati clinici/EMR pronto per la condivisione.
+        </div>
+      )}
+
+      {inspectedCard && (
+        <div
+          role="region"
+          aria-label={`Dettaglio Card Certificata ${sanitizeDisplayText(inspectedCard.sessionTitle, 'Sessione T7')}`}
+          style={{
+            padding: '0.9rem 1rem',
+            borderRadius: '12px',
+            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.55rem'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: ACCENT_CYAN }}>
+                {sanitizeDisplayText(inspectedCard.certificationCode, 'T7-CERT')} • {sanitizeDisplayText(inspectedCard.completedDateLabel, 'Completata')}
+              </span>
+              <h4 style={{ margin: '0.15rem 0 0', fontSize: '0.96rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
+                {sanitizeDisplayText(inspectedCard.sessionTitle, 'Sessione T7')}
+              </h4>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInspectedCardId(null)}
+              style={{
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                padding: '0.35rem 0.75rem',
+                borderRadius: '8px',
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                backgroundColor: SURFACE_SUBTLE_BG,
+                color: TEXT_PRIMARY_CONTRAST,
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              Chiudi dettaglio
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ color: TEXT_PRIMARY_CONTRAST }}>
+              Tonnellaggio: <strong>{formatSessionTonnageKg(inspectedCard.totalVolumeKg)}</strong>
+            </span>
+            <span style={{ color: TEXT_SECONDARY_CONTRAST }}>
+              Durata: <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{formatSessionDurationMin(inspectedCard.durationMin)}</strong>
+            </span>
+            <span style={{ color: '#34d399' }}>
+              PR rilevati: <strong>{inspectedCard.prCount}</strong>
+            </span>
+          </div>
+          {inspectedCard.prHighlights.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
+              {inspectedCard.prHighlights.map((hl, idx) => (
+                <li key={`${inspectedCard.id}-hl-${idx}`}>
+                  {sanitizeDisplayText(hl.exerciseName, 'Esercizio')}: <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{sanitizeDisplayText(hl.metricText, '-')}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -233,7 +305,8 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    onClick={() => onInspectCard?.(card.id)}
+                    aria-expanded={inspectedCardId === card.id}
+                    onClick={() => handleInspectClick(card)}
                     onFocus={(e) => handleFocus(`inspect-${card.id}`, e)}
                     onBlur={handleBlur}
                     style={{
@@ -241,7 +314,10 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                       minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                       padding: '0.4rem 0.65rem',
                       borderRadius: '8px',
-                      border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      border:
+                        inspectedCardId === card.id
+                          ? '1px solid rgba(56, 189, 248, 0.55)'
+                          : `1px solid ${SURFACE_BORDER_SUBTLE}`,
                       backgroundColor: 'rgba(15, 23, 42, 0.7)',
                       color: TEXT_PRIMARY_CONTRAST,
                       fontSize: '0.78rem',
@@ -250,7 +326,7 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                       ...getCommonFocusStyle(focusedButtonId === `inspect-${card.id}`)
                     }}
                   >
-                    Dettaglio
+                    {inspectedCardId === card.id ? 'Nascondi' : 'Dettaglio'}
                   </button>
 
                   {allowSharing && (
