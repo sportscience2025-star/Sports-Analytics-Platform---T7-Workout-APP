@@ -17,7 +17,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormattedExercise, PhaseBlueprint, WorkoutProgram, WorkoutSession } from '../../types/program';
 import type { Exercise } from '../../types/exercise';
-import { TIER_LEVEL_CONSUMER, TIER_LEVEL_PRO, type TierLevel } from '../../types/tier';
+import { TIER_LEVEL_CONSUMER } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
@@ -203,14 +203,20 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
   const [exportErrorMessage, setExportErrorMessage] = useState<string | null>(null);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [substitutionError, setSubstitutionError] = useState<string | null>(null);
+  const [repsDrafts, setRepsDrafts] = useState<Record<string, string>>({});
   const [focusedControlId, setFocusedControlId] = useState<string | null>(null);
 
   useEffect(() => {
     setLocalMacrocycle(macrocycle);
     setSelectedPhaseIndex(macrocycle.program.phases[0]?.phaseIndex ?? 1);
     setSelectedSessionIndex(0);
+    setRepsDrafts({});
     setSubstitutionError(null);
   }, [macrocycle]);
+
+  useEffect(() => {
+    setRepsDrafts({});
+  }, [selectedPhaseIndex, selectedSessionIndex]);
 
   const handleFocus = useCallback(
     (id: string, event: React.FocusEvent<HTMLElement>): void => {
@@ -314,7 +320,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
       if (!activePhase) {
         return;
       }
-      const cleanReps = rawValue.trim().length > 0 ? rawValue : '8';
+      const cleanReps = rawValue.trim().length > 0 ? rawValue.trim() : '8';
       const updated = updateExerciseInProgram(
         program,
         activePhase.phaseIndex,
@@ -325,6 +331,36 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
       commitUpdatedProgram(updated);
     },
     [activePhase, program, selectedSessionIndex, commitUpdatedProgram]
+  );
+
+  const handleRepsDraftChange = useCallback(
+    (draftKey: string, exerciseIndex: number, rawValue: string): void => {
+      setRepsDrafts((prev) => ({ ...prev, [draftKey]: rawValue }));
+      if (rawValue.trim().length > 0) {
+        handleEditReps(exerciseIndex, rawValue);
+      }
+    },
+    [handleEditReps]
+  );
+
+  const handleRepsBlur = useCallback(
+    (draftKey: string, exerciseIndex: number, fallbackReps: string | number): void => {
+      const currentDraft = repsDrafts[draftKey];
+      if (currentDraft !== undefined) {
+        const normalized = currentDraft.trim().length > 0 ? currentDraft.trim() : '8';
+        if (normalized !== String(fallbackReps)) {
+          handleEditReps(exerciseIndex, normalized);
+        } else if (currentDraft.trim().length === 0) {
+          handleEditReps(exerciseIndex, '8');
+        }
+        setRepsDrafts((prev) => {
+          const next = { ...prev };
+          delete next[draftKey];
+          return next;
+        });
+      }
+    },
+    [repsDrafts, handleEditReps]
   );
 
   const handleEditLoadKg = useCallback(
@@ -426,8 +462,13 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
       setExportStatusMessage(null);
 
       try {
-        const effectiveTier: TierLevel =
-          tier === TIER_LEVEL_CONSUMER ? TIER_LEVEL_PRO : tier;
+        if (tier === TIER_LEVEL_CONSUMER && format !== 'pdf') {
+          setExportErrorMessage(
+            `Esportazione ${format.toUpperCase()} non consentita nel piano Tier 1 Base: e disponibile solo il formato PDF statico. Passa a Tier 2 Pro per sbloccare Excel (.xlsx), Word (.docx) e Notes (.txt).`
+          );
+          return;
+        }
+
         const safeAthleteSlug = sanitizeDisplayText(program.athleteName, 'atleta')
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '_');
@@ -435,7 +476,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
         const result = await unifiedExportService.export({
           format,
           filename: `t7_macrociclo_${safeAthleteSlug}_${program.durationWeeks}w`,
-          tier: effectiveTier,
+          tier,
           role,
           siloPartition: dataSilo,
           title: `Macrociclo ${program.periodizationMethod} (${program.durationWeeks} Settimane) - ${program.athleteName}`,
@@ -607,7 +648,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
             gap: '0.75rem',
           }}
         >
@@ -693,7 +734,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 78px), 1fr))',
               gap: '0.45rem',
             }}
           >
@@ -769,6 +810,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                 <button
                   key={`phase-tab-${phase.phaseIndex}`}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => {
                     setSelectedPhaseIndex(phase.phaseIndex);
                     setSelectedSessionIndex(0);
@@ -836,6 +878,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                 <button
                   key={`session-tab-${activePhase.phaseIndex}-${sIdx}`}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedSessionIndex(sIdx)}
                   onFocus={(e) => handleFocus(`session-tab-${sIdx}`, e)}
                   onBlur={handleBlur}
@@ -947,7 +990,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                     <div
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
                         gap: '0.65rem',
                       }}
                     >
@@ -959,7 +1002,8 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           gap: '0.25rem',
                           fontSize: '0.74rem',
                           color: TEXT_SECONDARY_CONTRAST,
-                          gridColumn: 'span 2',
+                          gridColumn: '1 / -1',
+                          minWidth: 0,
                         }}
                       >
                         Sostituisci da Pool Sicuro (AVAILABLE / ADAPTED)
@@ -969,6 +1013,9 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           }
                           onChange={(e) => handleSubstituteExercise(exIdx, e.target.value)}
                           style={{
+                            width: '100%',
+                            minWidth: 0,
+                            boxSizing: 'border-box',
                             minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                             padding: '0.45rem 0.65rem',
                             borderRadius: '8px',
@@ -996,6 +1043,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           gap: '0.25rem',
                           fontSize: '0.74rem',
                           color: TEXT_SECONDARY_CONTRAST,
+                          minWidth: 0,
                         }}
                       >
                         Serie
@@ -1006,6 +1054,9 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           value={ex.sets}
                           onChange={(e) => handleEditSets(exIdx, e.target.value)}
                           style={{
+                            width: '100%',
+                            minWidth: 0,
+                            boxSizing: 'border-box',
                             minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                             padding: '0.45rem 0.65rem',
                             borderRadius: '8px',
@@ -1024,14 +1075,35 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           gap: '0.25rem',
                           fontSize: '0.74rem',
                           color: TEXT_SECONDARY_CONTRAST,
+                          minWidth: 0,
                         }}
                       >
                         Ripetizioni / Durata
                         <input
                           type="text"
-                          value={String(ex.reps)}
-                          onChange={(e) => handleEditReps(exIdx, e.target.value)}
+                          value={
+                            repsDrafts[
+                              `${activePhase.phaseIndex}-${selectedSessionIndex}-${exIdx}`
+                            ] ?? String(ex.reps)
+                          }
+                          onChange={(e) =>
+                            handleRepsDraftChange(
+                              `${activePhase.phaseIndex}-${selectedSessionIndex}-${exIdx}`,
+                              exIdx,
+                              e.target.value
+                            )
+                          }
+                          onBlur={() =>
+                            handleRepsBlur(
+                              `${activePhase.phaseIndex}-${selectedSessionIndex}-${exIdx}`,
+                              exIdx,
+                              ex.reps
+                            )
+                          }
                           style={{
+                            width: '100%',
+                            minWidth: 0,
+                            boxSizing: 'border-box',
                             minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                             padding: '0.45rem 0.65rem',
                             borderRadius: '8px',
@@ -1050,6 +1122,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           gap: '0.25rem',
                           fontSize: '0.74rem',
                           color: TEXT_SECONDARY_CONTRAST,
+                          minWidth: 0,
                         }}
                       >
                         Carico Manuale (kg)
@@ -1064,6 +1137,9 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           value={ex.loadKg ?? ''}
                           onChange={(e) => handleEditLoadKg(exIdx, e.target.value)}
                           style={{
+                            width: '100%',
+                            minWidth: 0,
+                            boxSizing: 'border-box',
                             minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                             padding: '0.45rem 0.65rem',
                             borderRadius: '8px',
@@ -1083,6 +1159,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                         gap: '0.25rem',
                         fontSize: '0.74rem',
                         color: TEXT_SECONDARY_CONTRAST,
+                        minWidth: 0,
                       }}
                     >
                       Note Tecniche & Adattamenti Clinici
@@ -1091,6 +1168,9 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                         value={ex.notes ?? ''}
                         onChange={(e) => handleEditNotes(exIdx, e.target.value)}
                         style={{
+                          width: '100%',
+                          minWidth: 0,
+                          boxSizing: 'border-box',
                           minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                           padding: '0.45rem 0.65rem',
                           borderRadius: '8px',
@@ -1141,7 +1221,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
             gap: '0.65rem',
           }}
         >
@@ -1256,7 +1336,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
             gap: '0.75rem',
             fontSize: '0.81rem',
             color: TEXT_SECONDARY_CONTRAST,
@@ -1325,7 +1405,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
               gap: '0.65rem',
             }}
           >

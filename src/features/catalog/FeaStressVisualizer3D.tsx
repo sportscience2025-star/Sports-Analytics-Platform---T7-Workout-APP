@@ -9,6 +9,20 @@
 
 import React, { useState, useMemo } from 'react';
 import {
+  ACCENT_INDIGO,
+  MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_MUTED_SAFE,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+} from '../../components/common/ui-state-utils';
+import {
   FEA_STRESS_UNIT_NEWTON,
   FEA_STRESS_UNIT_MPA,
   type FeaStressUnit,
@@ -91,8 +105,8 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
     <section
       aria-label="Viewer Passivo Stress Muscolare FEA 3D"
       style={{
-        background: '#0b0e14',
-        border: '1px solid #1f293d',
+        background: SURFACE_DARK_BG,
+        border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
         borderRadius: '0.625rem',
         padding: '1rem',
         display: 'flex',
@@ -109,18 +123,18 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
                 fontWeight: 700,
                 padding: '0.18rem 0.5rem',
                 borderRadius: '4px',
-                background: 'rgba(16, 185, 129, 0.14)',
-                color: '#34d399',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                background: SUCCESS_SURFACE_BG,
+                color: SUCCESS_TEXT_SAFE,
+                border: `1px solid ${SUCCESS_BORDER_COLOR}`,
               }}
             >
               Viewer FEA Passivo | Solver Server-Side ({payload.solverJobId})
             </span>
-            <span style={{ fontSize: '0.7rem', fontFamily: 'monospace', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.7rem', fontFamily: 'monospace', color: TEXT_SECONDARY_CONTRAST }}>
               Silo: {payload.siloPartition}
             </span>
           </div>
-          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc', textTransform: 'uppercase' }}>
+          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST, textTransform: 'uppercase' }}>
             Mappa Tensione Fibre Muscolari FEA ({unit})
           </h3>
         </div>
@@ -138,12 +152,12 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
                 aria-pressed={isSelected}
                 onClick={() => setUnit(btn.id)}
                 style={{
-                  minHeight: '38px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   padding: '0.35rem 0.75rem',
                   borderRadius: '0.375rem',
-                  border: isSelected ? '1px solid #6366f1' : '1px solid #334155',
-                  background: isSelected ? 'rgba(99, 102, 241, 0.22)' : '#111827',
-                  color: isSelected ? '#e0e7ff' : '#94a3b8',
+                  border: isSelected ? `1px solid ${ACCENT_INDIGO}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  background: isSelected ? 'rgba(94, 106, 210, 0.22)' : SURFACE_CARD_BG,
+                  color: isSelected ? TEXT_PRIMARY_CONTRAST : TEXT_SECONDARY_CONTRAST,
                   fontSize: '0.8rem',
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -167,8 +181,8 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
         {/* Silhouette Anatomica Colorimetrica FEA */}
         <div
           style={{
-            background: '#080c16',
-            border: '1px solid #1e293b',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.75rem',
             display: 'flex',
@@ -184,8 +198,8 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
             width="195"
             height="230"
           >
-            <circle cx="110" cy="24" r="14" fill="rgba(148,163,184,0.18)" stroke="#475569" />
-            <rect x="82" y="44" width="56" height="44" rx="7" fill="rgba(148,163,184,0.18)" stroke="#475569" />
+            <circle cx="110" cy="24" r="14" fill="rgba(148,163,184,0.18)" stroke={TEXT_MUTED_SAFE} />
+            <rect x="82" y="44" width="56" height="44" rx="7" fill="rgba(148,163,184,0.18)" stroke={TEXT_MUTED_SAFE} />
             <rect
               x="86"
               y="90"
@@ -193,7 +207,7 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
               height="38"
               rx="6"
               fill={colorForRegion('core')}
-              stroke="#64748b"
+              stroke={TEXT_MUTED_SAFE}
               data-fea-region="core"
             />
             <rect
@@ -203,7 +217,7 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
               height="22"
               rx="7"
               fill={colorForRegion('glutes')}
-              stroke="#64748b"
+              stroke={TEXT_MUTED_SAFE}
               data-fea-region="glutes"
             />
             <rect
@@ -213,7 +227,7 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
               height="48"
               rx="7"
               fill={colorForRegion('quads')}
-              stroke="#64748b"
+              stroke={TEXT_MUTED_SAFE}
               data-fea-region="quads"
             />
             <rect
@@ -223,7 +237,7 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
               height="48"
               rx="7"
               fill={colorForRegion('quads')}
-              stroke="#64748b"
+              stroke={TEXT_MUTED_SAFE}
               data-fea-region="quads"
             />
             <rect
@@ -233,7 +247,7 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
               height="42"
               rx="6"
               fill={colorForRegion('calves')}
-              stroke="#64748b"
+              stroke={TEXT_MUTED_SAFE}
               data-fea-region="calves"
             />
             <rect
@@ -243,11 +257,11 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
               height="42"
               rx="6"
               fill={colorForRegion('calves')}
-              stroke="#64748b"
+              stroke={TEXT_MUTED_SAFE}
               data-fea-region="calves"
             />
           </svg>
-          <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.72rem', color: '#cbd5e1', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.72rem', color: TEXT_SECONDARY_CONTRAST, flexWrap: 'wrap' }}>
             {(['nominal', 'elevated', 'critical'] as const).map((zone) => (
               <span key={zone} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                 <span
@@ -279,8 +293,8 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
               <div
                 key={sample.regionId}
                 style={{
-                  background: '#111827',
-                  border: '1px solid #1f293d',
+                  background: SURFACE_SUBTLE_BG,
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                   borderLeft: `4px solid ${zoneColor}`,
                   borderRadius: '0.45rem',
                   padding: '0.65rem 0.75rem',
@@ -291,10 +305,10 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#f8fafc' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
                     {sample.muscleName}
                   </div>
-                  <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                  <div style={{ fontSize: '0.74rem', color: TEXT_SECONDARY_CONTRAST }}>
                     {FEA_ZONE_LABELS[sample.riskZone]} ({loadPct}% soglia fibra)
                   </div>
                 </div>

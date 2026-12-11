@@ -185,6 +185,10 @@ const EXCEL_HEADER_ROW_HEIGHT = 22;
 const EXCEL_DATA_ROW_HEIGHT = 20;
 const EXCEL_DEFAULT_SHEET_NAME = 'Esportazione T7';
 const EXCEL_MAX_SHEET_NAME_LENGTH = 31;
+const EXCEL_NUMFMT_KG = '0.0 "kg"';
+const EXCEL_NUMFMT_INT = '0';
+const EXCEL_NUMFMT_DEC = '0.0';
+const EXCEL_NUMFMT_SEC = '0 "s"';
 
 const HTTP_SUCCESS_STATUS_MIN = 200;
 const HTTP_SUCCESS_STATUS_MAX = 299;
@@ -208,7 +212,7 @@ interface PdfTextLine {
 /** Dati tabellari normalizzati estratti dalla richiesta o dal WorkoutProgram */
 interface NormalizedTabularData {
   readonly headers: readonly string[];
-  readonly rows: readonly (readonly string[])[];
+  readonly rows: readonly (readonly ExportCellValue[])[];
 }
 
 // ============================================================================
@@ -853,6 +857,24 @@ function toStrictUint8Array(raw: ArrayBuffer | ArrayBufferView): Uint8Array<Arra
 }
 
 /**
+ * Normalizza un valore di cella preservando i numeri finiti reali per l'esportazione Excel
+ * e convertendo i valori mancanti/non validi in stringa sicura.
+ *
+ * @param value - Valore grezzo della cella
+ * @param fallback - Testo di ripiego se assente o non numerico
+ * @returns Numero finito oppure stringa sicura
+ */
+function normalizeTabularCellValue(
+  value: unknown,
+  fallback: string = CELL_EMPTY_FALLBACK
+): ExportCellValue {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : fallback;
+  }
+  return formatSafeCellText(value, fallback);
+}
+
+/**
  * Estrae intestazioni e righe normalizzate dalla richiesta o, in assenza di righe esplicite,
  * dal WorkoutProgram allegato.
  *
@@ -864,7 +886,7 @@ function resolveTabularData(request: UnifiedExportRequest): NormalizedTabularDat
     return {
       headers: (request.headers ?? []).map((h) => formatSafeCellText(h, TABLE_EMPTY_PLACEHOLDER)),
       rows: (request.rows ?? []).map((row) =>
-        row.map((cell) => formatSafeCellText(cell, CELL_EMPTY_FALLBACK))
+        row.map((cell) => normalizeTabularCellValue(cell, CELL_EMPTY_FALLBACK))
       ),
     };
   }
@@ -877,12 +899,13 @@ function resolveTabularData(request: UnifiedExportRequest): NormalizedTabularDat
 }
 
 /**
- * Converte un WorkoutProgram in vista tabellare flat riutilizzabile da PDF, CSV e XLSX.
+ * Converte un WorkoutProgram in vista tabellare flat riutilizzabile da PDF, CSV e XLSX,
+ * includendo la colonna `'Carico (kg)'` da `ex.loadKg` e valori numerici reali.
  *
  * @param program - Programma di allenamento strutturato
  * @returns Intestazioni e righe esercizi
  */
-function extractTabularDataFromProgram(program: WorkoutProgram): NormalizedTabularData {
+export function extractTabularDataFromProgram(program: WorkoutProgram): NormalizedTabularData {
   const headers: string[] = [
     'Fase',
     'Giorno',
@@ -890,13 +913,14 @@ function extractTabularDataFromProgram(program: WorkoutProgram): NormalizedTabul
     'Esercizio',
     'Serie',
     'Ripetizioni',
+    'Carico (kg)',
     'Carico (% 1RM)',
     'RPE',
     'Recupero (s)',
     'Note',
   ];
 
-  const rows: string[][] = [];
+  const rows: ExportCellValue[][] = [];
   for (const phase of program.phases) {
     for (const session of phase.sessions) {
       for (const item of session.warmup) {
@@ -905,11 +929,14 @@ function extractTabularDataFromProgram(program: WorkoutProgram): NormalizedTabul
           formatSafeCellText(session.dayName, TABLE_EMPTY_PLACEHOLDER),
           'Riscaldamento',
           formatSafeCellText(item.name, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(item.sets, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(item.reps, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.sets, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.reps, TABLE_EMPTY_PLACEHOLDER),
+          typeof item.loadKg === 'number' && Number.isFinite(item.loadKg) && item.loadKg > 0
+            ? item.loadKg
+            : TABLE_EMPTY_PLACEHOLDER,
           TABLE_EMPTY_PLACEHOLDER,
-          formatSafeCellText(item.rpe, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(item.restSec, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.rpe, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.restSec, TABLE_EMPTY_PLACEHOLDER),
           formatSafeCellText(item.notes, CELL_EMPTY_FALLBACK),
         ]);
       }
@@ -920,13 +947,16 @@ function extractTabularDataFromProgram(program: WorkoutProgram): NormalizedTabul
           formatSafeCellText(session.dayName, TABLE_EMPTY_PLACEHOLDER),
           formatSafeCellText(ex.category, 'Principale'),
           formatSafeCellText(ex.name, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(ex.sets, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(ex.reps, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(ex.sets, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(ex.reps, TABLE_EMPTY_PLACEHOLDER),
+          typeof ex.loadKg === 'number' && Number.isFinite(ex.loadKg) && ex.loadKg > 0
+            ? ex.loadKg
+            : TABLE_EMPTY_PLACEHOLDER,
           ex.loadPct1RM !== undefined && Number.isFinite(ex.loadPct1RM)
             ? `${ex.loadPct1RM}%`
             : TABLE_EMPTY_PLACEHOLDER,
-          formatSafeCellText(ex.rpe, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(ex.restSec, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(ex.rpe, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(ex.restSec, TABLE_EMPTY_PLACEHOLDER),
           formatSafeCellText(ex.notes, CELL_EMPTY_FALLBACK),
         ]);
       }
@@ -937,11 +967,14 @@ function extractTabularDataFromProgram(program: WorkoutProgram): NormalizedTabul
           formatSafeCellText(session.dayName, TABLE_EMPTY_PLACEHOLDER),
           'Defaticamento',
           formatSafeCellText(item.name, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(item.sets, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(item.reps, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.sets, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.reps, TABLE_EMPTY_PLACEHOLDER),
+          typeof item.loadKg === 'number' && Number.isFinite(item.loadKg) && item.loadKg > 0
+            ? item.loadKg
+            : TABLE_EMPTY_PLACEHOLDER,
           TABLE_EMPTY_PLACEHOLDER,
-          formatSafeCellText(item.rpe, TABLE_EMPTY_PLACEHOLDER),
-          formatSafeCellText(item.restSec, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.rpe, TABLE_EMPTY_PLACEHOLDER),
+          normalizeTabularCellValue(item.restSec, TABLE_EMPTY_PLACEHOLDER),
           formatSafeCellText(item.notes, CELL_EMPTY_FALLBACK),
         ]);
       }
@@ -1019,16 +1052,26 @@ async function buildUnlockedExcelBytes(
     });
   }
 
-  // Righe dati (esplicitamente sbloccate: Regola 05)
+  // Righe dati (esplicitamente sbloccate: Regola 05) con numFmt numerico reale
   for (let rowIdx = 0; rowIdx < tabular.rows.length; rowIdx++) {
     const dataRow = worksheet.addRow([...tabular.rows[rowIdx]]);
     dataRow.height = EXCEL_DATA_ROW_HEIGHT;
     const fillHex = rowIdx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
-    dataRow.eachCell((cell) => {
+    dataRow.eachCell((cell, colNumber) => {
       cell.font = { name: 'Segoe UI', size: 10, color: { argb: 'FF1E293B' } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillHex } };
       cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
       cell.protection = { locked: false };
+      if (typeof cell.value === 'number' && Number.isFinite(cell.value)) {
+        const headerLabel = (tabular.headers[colNumber - 1] ?? '').toLowerCase();
+        if (headerLabel.includes('kg')) {
+          cell.numFmt = EXCEL_NUMFMT_KG;
+        } else if (headerLabel.includes('(s)') || headerLabel.includes('recupero')) {
+          cell.numFmt = EXCEL_NUMFMT_SEC;
+        } else {
+          cell.numFmt = Number.isInteger(cell.value) ? EXCEL_NUMFMT_INT : EXCEL_NUMFMT_DEC;
+        }
+      }
     });
   }
 
@@ -1040,7 +1083,7 @@ async function buildUnlockedExcelBytes(
       maxLen = Math.max(maxLen, headerText.length + EXCEL_COL_PADDING);
     }
     for (const row of tabular.rows) {
-      const cellText = row[colIdx];
+      const cellText = formatSafeCellText(row[colIdx], CELL_EMPTY_FALLBACK);
       if (cellText) {
         maxLen = Math.max(maxLen, cellText.length + EXCEL_COL_PADDING);
       }

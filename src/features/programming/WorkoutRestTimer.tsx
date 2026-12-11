@@ -548,6 +548,7 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
             <button
               key={presetSec}
               type="button"
+              aria-pressed={isCurrent}
               onClick={() => startTimerWithDuration(presetSec)}
               onFocus={(e) => handleFocus(`preset-${presetSec}`, e)}
               onBlur={handleBlur}

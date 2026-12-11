@@ -12,6 +12,7 @@
 import assert from 'node:assert';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import ExcelJS from 'exceljs';
 import { allConditions } from '../src/data/conditions';
 import { scientificSources } from '../src/data/sources';
 import { allExercises } from '../src/data/exercises';
@@ -49,10 +50,12 @@ import {
   UnifiedExportService,
   assertExportFormatAllowed,
   buildNotesContent,
+  extractTabularDataFromProgram,
 } from '../src/services/export/UnifiedExportService';
 import { InMemoryStorageEngine, SyncQueueService } from '../src/services/storage';
 import { AnamnesticTriageWizard } from '../src/features/programming/AnamnesticTriageWizard';
 import { MacrocyclePeriodizationView } from '../src/features/programming/MacrocyclePeriodizationView';
+import { ExerciseSwapModal } from '../src/components/exercises/ExerciseSwapModal';
 import {
   SILO1_CONSUMER,
   SILO1_PRO,
@@ -61,6 +64,7 @@ import {
   TIER_LEVEL_ELITE,
   TIER_LEVEL_PRO,
   isClinicalStaff,
+  isOrthopedicRehabClinician,
   type UserRole,
 } from '../src/types/tier';
 import type { T7EngineAdapter } from '../src/services/api/engine-adapter';
@@ -213,9 +217,10 @@ async function testClinicalRoleGuardArt348(): Promise<void> {
     assert.strictEqual(guardSpoofLicense.requiresClinicalSupervision, true);
   }
 
-  // Staff clinico SENZA licenza -> requiresClinicalSupervision === true
+  // Staff clinico ortopedico/riabilitativo SENZA licenza -> requiresClinicalSupervision === true
   for (const role of CLINICAL_ROLES) {
     assert.strictEqual(isClinicalStaff(role), true);
+    assert.strictEqual(isOrthopedicRehabClinician(role), true);
     const guardWithoutLicense = evaluateClinicalRoleGuard(role, false, restrictedConditions);
     assert.strictEqual(guardWithoutLicense.requiresClinicalSupervision, true);
 
@@ -223,6 +228,15 @@ async function testClinicalRoleGuardArt348(): Promise<void> {
     const guardLicensed = evaluateClinicalRoleGuard(role, true, restrictedConditions);
     assert.strictEqual(guardLicensed.requiresClinicalSupervision, false);
     assert.strictEqual(guardLicensed.warningMessage, undefined);
+  }
+
+  // Nutrizionisti e dietisti (pur appartenendo a isClinicalStaff per la nutrizione) NON possono eseguire atti ortopedici/neurologici/post-chirurgici ex Art. 348 c.p.
+  for (const nutritionRole of ['clinical_nutritionist', 'dietitian'] as const) {
+    assert.strictEqual(isClinicalStaff(nutritionRole), true);
+    assert.strictEqual(isOrthopedicRehabClinician(nutritionRole), false);
+    const guardNutrition = evaluateClinicalRoleGuard(nutritionRole, true, restrictedConditions);
+    assert.strictEqual(guardNutrition.requiresClinicalSupervision, true);
+    assert.ok(guardNutrition.warningMessage?.includes('348'));
   }
 
   // Verifica integrazione completa dentro runAnamnesticTriage119
@@ -475,6 +489,42 @@ async function testMacrocycleDupBlockAndAntiLeak(): Promise<MacrocycleTier2Respo
     'Il filtro anti-leak deve rimuovere ogni esercizio EXCLUDED eventualmente restituito dall adapter'
   );
 
+  // Caso D: Preservazione esplicita di 'Clinico_Anziano' fino a generateProgram senza sovrascrittura a 'Clinico'
+  let capturedPatientType: string | undefined;
+  const spyAdapter: T7EngineAdapter = {
+    executionSource: localAdapter.executionSource,
+    analyzeVbt: (req) => localAdapter.analyzeVbt(req),
+    analyzePap: (req) => localAdapter.analyzePap(req),
+    analyzeClinicalRisk: (req) => localAdapter.analyzeClinicalRisk(req),
+    queryRag: (req) => localAdapter.queryRag(req),
+    generateProgram: async (req) => {
+      capturedPatientType = req.params.patientType;
+      return localAdapter.generateProgram(req);
+    },
+  };
+  await generateTier2Macrocycle(spyAdapter, {
+    athleteId: TEST_ATHLETE_ID,
+    athleteName: TEST_ATHLETE_NAME,
+    durationWeeks: 8,
+    daysPerWeek: 3,
+    model: 'DUP',
+    goal: 'Forza',
+    level: 'Principiante',
+    sport: 'Salute & Longevita',
+    patientType: 'Clinico_Anziano',
+    selectedConditionIds: ['osteoporosi'],
+    injuryHistoryNotes: '',
+    role: 'physiotherapist',
+    hasClinicalLicense: true,
+    siloPartition: SILO1_PRO,
+    tier: TIER_LEVEL_PRO,
+  });
+  assert.strictEqual(
+    capturedPatientType,
+    'Clinico_Anziano',
+    'patientType Clinico_Anziano deve essere preservato senza sovrascrittura a Clinico'
+  );
+
   return dupResponse;
 }
 
@@ -524,19 +574,71 @@ async function testTier2FourFormatExports(
   assert.strictEqual(pdfResult.protected, false);
   assert.strictEqual(pdfResult.filename, 'macrociclo_triage.pdf');
 
-  // 2) XLSX sbloccato (protected: false, Regola 05)
+  // 2) XLSX sbloccato (protected: false, Regola 05) con colonna 'Carico (kg)' e numFmt numerici reali
+  const programWithLoads = {
+    ...macrocycle.program,
+    phases: macrocycle.program.phases.map((p, pIdx) =>
+      pIdx === 0
+        ? {
+            ...p,
+            sessions: p.sessions.map((s, sIdx) =>
+              sIdx === 0
+                ? {
+                    ...s,
+                    exercises: s.exercises.map((ex, eIdx) =>
+                      eIdx === 0 ? { ...ex, loadKg: 112.5 } : ex
+                    ),
+                  }
+                : s
+            ),
+          }
+        : p
+    ),
+  };
+  const tabularProgram = extractTabularDataFromProgram(programWithLoads);
+  const loadKgColIdx = tabularProgram.headers.indexOf('Carico (kg)');
+  assert.ok(loadKgColIdx >= 0, "extractTabularDataFromProgram deve includere la colonna 'Carico (kg)'");
+  assert.ok(
+    tabularProgram.rows.some((r) => r[loadKgColIdx] === 112.5),
+    "extractTabularDataFromProgram deve esportare ex.loadKg numerico nella colonna 'Carico (kg)'"
+  );
+
   const xlsxResult = await exportService.export({
     format: 'xlsx',
     filename: 'macrociclo_triage',
     tier: TIER_LEVEL_PRO,
     siloPartition: SILO1_PRO,
     title: 'Macrociclo Tier 2',
-    program: macrocycle.program,
+    program: programWithLoads,
   });
   assert.strictEqual(xlsxResult.ok, true);
   assert.strictEqual(xlsxResult.protected, false);
   assert.strictEqual(xlsxResult.filename, 'macrociclo_triage.xlsx');
   assert.ok(xlsxResult.bytes && xlsxResult.bytes[0] === ZIP_MAGIC_BYTE_0 && xlsxResult.bytes[1] === ZIP_MAGIC_BYTE_1);
+
+  const parsedWorkbook = new ExcelJS.Workbook();
+  await parsedWorkbook.xlsx.load(xlsxResult.bytes.buffer as ArrayBuffer);
+  const sheet = parsedWorkbook.worksheets[0];
+  assert.ok(sheet, 'Workbook XLSX deve contenere almeno un foglio');
+  let foundLoadKgCell = false;
+  let foundRestSecCell = false;
+  sheet.eachRow((row) => {
+    const kgVal = row.getCell(loadKgColIdx + 1).value;
+    const kgFmt = row.getCell(loadKgColIdx + 1).numFmt;
+    if (kgVal === 112.5 && kgFmt === '0.0 "kg"') {
+      foundLoadKgCell = true;
+    }
+    const restColIdx = tabularProgram.headers.indexOf('Recupero (s)');
+    if (restColIdx >= 0) {
+      const restVal = row.getCell(restColIdx + 1).value;
+      const restFmt = row.getCell(restColIdx + 1).numFmt;
+      if (typeof restVal === 'number' && restFmt === '0 "s"') {
+        foundRestSecCell = true;
+      }
+    }
+  });
+  assert.ok(foundLoadKgCell, 'XLSX deve scrivere 112.5 come numero reale con numFmt 0.0 "kg"');
+  assert.ok(foundRestSecCell, 'XLSX deve scrivere Recupero (s) come numero reale con numFmt 0 "s"');
 
   // 3) DOCX (accodato offline in assenza di Cloud Run attivo)
   const docxResult = await exportService.export({
@@ -663,6 +765,22 @@ function testReactSsrComponents(macrocycle: MacrocycleTier2Response): void {
   assert.ok(periodizationHtml.includes('Esporta Word (.docx)'));
   assert.ok(periodizationHtml.includes('Esporta Notes (.txt)'));
   assert.ok(periodizationHtml.includes('Avvia Seduta nel Workout Player'));
+  assert.ok(periodizationHtml.includes('aria-pressed="true"'));
+
+  // ExerciseSwapModal con filtro clinico excludedExerciseIds
+  const firstExcluded = macrocycle.triage.classifiedExercises.excluded[0] ?? allExercises[0];
+  const swapModalHtml = renderToStaticMarkup(
+    React.createElement(ExerciseSwapModal, {
+      targetExerciseName: 'Esercizio Test',
+      excludedExerciseIds: [firstExcluded.id],
+      isOpen: true,
+      onClose: () => undefined,
+      onSelectReplacement: () => undefined,
+    })
+  );
+  assertSafeClinicalSsrHtml(swapModalHtml, 'ExerciseSwapModal Excluded Filter');
+  assert.ok(swapModalHtml.includes('data-clinical-swap-filter="active"'));
+  assert.strictEqual(swapModalHtml.includes(firstExcluded.name), false);
 }
 
 // ============================================================================

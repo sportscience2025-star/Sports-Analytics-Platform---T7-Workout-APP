@@ -15,7 +15,7 @@ import {
   TIER_LEVEL_CONSUMER,
   TIER_LEVEL_ELITE,
   TIER_LEVEL_PRO,
-  isClinicalStaff,
+  isOrthopedicRehabClinician,
   type DataSiloPartition,
   type TierLevel,
   type UserRole,
@@ -295,7 +295,7 @@ export function applyDualSignTransition(
   }
 
   if (request.slot === 'doctor') {
-    if (!isClinicalStaff(request.signerRole) || !request.signerHasClinicalLicense) {
+    if (!isOrthopedicRehabClinician(request.signerRole) || !request.signerHasClinicalLicense) {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,

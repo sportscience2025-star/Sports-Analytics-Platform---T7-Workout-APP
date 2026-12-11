@@ -5,13 +5,19 @@
  * Conforme a Regola 01 (zero emoji, strict TS) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
   ACCENT_CYAN,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
   MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
   SURFACE_SUBTLE_BG,
   TEXT_PRIMARY_CONTRAST,
   TEXT_SECONDARY_CONTRAST,
@@ -60,6 +66,12 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
   const [sharedSummaryPreview, setSharedSummaryPreview] = useState<ShareableT7Summary | null>(null);
   const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
   const [focusedButtonId, setFocusedButtonId] = useState<string | null>(null);
+
+  // Riallinea anteprima condivisione e dettaglio aperto al cambio di lista card / contesto atleta
+  useEffect(() => {
+    setSharedSummaryPreview(null);
+    setInspectedCardId(null);
+  }, [cards]);
 
   const inspectedCard = cards.find((c) => c.id === inspectedCardId) ?? null;
 
@@ -121,9 +133,9 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
           style={{
             padding: '0.65rem 0.85rem',
             borderRadius: '10px',
-            backgroundColor: 'rgba(16, 185, 129, 0.14)',
-            border: '1px solid rgba(16, 185, 129, 0.4)',
-            color: '#6ee7b7',
+            backgroundColor: SUCCESS_SURFACE_BG,
+            border: `1px solid ${SUCCESS_BORDER_COLOR}`,
+            color: SUCCESS_TEXT_SAFE,
             fontSize: '0.8rem',
             fontWeight: 600
           }}
@@ -139,8 +151,8 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
           style={{
             padding: '0.9rem 1rem',
             borderRadius: '12px',
-            backgroundColor: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(56, 189, 248, 0.35)',
+            backgroundColor: SURFACE_DARK_BG,
+            border: `1px solid ${INFO_BORDER_COLOR}`,
             display: 'flex',
             flexDirection: 'column',
             gap: '0.55rem'
@@ -180,7 +192,7 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
             <span style={{ color: TEXT_SECONDARY_CONTRAST }}>
               Durata: <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{formatSessionDurationMin(inspectedCard.durationMin)}</strong>
             </span>
-            <span style={{ color: '#34d399' }}>
+            <span style={{ color: SUCCESS_TEXT_SAFE }}>
               PR rilevati: <strong>{inspectedCard.prCount}</strong>
             </span>
           </div>
@@ -222,8 +234,8 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 padding: '0.45rem 0.9rem',
                 borderRadius: '8px',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                border: `1px solid ${INFO_BORDER_COLOR}`,
+                backgroundColor: INFO_SURFACE_BG,
                 color: ACCENT_CYAN,
                 fontSize: '0.8rem',
                 fontWeight: 700,
@@ -290,7 +302,7 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                     {formatSessionDurationMin(card.durationMin)}
                   </span>
                   {card.prCount > 0 && (
-                    <span style={{ color: '#34d399', fontWeight: 700 }}>
+                    <span style={{ color: SUCCESS_TEXT_SAFE, fontWeight: 700 }}>
                       {card.prCount} PR
                     </span>
                   )}
@@ -316,9 +328,9 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                       borderRadius: '8px',
                       border:
                         inspectedCardId === card.id
-                          ? '1px solid rgba(56, 189, 248, 0.55)'
+                          ? `1px solid ${INFO_BORDER_COLOR}`
                           : `1px solid ${SURFACE_BORDER_SUBTLE}`,
-                      backgroundColor: 'rgba(15, 23, 42, 0.7)',
+                      backgroundColor: SURFACE_DARK_BG,
                       color: TEXT_PRIMARY_CONTRAST,
                       fontSize: '0.78rem',
                       fontWeight: 600,
@@ -340,8 +352,8 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                         minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                         padding: '0.4rem 0.65rem',
                         borderRadius: '8px',
-                        border: '1px solid rgba(56, 189, 248, 0.35)',
-                        backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                        border: `1px solid ${INFO_BORDER_COLOR}`,
+                        backgroundColor: INFO_SURFACE_BG,
                         color: ACCENT_CYAN,
                         fontSize: '0.78rem',
                         fontWeight: 700,

@@ -10,6 +10,11 @@
 import ExcelJS from 'exceljs';
 import type { WorkoutProgram } from '../types/program';
 
+const EXCEL_NUMFMT_KG = '0.0 "kg"';
+const EXCEL_NUMFMT_INT = '0';
+const EXCEL_NUMFMT_DEC = '0.0';
+const EXCEL_NUMFMT_SEC = '0 "s"';
+
 /**
  * Opzioni di formattazione per le celle Excel.
  */
@@ -24,6 +29,7 @@ interface StyleOptions {
   wrapText?: boolean;
   border?: boolean;
   borderColor?: string;
+  numFmt?: string;
 }
 
 /**
@@ -57,6 +63,7 @@ function applyStyles(cell: ExcelJS.Cell, options: StyleOptions = {}): void {
     wrapText = false,
     border = true,
     borderColor = 'CBD5E1',
+    numFmt,
   } = options;
 
   if (fillColor) {
@@ -93,6 +100,13 @@ function applyStyles(cell: ExcelJS.Cell, options: StyleOptions = {}): void {
       right: { style: 'thin', color: { argb: bArgb } },
     };
   }
+
+  if (numFmt) {
+    cell.numFmt = numFmt;
+  }
+
+  // Regola 05: celle sempre sbloccate e modificabili
+  cell.protection = { locked: false };
 }
 
 /**
@@ -361,13 +375,14 @@ export async function exportProgramToExcel(
       { width: 12 }, // Recupero
       { width: 10 }, // RPE
       { width: 12 }, // Tempo
-      { width: 12 }, // Carico
+      { width: 13 }, // Carico (kg)
+      { width: 14 }, // Carico (% 1RM)
       { width: 12 }, // Adattato?
       { width: 40 }, // Note Coach
     ];
 
     // Riga 1: Phase Name Block Banner Verde (Foto 5)
-    wsPhase.mergeCells('A1:K1');
+    wsPhase.mergeCells('A1:L1');
     const p1Cell = wsPhase.getCell('A1');
     p1Cell.value = rawPhaseName.toUpperCase();
     wsPhase.getRow(1).height = 36;
@@ -381,7 +396,7 @@ export async function exportProgramToExcel(
     });
 
     // Riga 2: Settimane / Focus
-    wsPhase.mergeCells('A2:K2');
+    wsPhase.mergeCells('A2:L2');
     const p2Cell = wsPhase.getCell('A2');
     p2Cell.value = `Durata: ${phase.durationWeeks} Settimane  |  Focus: ${safeVal(phase.weeklyFocus)}`;
     wsPhase.getRow(2).height = 24;
@@ -395,7 +410,7 @@ export async function exportProgramToExcel(
     });
 
     // Riga 3: Obiettivo
-    wsPhase.mergeCells('A3:K3');
+    wsPhase.mergeCells('A3:L3');
     const p3Cell = wsPhase.getCell('A3');
     p3Cell.value = `Obiettivo Clinico & Prestazionale: Intensità target ${phase.intensityPctRange[0]}-${phase.intensityPctRange[1]}% 1RM, RPE Cap ${phase.rpeCap}`;
     wsPhase.getRow(3).height = 22;
@@ -414,8 +429,8 @@ export async function exportProgramToExcel(
     let pRowIdx = 5;
 
     phase.sessions.forEach((session, dayIdx) => {
-      // Day Header A:K Blu Scuro (Foto 5)
-      wsPhase.mergeCells(`A${pRowIdx}:K${pRowIdx}`);
+      // Day Header A:L Blu Scuro (Foto 5)
+      wsPhase.mergeCells(`A${pRowIdx}:L${pRowIdx}`);
       const dCell = wsPhase.getCell(`A${pRowIdx}`);
       const dayFocusText = session.focus ? ` — ${session.focus}` : '';
       dCell.value = `${safeVal(session.dayName, 'Giorno ' + (dayIdx + 1))}${dayFocusText}`;
@@ -428,7 +443,7 @@ export async function exportProgramToExcel(
         hAlign: 'left',
         vAlign: 'middle',
       });
-      ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'].forEach((c) => {
+      ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'].forEach((c) => {
         applyStyles(wsPhase.getCell(`${c}${pRowIdx}`), { fillColor: '0C4A6E', border: true });
       });
       pRowIdx++;
@@ -443,7 +458,8 @@ export async function exportProgramToExcel(
         'Recupero',
         'RPE',
         'Tempo',
-        'Carico',
+        'Carico (kg)',
+        'Carico (% 1RM)',
         'Adattato?',
         'Note Coach',
       ];
@@ -457,7 +473,7 @@ export async function exportProgramToExcel(
           fontColor: 'FFFFFF',
           fontSize: 10,
           bold: true,
-          hAlign: colI === 1 || colI === 10 ? 'left' : 'center',
+          hAlign: colI === 1 || colI === 11 ? 'left' : 'center',
           vAlign: 'middle',
         });
       });
@@ -465,19 +481,30 @@ export async function exportProgramToExcel(
 
       let itemIndex = 1;
 
+      const resolveNumericCellNumFmt = (colIndex: number, val: unknown): string | undefined => {
+        if (typeof val !== 'number' || !Number.isFinite(val)) {
+          return undefined;
+        }
+        if (colIndex === 5) return EXCEL_NUMFMT_SEC;
+        if (colIndex === 8) return EXCEL_NUMFMT_KG;
+        return Number.isInteger(val) ? EXCEL_NUMFMT_INT : EXCEL_NUMFMT_DEC;
+      };
+
       // 1. Righe Riscaldamento (Giallo tenue)
       session.warmup.forEach((w) => {
         const r = wsPhase.getRow(pRowIdx);
         r.height = 22;
-        const rowValues = [
+        const wLoadKg = typeof w.loadKg === 'number' && Number.isFinite(w.loadKg) && w.loadKg > 0 ? w.loadKg : '-';
+        const rowValues: (string | number)[] = [
           itemIndex++,
           `${w.name} (Riscaldamento)`,
           'Riscaldamento',
           w.sets,
           w.reps,
-          `${w.restSec}s`,
+          w.restSec,
           w.rpe,
           safeVal(w.tempo, '2-0-2-0'),
+          wLoadKg,
           '-',
           'NO',
           safeVal(w.notes, 'Attivazione dinamica'),
@@ -492,9 +519,10 @@ export async function exportProgramToExcel(
             fontColor: '92400E',
             fontSize: 10,
             bold: colI === 1,
-            hAlign: colI === 1 || colI === 10 ? 'left' : 'center',
+            hAlign: colI === 1 || colI === 11 ? 'left' : 'center',
             vAlign: 'middle',
-            wrapText: colI === 1 || colI === 10,
+            wrapText: colI === 1 || colI === 11,
+            numFmt: resolveNumericCellNumFmt(colI, val),
           });
         });
         pRowIdx++;
@@ -506,16 +534,18 @@ export async function exportProgramToExcel(
         r.height = 22;
         const bg = exIdx % 2 === 0 ? 'FFFFFF' : 'F8FAFC';
         const isAdapted = ex.category === 'Clinical' || (ex.notes ? ex.notes.toLowerCase().includes('adatt') : false);
+        const exLoadKg = typeof ex.loadKg === 'number' && Number.isFinite(ex.loadKg) && ex.loadKg > 0 ? ex.loadKg : '-';
 
-        const rowValues = [
+        const rowValues: (string | number)[] = [
           itemIndex++,
           ex.name,
           safeVal(ex.category, 'Principale'),
           ex.sets,
           ex.reps,
-          `${ex.restSec}s`,
+          ex.restSec,
           ex.rpe,
           safeVal(ex.tempo, '3-0-1-0'),
+          exLoadKg,
           ex.loadPct1RM ? `${ex.loadPct1RM}%` : '-',
           isAdapted ? 'SÌ' : 'NO',
           safeVal(ex.notes, 'Esecuzione controllata'),
@@ -529,10 +559,11 @@ export async function exportProgramToExcel(
             fillColor: isAdapted ? 'FFFBEB' : bg,
             fontColor: isAdapted ? 'B45309' : '1E293B',
             fontSize: 10,
-            bold: isAdapted && colI === 9,
-            hAlign: colI === 1 || colI === 10 ? 'left' : 'center',
+            bold: isAdapted && colI === 10,
+            hAlign: colI === 1 || colI === 11 ? 'left' : 'center',
             vAlign: 'middle',
-            wrapText: colI === 1 || colI === 10,
+            wrapText: colI === 1 || colI === 11,
+            numFmt: resolveNumericCellNumFmt(colI, val),
           });
         });
         pRowIdx++;
@@ -542,15 +573,17 @@ export async function exportProgramToExcel(
       session.cooldown.forEach((c) => {
         const r = wsPhase.getRow(pRowIdx);
         r.height = 22;
-        const rowValues = [
+        const cLoadKg = typeof c.loadKg === 'number' && Number.isFinite(c.loadKg) && c.loadKg > 0 ? c.loadKg : '-';
+        const rowValues: (string | number)[] = [
           itemIndex++,
           `${c.name} (Defaticamento)`,
           'Defaticamento',
           c.sets,
           c.reps,
-          `${c.restSec}s`,
+          c.restSec,
           c.rpe,
           safeVal(c.tempo, 'Statico'),
+          cLoadKg,
           '-',
           'NO',
           safeVal(c.notes, 'Decompressione tissutale'),
@@ -565,9 +598,10 @@ export async function exportProgramToExcel(
             fontColor: '1E3A8A',
             fontSize: 10,
             bold: colI === 1,
-            hAlign: colI === 1 || colI === 10 ? 'left' : 'center',
+            hAlign: colI === 1 || colI === 11 ? 'left' : 'center',
             vAlign: 'middle',
-            wrapText: colI === 1 || colI === 10,
+            wrapText: colI === 1 || colI === 11,
+            numFmt: resolveNumericCellNumFmt(colI, val),
           });
         });
         pRowIdx++;
@@ -718,7 +752,7 @@ export function exportProgramToCSV(program: WorkoutProgram): string {
   lines.push('');
 
   lines.push('SCHEDA DI ALLENAMENTO DETTAGLIATA — ESERCIZI E SPECIFICHE');
-  lines.push('Fase,Giorno,Focus Seduta,Tipologia,Nome Esercizio,Serie,Ripetizioni,Carico (% 1RM),RPE,Pausa (sec),Tempo,Note Biomeccaniche');
+  lines.push('Fase,Giorno,Focus Seduta,Tipologia,Nome Esercizio,Serie,Ripetizioni,Carico (kg),Carico (% 1RM),RPE,Pausa (sec),Tempo,Note Biomeccaniche');
 
   program.phases.forEach((phase) => {
     phase.sessions.forEach((session) => {
@@ -731,6 +765,7 @@ export function exportProgramToCSV(program: WorkoutProgram): string {
           sanitizeCell(w.name),
           w.sets,
           sanitizeCell(w.reps),
+          typeof w.loadKg === 'number' && Number.isFinite(w.loadKg) && w.loadKg > 0 ? w.loadKg : '-',
           '-',
           w.rpe,
           w.restSec,
@@ -748,6 +783,7 @@ export function exportProgramToCSV(program: WorkoutProgram): string {
           sanitizeCell(ex.name),
           ex.sets,
           sanitizeCell(ex.reps),
+          typeof ex.loadKg === 'number' && Number.isFinite(ex.loadKg) && ex.loadKg > 0 ? ex.loadKg : '-',
           ex.loadPct1RM ? `${ex.loadPct1RM}%` : '-',
           ex.rpe,
           ex.restSec,
@@ -765,6 +801,7 @@ export function exportProgramToCSV(program: WorkoutProgram): string {
           sanitizeCell(c.name),
           c.sets,
           sanitizeCell(c.reps),
+          typeof c.loadKg === 'number' && Number.isFinite(c.loadKg) && c.loadKg > 0 ? c.loadKg : '-',
           '-',
           c.rpe,
           c.restSec,

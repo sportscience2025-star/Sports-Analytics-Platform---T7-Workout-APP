@@ -218,15 +218,16 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
     () => ({ athleteId: resolvedAthleteId, siloPartition: dataSilo }),
     [resolvedAthleteId, dataSilo]
   );
+  const scopeKey = `${storageScope.siloPartition}::${storageScope.athleteId}`;
 
-  const [programTitle] = useState<string>(() =>
+  const [programTitle, setProgramTitle] = useState<string>(() =>
     titleOverride && titleOverride.trim().length > 0
       ? sanitizeDisplayText(titleOverride, FREE_WORKOUT_DEFAULT_TITLE)
       : initialProgram
       ? sanitizeDisplayText(initialProgram.title, FREE_WORKOUT_DEFAULT_TITLE)
       : FREE_WORKOUT_DEFAULT_TITLE
   );
-  const [programId] = useState<string>(() =>
+  const [programId, setProgramId] = useState<string>(() =>
     initialProgram ? initialProgram.id : FREE_WORKOUT_PROGRAM_ID
   );
   const [exercises, setExercises] = useState<PlayerExerciseEntry[]>(() =>
@@ -245,12 +246,46 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
 
   const timerTriggerSeqRef = useRef<number>(0);
   const draftHydratedRef = useRef<boolean>(false);
+  const hydratedScopeKeyRef = useRef<string | null>(null);
+  const lastScopeKeyRef = useRef<string>(scopeKey);
   const exercisesRef = useRef<PlayerExerciseEntry[]>(exercises);
   exercisesRef.current = exercises;
+
+  // Reset immediato stato sessione al cambio storageScope per prevenire overwrite cross-atleta
+  useEffect(() => {
+    if (scopeKey === lastScopeKeyRef.current) {
+      return;
+    }
+    lastScopeKeyRef.current = scopeKey;
+    draftHydratedRef.current = false;
+    hydratedScopeKeyRef.current = null;
+    setExercises(
+      initialProgram
+        ? buildInitialExercisesFromPreset(initialProgram)
+        : buildDefaultFreeWorkoutExercises()
+    );
+    setProgramTitle(
+      titleOverride && titleOverride.trim().length > 0
+        ? sanitizeDisplayText(titleOverride, FREE_WORKOUT_DEFAULT_TITLE)
+        : initialProgram
+        ? sanitizeDisplayText(initialProgram.title, FREE_WORKOUT_DEFAULT_TITLE)
+        : FREE_WORKOUT_DEFAULT_TITLE
+    );
+    setProgramId(initialProgram ? initialProgram.id : FREE_WORKOUT_PROGRAM_ID);
+    setStartedAtEpochMs(Date.now());
+    setCompletedSession(null);
+    setCertifiedCard(null);
+    setIsCardModalOpen(false);
+    setValidationError(null);
+    setTimerSignal(null);
+  }, [scopeKey, initialProgram, titleOverride]);
 
   // Caricamento iniziale PR storici ed eventuale bozza salvata su AthleteScopedStorage
   useEffect(() => {
     let cancelled = false;
+    const targetScopeKey = `${storageScope.siloPartition}::${storageScope.athleteId}`;
+    draftHydratedRef.current = false;
+
     const hydrate = async (): Promise<void> => {
       const [loadedPrs, existingDraft] = await Promise.all([
         loadAthletePrMap(storageScope),
@@ -264,6 +299,7 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
         setExercises([...existingDraft.exercises]);
         setStartedAtEpochMs(existingDraft.startedAtEpochMs);
       }
+      hydratedScopeKeyRef.current = targetScopeKey;
       draftHydratedRef.current = true;
     };
     void hydrate();
@@ -274,7 +310,8 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
 
   // Auto-salvataggio bozza sessione attiva in locale (offline-first)
   useEffect(() => {
-    if (!draftHydratedRef.current) {
+    const currentScopeKey = `${storageScope.siloPartition}::${storageScope.athleteId}`;
+    if (!draftHydratedRef.current || hydratedScopeKeyRef.current !== currentScopeKey) {
       return;
     }
     void saveActiveWorkoutDraft(storageScope, {
@@ -670,7 +707,7 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
           gap: '0.75rem',
           fontVariantNumeric: 'tabular-nums',
         }}

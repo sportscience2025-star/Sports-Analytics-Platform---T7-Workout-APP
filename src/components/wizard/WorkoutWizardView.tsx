@@ -113,6 +113,7 @@ export const WorkoutWizardView: React.FC = () => {
     setDaysPerWeek,
 
     selectedConditionIds,
+    excludedExerciseIds,
     toggleCondition,
     clearConditions,
     allConditions,
@@ -138,7 +139,9 @@ export const WorkoutWizardView: React.FC = () => {
     sessionDay: string;
     exerciseIndex: number;
     exerciseName: string;
+    primaryMuscle?: string;
   } | null>(null);
+  const [swapBlockedError, setSwapBlockedError] = useState<string | null>(null);
 
   // Stato per Undo Toast (5 secondi)
   const [deletedItem, setDeletedItem] = useState<DeletedItem | null>(null);
@@ -293,10 +296,19 @@ export const WorkoutWizardView: React.FC = () => {
     [updateProgram]
   );
 
-  // Sostituzione esercizio da modale
+  // Sostituzione esercizio da modale con guardia bloccante contro esercizi EXCLUDED
   const handleSelectReplacement = useCallback(
     (replacement: Exercise) => {
       if (!swapTarget || !program) return;
+      if (excludedExerciseIds.has(replacement.id.trim().toLowerCase())) {
+        setSwapBlockedError(
+          `Sostituzione bloccata per sicurezza clinica: "${replacement.name}" e classificato EXCLUDED dal triage attivo.`
+        );
+        setSwapTarget(null);
+        return;
+      }
+
+      setSwapBlockedError(null);
       const { phaseIndex, sessionDay, exerciseIndex } = swapTarget;
 
       updateProgram((prev) => {
@@ -329,7 +341,7 @@ export const WorkoutWizardView: React.FC = () => {
 
       setSwapTarget(null);
     },
-    [swapTarget, program, updateProgram]
+    [swapTarget, program, excludedExerciseIds, updateProgram]
   );
 
   const wizardViewState = !selectedAthlete
@@ -490,7 +502,7 @@ export const WorkoutWizardView: React.FC = () => {
           )}
 
           {/* Pannello Superiore: Parametri Atleta & Configurazione */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
         {/* Form Anagrafica e Obiettivi */}
         <section
           style={{
@@ -925,7 +937,7 @@ export const WorkoutWizardView: React.FC = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
             gap: '0.5rem',
             borderTop: '1px solid #1e293b',
             paddingTop: '0.75rem'
@@ -1351,14 +1363,16 @@ export const WorkoutWizardView: React.FC = () => {
                                     onEdit={(updated) =>
                                       handleEditExercise(currentPhase.phaseIndex, sess.dayName, eIdx, updated)
                                     }
-                                    onSwap={() =>
+                                    onSwap={() => {
+                                      setSwapBlockedError(null);
                                       setSwapTarget({
                                         phaseIndex: currentPhase.phaseIndex,
                                         sessionDay: sess.dayName,
                                         exerciseIndex: eIdx,
                                         exerciseName: ex.name,
-                                      })
-                                    }
+                                        primaryMuscle: ex.exerciseRef?.primaryMuscle,
+                                      });
+                                    }}
                                     onDelete={() =>
                                       handleDeleteExercise(currentPhase.phaseIndex, sess.dayName, eIdx, ex)
                                     }
@@ -1501,11 +1515,30 @@ export const WorkoutWizardView: React.FC = () => {
         </section>
       )}
 
+      {swapBlockedError && (
+        <div
+          role="alert"
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: '0.5rem',
+            background: '#450a0a',
+            border: '1px solid #ef4444',
+            color: '#fca5a5',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+          }}
+        >
+          {swapBlockedError}
+        </div>
+      )}
+
       {/* Modale Sostituzione Esercizio */}
       {swapTarget && (
         <ExerciseSwapModal
           isOpen={true}
           targetExerciseName={swapTarget.exerciseName}
+          targetPrimaryMuscle={swapTarget.primaryMuscle}
+          excludedExerciseIds={excludedExerciseIds}
           onClose={() => setSwapTarget(null)}
           onSelectReplacement={handleSelectReplacement}
         />

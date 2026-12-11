@@ -19,10 +19,10 @@
  * - Regola 02: Costanti in MAIUSCOLO, JSDoc completo.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClinicalCategory, ClinicalCondition } from '../../types/clinical';
 import type { FormattedExercise } from '../../types/program';
-import { TIER_LEVEL_CONSUMER, isClinicalStaff } from '../../types/tier';
+import { TIER_LEVEL_CONSUMER, isOrthopedicRehabClinician } from '../../types/tier';
 import { allConditions } from '../../data/conditions';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
@@ -184,6 +184,22 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
   );
   const [activeSubView, setActiveSubView] = useState<'wizard' | 'periodization'>('wizard');
   const [focusedControlId, setFocusedControlId] = useState<string | null>(null);
+  const lastAthleteIdRef = useRef<string>(resolvedAthleteId);
+
+  // Reset completo stato clinico e anamnestico al cambio atleta nel selettore globale
+  useEffect(() => {
+    if (resolvedAthleteId === lastAthleteIdRef.current) {
+      return;
+    }
+    lastAthleteIdRef.current = resolvedAthleteId;
+    setInjuryHistoryNotes('');
+    setSelectedConditionIds([]);
+    setPatientType(isInjuredOrRehab ? 'Clinico' : 'Atleta');
+    setTriagePreview(null);
+    setGeneratedMacrocycle(null);
+    setActiveSubView('wizard');
+    setErrorMessage(null);
+  }, [resolvedAthleteId, isInjuredOrRehab]);
 
   const handleFocus = useCallback(
     (id: string, event: React.FocusEvent<HTMLElement>): void => {
@@ -296,12 +312,27 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
   }, []);
 
   const handleGenerateMacrocycle = useCallback(async (): Promise<void> => {
+    if (clinicalRoleGuard.requiresClinicalSupervision) {
+      setErrorMessage(
+        clinicalRoleGuard.warningMessage ??
+          'Generazione bloccata ex Art. 348 c.p.: richiesta supervisione e licenza sanitaria abilitata.'
+      );
+      return;
+    }
+
     setIsGenerating(true);
     setErrorMessage(null);
 
     try {
       const clampedWeeks = validateAndClampTier2Weeks(durationWeeks);
       const effectiveSilo = resolveTier2EffectiveSilo(tier, dataSilo);
+      const effectivePatientType: 'Atleta' | 'Clinico' | 'Clinico_Anziano' =
+        patientType === 'Clinico_Anziano'
+          ? 'Clinico_Anziano'
+          : selectedConditions.length > 0
+            ? 'Clinico'
+            : patientType;
+
       const response = await generateTier2Macrocycle(adapter, {
         athleteId: resolvedAthleteId,
         athleteName: resolvedAthleteName,
@@ -311,7 +342,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
         goal,
         level,
         sport,
-        patientType: selectedConditions.length > 0 ? 'Clinico' : patientType,
+        patientType: effectivePatientType,
         selectedConditionIds,
         injuryHistoryNotes,
         role,
@@ -338,6 +369,8 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
       setIsGenerating(false);
     }
   }, [
+    clinicalRoleGuard.requiresClinicalSupervision,
+    clinicalRoleGuard.warningMessage,
     durationWeeks,
     tier,
     dataSilo,
@@ -384,7 +417,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
           ? `Note anamnestiche inserite: ${injuryHistoryNotes.trim()}`
           : 'Dettagli clinici e diagnostici riservati allo staff sanitario abilitato.',
       requiresDualSign: true,
-      isDoctorSigned: isClinicalStaff(role) && hasClinicalLicense,
+      isDoctorSigned: isOrthopedicRehabClinician(role) && hasClinicalLicense,
       isCoachSigned: true,
     };
   }, [
@@ -519,7 +552,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
             gap: '0.8rem',
           }}
         >
@@ -737,7 +770,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
               gap: '0.65rem',
             }}
           >
@@ -830,7 +863,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
             gap: '0.65rem',
           }}
         >
@@ -879,7 +912,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
             maxHeight: '280px',
             overflowY: 'auto',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))',
             gap: '0.5rem',
             paddingRight: '0.25rem',
           }}
@@ -965,7 +998,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
                 gap: '0.7rem',
               }}
             >
@@ -1026,7 +1059,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                   gap: '0.75rem',
                 }}
               >
@@ -1158,7 +1191,8 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
 
           <button
             type="button"
-            disabled={isGenerating}
+            disabled={isGenerating || clinicalRoleGuard.requiresClinicalSupervision}
+            aria-disabled={isGenerating || clinicalRoleGuard.requiresClinicalSupervision}
             onClick={() => void handleGenerateMacrocycle()}
             onFocus={(e) => handleFocus('generate-macrocycle', e)}
             onBlur={handleBlur}
@@ -1166,19 +1200,29 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0.65rem 1.35rem',
               borderRadius: '10px',
-              border: `1px solid ${ACCENT_INDIGO}`,
-              backgroundColor: ACCENT_INDIGO,
-              color: '#FFFFFF',
+              border: `1px solid ${
+                clinicalRoleGuard.requiresClinicalSupervision ? ERROR_BORDER_COLOR : ACCENT_INDIGO
+              }`,
+              backgroundColor: clinicalRoleGuard.requiresClinicalSupervision
+                ? ERROR_SURFACE_BG
+                : ACCENT_INDIGO,
+              color: clinicalRoleGuard.requiresClinicalSupervision ? ERROR_TEXT_SAFE : '#FFFFFF',
               fontSize: '0.88rem',
               fontWeight: 800,
-              cursor: isGenerating ? 'wait' : 'pointer',
-              opacity: isGenerating ? 0.75 : 1,
+              cursor: clinicalRoleGuard.requiresClinicalSupervision
+                ? 'not-allowed'
+                : isGenerating
+                  ? 'wait'
+                  : 'pointer',
+              opacity: isGenerating || clinicalRoleGuard.requiresClinicalSupervision ? 0.68 : 1,
               ...getCommonFocusStyle(focusedControlId === 'generate-macrocycle'),
             }}
           >
             {isGenerating
               ? 'Generazione Macrociclo in corso...'
-              : `Genera Macrociclo ${model} (${durationWeeks} Settimane)`}
+              : clinicalRoleGuard.requiresClinicalSupervision
+                ? 'Blocco Clinico Art. 348 c.p. — Supervisione Richiesta'
+                : `Genera Macrociclo ${model} (${durationWeeks} Settimane)`}
           </button>
         </div>
       </div>

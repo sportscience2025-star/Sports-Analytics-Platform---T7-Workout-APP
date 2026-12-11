@@ -18,13 +18,16 @@ import { indexedDBService } from '../src/services/storage/indexeddb';
 import { AthleteProvider, TierProvider } from '../src/context';
 import {
   buildCalendarEventsFromMicrocycle,
+  CALENDAR_UPDATED_EVENT,
   DEFAULT_CALENDAR_TIMEZONE,
+  emitCalendarUpdatedEvent,
   FALLBACK_CALENDAR_TIMEZONE,
   filterVisibleCalendarEvents,
   formatEventTimeInZone,
   hasTimeSlotCollision,
   MASKED_CLIENT_SLOT_TITLE,
   MatchDayEventBadge,
+  sanitizeScheduleDurationMin,
   ScheduleSessionModal,
   SeasonCalendarView,
   type SeasonCalendarEvent,
@@ -193,7 +196,17 @@ async function main(): Promise<void> {
   assert.ok(viewHtml.includes('Match Day Ufficiale Serie A'));
   assert.ok(viewHtml.includes('Europe/Rome'));
   assert.ok(viewHtml.includes('Rialloca Orario'));
+  assert.ok(viewHtml.includes('Avvia nel Player'));
+  assert.ok(viewHtml.includes('minmax(min(290px, 100%), 1fr)'));
   assert.ok(!viewHtml.includes('draggable='));
+
+  // 6. Sanitizzazione durationMin (anti-NaN) & costante CALENDAR_UPDATED_EVENT
+  assert.strictEqual(CALENDAR_UPDATED_EVENT, 't7:season-calendar-updated');
+  assert.strictEqual(sanitizeScheduleDurationMin(Number.NaN), 60);
+  assert.strictEqual(sanitizeScheduleDurationMin(5), 15);
+  assert.strictEqual(sanitizeScheduleDurationMin(999), 240);
+  assert.strictEqual(sanitizeScheduleDurationMin(90), 90);
+  emitCalendarUpdatedEvent({ athleteId: 'ath_01', siloPartition: SILO1_PRO }, [existingSlot]);
 
   console.log('season-calendar.test.ts: ALL ASSERTIONS PASSED');
 }

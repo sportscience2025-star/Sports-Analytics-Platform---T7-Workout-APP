@@ -18,6 +18,9 @@ import {
   ACCENT_CYAN,
   ACCENT_INDIGO,
   MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
   SURFACE_DARK_BG,
@@ -76,6 +79,7 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingEvent, setEditingEvent] = useState<SeasonCalendarEvent | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const privacySummary = useMemo(() => {
     if (tier === TIER_LEVEL_ELITE) {
@@ -114,7 +118,17 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
     if (result) {
       setIsModalOpen(false);
       setEditingEvent(null);
+      setStatusMessage(
+        editingId
+          ? `Seduta "${result.title}" riallocata al ${result.dateIso} (${result.startTime}).`
+          : `Seduta "${result.title}" pianificata per il ${result.dateIso} (${result.startTime}).`
+      );
     }
+  };
+
+  const handleDeleteEvent = async (ev: SeasonCalendarEvent): Promise<void> => {
+    await schedule.deleteEvent(ev.id);
+    setStatusMessage(`Seduta "${ev.title}" rimossa dal calendario.`);
   };
 
   const stepDays = schedule.viewMode === 'day' ? 1 : 7;
@@ -275,6 +289,24 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
         </div>
       </div>
 
+      {/* Feedback salvataggi / riallocazioni / rimozioni */}
+      {statusMessage && (
+        <div
+          role="status"
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: '12px',
+            backgroundColor: SUCCESS_SURFACE_BG,
+            border: `1px solid ${SUCCESS_BORDER_COLOR}`,
+            color: SUCCESS_TEXT_SAFE,
+            fontSize: '0.84rem',
+            fontWeight: 600,
+          }}
+        >
+          {statusMessage}
+        </div>
+      )}
+
       {/* Elenco Eventi nella Finestra Attiva */}
       <ViewStateContainer
         state={resolvedState}
@@ -287,7 +319,7 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(290px, 100%), 1fr))',
             gap: '0.85rem',
           }}
         >
@@ -329,6 +361,28 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', flexWrap: 'wrap' }}>
                   <button
                     type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined') {
+                        window.location.hash = '#workout-player';
+                      }
+                    }}
+                    style={{
+                      flex: '1 1 130px',
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0 0.75rem',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: ACCENT_INDIGO,
+                      color: TEXT_PRIMARY_CONTRAST,
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Avvia nel Player
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleOpenReschedule(ev)}
                     style={{
                       flex: '1 1 130px',
@@ -348,7 +402,7 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      void schedule.deleteEvent(ev.id);
+                      void handleDeleteEvent(ev);
                     }}
                     style={{
                       minHeight: `${MIN_TOUCH_TARGET_PX}px`,

@@ -9,7 +9,8 @@
  * Conforme ad ADR-01 (Thin Client), Regola 01 (zero emoji, strict TS) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
@@ -24,6 +25,7 @@ import {
 import { WorkoutWizardView } from '../../components/wizard/WorkoutWizardView';
 import type { FormattedExercise } from '../../types/program';
 import { AnamnesticTriageWizard } from './AnamnesticTriageWizard';
+import { TeamMicrocycleMDXView } from './TeamMicrocycleMDXView';
 import {
   PrebuiltProgramsCatalog,
   resolvePresetForDailyWorkout,
@@ -32,7 +34,12 @@ import {
 } from './PrebuiltProgramsCatalog';
 import { WorkoutPlayerView } from './WorkoutPlayerView';
 
-export type ProgrammingWorkspaceMode = 'catalog' | 'player' | 'wizard' | 'anamnestic';
+export type ProgrammingWorkspaceMode =
+  | 'catalog'
+  | 'player'
+  | 'wizard'
+  | 'anamnestic'
+  | 'mdx_team';
 
 const DEFAULT_ANAMNESTIC_DURATION_MIN = 50;
 
@@ -100,13 +107,17 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   initialWorkoutId,
   onExitDirectPlayer,
 }) => {
-  const { isTier1, tier, dataSilo } = useTier();
+  const { selectedAthlete } = useAthleteContext();
+  const { isTier1, isTier3, tier, dataSilo } = useTier();
 
   const initialResolution = resolvePresetForDailyWorkout(initialWorkoutId);
 
   const [mode, setMode] = useState<ProgrammingWorkspaceMode>(() => {
     if (initialMode === 'player') {
       return 'player';
+    }
+    if (initialMode === 'mdx_team' && isTier3) {
+      return 'mdx_team';
     }
     if ((initialMode === 'wizard' || initialMode === 'anamnestic') && !isTier1) {
       return initialMode;
@@ -124,11 +135,33 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     () => initialMode === 'player' && initialResolution.preset === null
   );
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
+  const prevInitialModeRef = useRef<ProgrammingWorkspaceMode | undefined>(initialMode);
 
-  // Sincronizza ingressi diretti esterni (es. #workout-player, #programmazione-anamnestica o Avvia Sessione)
+  // Sincronizza ingressi diretti esterni e ritorno a initialMode === undefined (es. click "Workout" in Sidebar/BottomNav)
   useEffect(() => {
+    const prevInitialMode = prevInitialModeRef.current;
+    prevInitialModeRef.current = initialMode;
+
+    if (initialMode === 'mdx_team' && isTier3) {
+      setMode('mdx_team');
+      return;
+    }
     if (initialMode === 'anamnestic' && !isTier1) {
       setMode('anamnestic');
+      return;
+    }
+    if (initialMode === 'wizard' && !isTier1) {
+      setMode('wizard');
+      return;
+    }
+    if (initialMode === 'catalog') {
+      setMode('catalog');
+      return;
+    }
+    if (initialMode === undefined) {
+      if (prevInitialMode !== undefined) {
+        setMode(isTier1 ? 'catalog' : 'wizard');
+      }
       return;
     }
     if (initialMode !== 'player') {
@@ -139,14 +172,18 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     setPlayerTitleOverride(resolved.titleOverride);
     setIsFreeWorkout(resolved.preset === null);
     setMode('player');
-  }, [initialMode, initialWorkoutId, isTier1]);
+  }, [initialMode, initialWorkoutId, isTier1, isTier3]);
 
-  // Protegge il confine Tier 1 impedendo le viste Wizard e Triage Anamnestico avanzate
+  // Protegge il confine Tier 1 e Tier 2 impedendo le viste riservate ai piani superiori
   useEffect(() => {
-    if (isTier1 && (mode === 'wizard' || mode === 'anamnestic')) {
+    if (isTier1 && (mode === 'wizard' || mode === 'anamnestic' || mode === 'mdx_team')) {
       setMode('catalog');
+      return;
     }
-  }, [isTier1, mode]);
+    if (!isTier3 && mode === 'mdx_team') {
+      setMode('wizard');
+    }
+  }, [isTier1, isTier3, mode]);
 
   const handleStartProgram = useCallback((preset: PrebuiltProgramPreset): void => {
     setSelectedPreset(preset);
@@ -281,6 +318,34 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
               Triage 119 &amp; Macrocicli 24w
             </button>
 
+            {isTier3 && (
+              <button
+                type="button"
+                aria-pressed={mode === 'mdx_team'}
+                onClick={() => handleSelectTabMode('mdx_team')}
+                onFocus={(e) => handleFocus('tab-mdx-team', e)}
+                onBlur={handleBlur}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '8px',
+                  border:
+                    mode === 'mdx_team'
+                      ? '1px solid rgba(56, 189, 248, 0.55)'
+                      : '1px solid transparent',
+                  backgroundColor:
+                    mode === 'mdx_team' ? 'rgba(56, 189, 248, 0.14)' : SURFACE_SUBTLE_BG,
+                  color: mode === 'mdx_team' ? ACCENT_CYAN : TEXT_SECONDARY_CONTRAST,
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  ...getCommonFocusStyle(focusedTab === 'tab-mdx-team'),
+                }}
+              >
+                Microciclo MD-X &amp; 52w
+              </button>
+            )}
+
             <button
               type="button"
               aria-pressed={mode === 'catalog'}
@@ -337,7 +402,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
 
       {mode === 'player' ? (
         <WorkoutPlayerView
-          key={`${selectedPreset?.id ?? 'free'}::${playerTitleOverride ?? 'default'}`}
+          key={`${selectedAthlete?.id ?? 'default'}::${selectedPreset?.id ?? 'free'}::${playerTitleOverride ?? 'default'}`}
           initialProgram={selectedPreset}
           titleOverride={playerTitleOverride}
           isFreeWorkout={isFreeWorkout}
@@ -352,6 +417,10 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
         />
       ) : mode === 'anamnestic' ? (
         <AnamnesticTriageWizard
+          onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
+        />
+      ) : mode === 'mdx_team' && isTier3 ? (
+        <TeamMicrocycleMDXView
           onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
         />
       ) : (

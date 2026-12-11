@@ -9,6 +9,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { clampToRange, sanitizeNumeric } from '../../utils/metrology-guard';
 import {
   ACCENT_CYAN,
   ACCENT_INDIGO,
@@ -38,6 +39,22 @@ import {
 export const SCHEDULE_MODAL_MAX_WIDTH_PX = 580;
 export const SCHEDULE_MODAL_Z_INDEX = 1315;
 export const SCHEDULE_MODAL_BACKDROP_BG = 'rgba(5, 7, 10, 0.86)';
+export const MIN_SESSION_DURATION_MIN = 15;
+export const MAX_SESSION_DURATION_MIN = 240;
+export const DEFAULT_SESSION_DURATION_MIN = 60;
+
+/**
+ * Sanitizza e confina la durata della seduta in minuti nell'intervallo sicuro [15..240].
+ * @param value - Valore grezzo inserito dall'utente o proveniente da un evento esistente
+ * @returns Durata intera finita e valida in minuti
+ */
+export function sanitizeScheduleDurationMin(value: unknown): number {
+  return clampToRange(
+    Math.round(sanitizeNumeric(value, DEFAULT_SESSION_DURATION_MIN)),
+    MIN_SESSION_DURATION_MIN,
+    MAX_SESSION_DURATION_MIN
+  );
+}
 
 export interface ScheduleSessionModalProps {
   readonly isOpen: boolean;
@@ -87,7 +104,7 @@ export const ScheduleSessionModal: React.FC<ScheduleSessionModalProps> = ({
       setMatchDayCode(initialEvent.matchDayCode);
       setDateIso(initialEvent.dateIso);
       setStartTime(initialEvent.startTime);
-      setDurationMin(initialEvent.durationMin);
+      setDurationMin(sanitizeScheduleDurationMin(initialEvent.durationMin));
       setTimezone(initialEvent.timezone);
       setNotes(initialEvent.notes ?? '');
     } else {
@@ -278,10 +295,10 @@ export const ScheduleSessionModal: React.FC<ScheduleSessionModalProps> = ({
             <span>Durata (min)</span>
             <input
               type="number"
-              min={15}
-              max={240}
+              min={MIN_SESSION_DURATION_MIN}
+              max={MAX_SESSION_DURATION_MIN}
               value={durationMin}
-              onChange={(event) => setDurationMin(Number(event.target.value))}
+              onChange={(event) => setDurationMin(sanitizeScheduleDurationMin(event.target.value))}
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 padding: '0.45rem 0.7rem',
@@ -370,6 +387,8 @@ export const ScheduleSessionModal: React.FC<ScheduleSessionModalProps> = ({
             type="button"
             disabled={isSaving}
             onClick={() => {
+              const safeDurationMin = sanitizeScheduleDurationMin(durationMin);
+              setDurationMin(safeDurationMin);
               void onSubmit(
                 {
                   title,
@@ -377,7 +396,7 @@ export const ScheduleSessionModal: React.FC<ScheduleSessionModalProps> = ({
                   matchDayCode,
                   dateIso,
                   startTime,
-                  durationMin,
+                  durationMin: safeDurationMin,
                   timezone,
                   notes,
                 },

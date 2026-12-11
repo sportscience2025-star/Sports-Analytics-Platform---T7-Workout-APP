@@ -15,6 +15,7 @@ import {
   ERROR_SURFACE_BG,
   ERROR_TEXT_SAFE,
   MIN_TOUCH_TARGET_PX,
+  SURFACE_BORDER_SUBTLE,
   SURFACE_DARK_BG,
   TEXT_PRIMARY_CONTRAST,
   TEXT_SECONDARY_CONTRAST,
@@ -161,9 +162,32 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
                 </p>
 
                 {isClinical && (
-                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: ERROR_TEXT_SAFE }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined') {
+                        window.location.hash = '#roster';
+                      }
+                    }}
+                    onFocus={(e) => handleFocus(`clinical-${alert.id}`, e)}
+                    onBlur={handleBlur}
+                    style={{
+                      alignSelf: 'flex-start',
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.35rem 0.7rem',
+                      borderRadius: '8px',
+                      border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      backgroundColor: ERROR_SURFACE_BG,
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      color: ERROR_TEXT_SAFE,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      ...getCommonFocusStyle(focusedAlertId === `clinical-${alert.id}`)
+                    }}
+                  >
                     Triage sanitario richiesto — Apri Cartella Clinica (Silo 2)
-                  </span>
+                  </button>
                 )}
               </div>
 

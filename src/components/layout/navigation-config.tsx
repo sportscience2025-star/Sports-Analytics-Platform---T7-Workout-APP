@@ -193,13 +193,55 @@ export function formatDataSiloLabel(silo: DataSiloPartition): string {
   return DATA_SILO_LABELS[silo] ?? silo;
 }
 
+export const WORKSPACE_SECONDARY_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
+  {
+    id: 'calendar',
+    label: 'Calendario & Stagione',
+    shortLabel: 'Calendario',
+    hash: '#calendario',
+    description: 'Pianificazione settimanale/mensile Match Day, slot atleti e sincronia sessioni.',
+    requiredTier: 'tier1',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze(['Calendario Match Day', 'Sincronizzazione diretta Player'])
+  },
+  {
+    id: 'roster',
+    label: 'Roster & Cartella EMR',
+    shortLabel: 'Roster EMR',
+    hash: '#roster',
+    description: 'Gestione multi-atleta, semaforo RTP e cartella clinica isolata GDPR Art. 9.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Gestione roster multi-atleta su Silo 1 Pro e Silo 2 Club Bunker',
+      'Semaforo RTP e registro infortuni clinico segregato'
+    ])
+  },
+  {
+    id: 'inbox',
+    label: 'Inbox & Chat Staff',
+    shortLabel: 'Inbox',
+    hash: '#comunicazioni',
+    description: 'Approvazioni dual-sign human-in-the-loop e messaggistica cifrata 1:1 / staff.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Chat cifrata 1:1 tra coach e atleta',
+      'Approvazioni doppia firma Medico + Head S&C'
+    ])
+  }
+]);
+
 /**
- * Ricerca un modulo canonico per identificativo all'interno di CANONICAL_MODULES.
+ * Ricerca un modulo canonico o secondario per identificativo.
  * @param moduleId Identificativo del modulo applicativo
- * @returns Configurazione del modulo canonico oppure undefined se non presente
+ * @returns Configurazione del modulo oppure undefined se non presente
  */
 export function getCanonicalModuleById(moduleId: AppModuleId): CanonicalModuleItem | undefined {
-  return CANONICAL_MODULES.find((mod) => mod.id === moduleId);
+  return (
+    CANONICAL_MODULES.find((mod) => mod.id === moduleId) ??
+    WORKSPACE_SECONDARY_MODULES.find((mod) => mod.id === moduleId)
+  );
 }
 
 /**
@@ -208,7 +250,7 @@ export function getCanonicalModuleById(moduleId: AppModuleId): CanonicalModuleIt
  * @returns Modulo canonico corrispondente (default: 'cockpit')
  */
 export function resolveModuleFromHash(hash: string): AppModuleId {
-  const cleanHash = hash.replace(HASH_PREFIX_REGEX, '').toLowerCase().trim();
+  const cleanHash = hash.split('?')[0].replace(HASH_PREFIX_REGEX, '').toLowerCase().trim();
   switch (cleanHash) {
     case '':
     case 'home':
@@ -245,6 +287,15 @@ export function resolveModuleFromHash(hash: string): AppModuleId {
     case 'nutrition':
     case 'diario':
       return 'nutrition';
+    case 'calendario':
+    case 'calendar':
+      return 'calendar';
+    case 'roster':
+    case 'atleti':
+      return 'roster';
+    case 'comunicazioni':
+    case 'inbox':
+      return 'inbox';
     default:
       return 'cockpit';
   }
@@ -402,6 +453,30 @@ export const ModuleNavIcon: React.FC<ModuleNavIconProps> = ({
       return (
         <svg {...commonProps}>
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+      );
+    case 'calendar':
+      return (
+        <svg {...commonProps}>
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      );
+    case 'roster':
+      return (
+        <svg {...commonProps}>
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case 'inbox':
+      return (
+        <svg {...commonProps}>
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
       );
     case 'nutrition':

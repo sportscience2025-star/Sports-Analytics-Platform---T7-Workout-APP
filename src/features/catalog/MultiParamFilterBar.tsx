@@ -12,6 +12,24 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { ExerciseLevel, ExerciseQuality } from '../../types/exercise';
 import { LockNavIcon } from '../../components/layout/navigation-config';
+import {
+  ACCENT_INDIGO,
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
+  INFO_TEXT_SAFE,
+  MIN_TOUCH_TARGET_PX,
+  SUCCESS_TEXT_SAFE,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_MUTED_SAFE,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+} from '../../components/common/ui-state-utils';
 
 export interface MultiParamFilterBarProps {
   searchQuery: string;
@@ -176,8 +194,8 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
     <div
       className="catalog-toolbar"
       style={{
-        background: 'var(--bg-surface, #111827)',
-        border: '1px solid var(--border, #1f293d)',
+        background: SURFACE_CARD_BG,
+        border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
         borderRadius: '0.5rem',
         padding: '0.875rem 1rem',
         display: 'flex',
@@ -201,7 +219,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
             left: '0.75rem',
             top: '50%',
             transform: 'translateY(-50%)',
-            color: '#64748b',
+            color: TEXT_MUTED_SAFE,
             display: 'flex',
             alignItems: 'center',
             pointerEvents: 'none',
@@ -214,17 +232,20 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
         </span>
         <input
           type="text"
+          aria-label="Cerca esercizio per nome o pattern motorio"
           className="search-input"
           placeholder="Cerca per nome o pattern motorio (es. Squat, Panca)..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           style={{
             width: '100%',
-            background: 'var(--bg-body, #0b0e14)',
-            border: '1px solid var(--border, #1f293d)',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            boxSizing: 'border-box',
+            background: SURFACE_DARK_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem 0.55rem 2.25rem',
-            color: 'var(--t7-text-primary, #F3F5F7)',
+            color: TEXT_PRIMARY_CONTRAST,
             fontSize: '0.85rem',
           }}
         />
@@ -240,15 +261,19 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
       >
         <button
           type="button"
+          aria-expanded={isMuscleOpen}
+          aria-haspopup="listbox"
+          aria-label="Filtra per muscolo target"
           onClick={() => setIsMuscleOpen((prev) => !prev)}
           title="Filtra per muscolo target o distretto anatomico con ricerca interna"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #090B0E)',
-            border: isMuscleOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            background: SURFACE_DARK_BG,
+            border: isMuscleOpen ? `1px solid ${ACCENT_INDIGO}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: selectedMuscle !== 'Tutti' ? '#9BA5F5' : 'var(--t7-text-primary, #F3F5F7)',
+            color: selectedMuscle !== 'Tutti' ? '#9BA5F5' : TEXT_PRIMARY_CONTRAST,
             fontSize: '0.85rem',
             cursor: 'pointer',
             display: 'flex',
@@ -275,7 +300,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
               transition: 'transform 0.15s ease',
               flexShrink: 0,
               marginLeft: '0.5rem',
-              color: '#94a3b8',
+              color: TEXT_SECONDARY_CONTRAST,
             }}
           >
             <polyline points="6 9 12 15 18 9" />
@@ -284,14 +309,16 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
 
         {isMuscleOpen && (
           <div
+            role="listbox"
+            aria-label="Elenco distretti muscolari"
             style={{
               position: 'absolute',
               top: 'calc(100% + 4px)',
               left: 0,
               width: '280px',
               maxWidth: '90vw',
-              background: 'var(--bg-surface, #111827)',
-              border: '1px solid var(--border, #1f293d)',
+              background: SURFACE_CARD_BG,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               borderRadius: '0.5rem',
               boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.4)',
               zIndex: 100,
@@ -305,24 +332,27 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
             <div
               style={{
                 padding: '0.5rem',
-                borderBottom: '1px solid var(--border, #1f293d)',
-                background: 'var(--bg-body, #0b0e14)',
+                borderBottom: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                background: SURFACE_DARK_BG,
               }}
             >
               <div style={{ position: 'relative' }}>
                 <input
                   type="text"
+                  aria-label="Cerca distretto muscolare o capo"
                   autoFocus
                   placeholder="Cerca distretto o capo..."
                   value={muscleSearch}
                   onChange={(e) => setMuscleSearch(e.target.value)}
                   style={{
                     width: '100%',
-                    background: 'var(--t7-bg-surface-2, #171B23)',
-                    border: '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    boxSizing: 'border-box',
+                    background: SURFACE_SUBTLE_BG,
+                    border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                     borderRadius: '0.25rem',
                     padding: '0.35rem 0.5rem 0.35rem 1.85rem',
-                    color: 'var(--t7-text-primary, #F3F5F7)',
+                    color: TEXT_PRIMARY_CONTRAST,
                     fontSize: '0.8rem',
                   }}
                 />
@@ -332,7 +362,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                     left: '0.5rem',
                     top: '50%',
                     transform: 'translateY(-50%)',
-                    color: '#94a3b8',
+                    color: TEXT_SECONDARY_CONTRAST,
                     pointerEvents: 'none',
                     display: 'flex',
                     alignItems: 'center',
@@ -350,6 +380,8 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
             <div style={{ overflowY: 'auto', padding: '0.35rem 0' }}>
               <button
                 type="button"
+                role="option"
+                aria-selected={selectedMuscle === 'Tutti'}
                 onClick={() => {
                   onMuscleChange('Tutti');
                   setIsMuscleOpen(false);
@@ -357,9 +389,10 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                 }}
                 style={{
                   width: '100%',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   textAlign: 'left',
-                  background: selectedMuscle === 'Tutti' ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                  color: selectedMuscle === 'Tutti' ? '#a5b4fc' : '#e2e8f0',
+                  background: selectedMuscle === 'Tutti' ? 'rgba(94, 106, 210, 0.18)' : 'transparent',
+                  color: selectedMuscle === 'Tutti' ? '#A5B4FC' : TEXT_PRIMARY_CONTRAST,
                   border: 'none',
                   padding: '0.45rem 0.75rem',
                   fontSize: '0.825rem',
@@ -384,7 +417,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                       fontWeight: 800,
                       letterSpacing: '0.05em',
                       textTransform: 'uppercase',
-                      color: '#64748b',
+                      color: TEXT_MUTED_SAFE,
                       padding: '0.25rem 0.75rem 0.15rem 0.75rem',
                     }}
                   >
@@ -396,6 +429,8 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                       <button
                         key={item}
                         type="button"
+                        role="option"
+                        aria-selected={isSelected}
                         onClick={() => {
                           onMuscleChange(item);
                           setIsMuscleOpen(false);
@@ -403,9 +438,10 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                         }}
                         style={{
                           width: '100%',
+                          minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                           textAlign: 'left',
-                          background: isSelected ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                          color: isSelected ? '#a5b4fc' : '#cbd5e1',
+                          background: isSelected ? 'rgba(94, 106, 210, 0.18)' : 'transparent',
+                          color: isSelected ? '#A5B4FC' : TEXT_SECONDARY_CONTRAST,
                           border: 'none',
                           padding: '0.35rem 0.75rem 0.35rem 1.15rem',
                           fontSize: '0.8rem',
@@ -416,7 +452,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                           alignItems: 'center',
                         }}
                         onMouseEnter={(e) => {
-                          if (!isSelected) e.currentTarget.style.background = '#1e293b';
+                          if (!isSelected) e.currentTarget.style.background = SURFACE_SUBTLE_BG;
                         }}
                         onMouseLeave={(e) => {
                           if (!isSelected) e.currentTarget.style.background = 'transparent';
@@ -433,7 +469,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
               ))}
 
               {filteredMuscleGroups.length === 0 && (
-                <div style={{ padding: '0.75rem', textAlign: 'center', fontSize: '0.75rem', color: '#64748b' }}>
+                <div style={{ padding: '0.75rem', textAlign: 'center', fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>
                   Nessun muscolo o capo corrispondente
                 </div>
               )}
@@ -446,6 +482,9 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
       <div ref={levelDropdownRef} style={{ position: 'relative', flex: '0 1 140px', minWidth: '130px' }}>
         <button
           type="button"
+          aria-expanded={isLevelOpen}
+          aria-haspopup="listbox"
+          aria-label="Filtra per livello atletico"
           onClick={() => {
             setIsLevelOpen((prev) => !prev);
             setIsMuscleOpen(false);
@@ -455,11 +494,12 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title="Filtra per livello atletico"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #090B0E)',
-            border: isLevelOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            background: SURFACE_DARK_BG,
+            border: isLevelOpen ? `1px solid ${ACCENT_INDIGO}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: 'var(--t7-text-primary, #F3F5F7)',
+            color: TEXT_PRIMARY_CONTRAST,
             fontSize: '0.85rem',
             display: 'flex',
             alignItems: 'center',
@@ -484,7 +524,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
               flexShrink: 0,
               transform: isLevelOpen ? 'rotate(180deg)' : 'none',
               transition: 'transform 0.15s ease',
-              color: '#94a3b8',
+              color: TEXT_SECONDARY_CONTRAST,
             }}
           >
             <polyline points="6 9 12 15 18 9" />
@@ -493,14 +533,16 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
 
         {isLevelOpen && (
           <div
+            role="listbox"
+            aria-label="Livelli atletici"
             style={{
               position: 'absolute',
               top: 'calc(100% + 4px)',
               left: 0,
               minWidth: '100%',
               width: 'max-content',
-              background: '#111827',
-              border: '1px solid #1f293d',
+              background: SURFACE_CARD_BG,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               borderRadius: '0.5rem',
               boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.7), 0 8px 10px -6px rgba(0, 0, 0, 0.7)',
               zIndex: 60,
@@ -513,15 +555,18 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                 <button
                   key={lvl}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => {
                     onLevelChange(lvl);
                     setIsLevelOpen(false);
                   }}
                   style={{
                     width: '100%',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                     textAlign: 'left',
-                    background: isSelected ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                    color: isSelected ? '#a5b4fc' : '#e2e8f0',
+                    background: isSelected ? 'rgba(94, 106, 210, 0.18)' : 'transparent',
+                    color: isSelected ? '#A5B4FC' : TEXT_PRIMARY_CONTRAST,
                     border: 'none',
                     padding: '0.45rem 0.85rem',
                     fontSize: '0.825rem',
@@ -533,7 +578,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                     gap: '0.75rem',
                   }}
                   onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = '#1e293b';
+                    if (!isSelected) e.currentTarget.style.background = SURFACE_SUBTLE_BG;
                   }}
                   onMouseLeave={(e) => {
                     if (!isSelected) e.currentTarget.style.background = 'transparent';
@@ -552,6 +597,9 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
       <div ref={equipmentDropdownRef} style={{ position: 'relative', flex: '0 1 155px', minWidth: '145px' }}>
         <button
           type="button"
+          aria-expanded={isEquipmentOpen}
+          aria-haspopup="listbox"
+          aria-label="Filtra per attrezzatura disponibile"
           onClick={() => {
             setIsEquipmentOpen((prev) => !prev);
             setIsMuscleOpen(false);
@@ -561,11 +609,12 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title="Filtra per attrezzatura disponibile"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #090B0E)',
-            border: isEquipmentOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            background: SURFACE_DARK_BG,
+            border: isEquipmentOpen ? `1px solid ${ACCENT_INDIGO}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: 'var(--t7-text-primary, #F3F5F7)',
+            color: TEXT_PRIMARY_CONTRAST,
             fontSize: '0.85rem',
             display: 'flex',
             alignItems: 'center',
@@ -590,7 +639,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
               flexShrink: 0,
               transform: isEquipmentOpen ? 'rotate(180deg)' : 'none',
               transition: 'transform 0.15s ease',
-              color: '#94a3b8',
+              color: TEXT_SECONDARY_CONTRAST,
             }}
           >
             <polyline points="6 9 12 15 18 9" />
@@ -599,14 +648,16 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
 
         {isEquipmentOpen && (
           <div
+            role="listbox"
+            aria-label="Attrezzature disponibili"
             style={{
               position: 'absolute',
               top: 'calc(100% + 4px)',
               left: 0,
               minWidth: '100%',
               width: 'max-content',
-              background: '#111827',
-              border: '1px solid #1f293d',
+              background: SURFACE_CARD_BG,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               borderRadius: '0.5rem',
               boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.7), 0 8px 10px -6px rgba(0, 0, 0, 0.7)',
               zIndex: 60,
@@ -621,15 +672,18 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                 <button
                   key={eq}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => {
                     onEquipmentChange(eq);
                     setIsEquipmentOpen(false);
                   }}
                   style={{
                     width: '100%',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                     textAlign: 'left',
-                    background: isSelected ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                    color: isSelected ? '#a5b4fc' : '#e2e8f0',
+                    background: isSelected ? 'rgba(94, 106, 210, 0.18)' : 'transparent',
+                    color: isSelected ? '#A5B4FC' : TEXT_PRIMARY_CONTRAST,
                     border: 'none',
                     padding: '0.45rem 0.85rem',
                     fontSize: '0.825rem',
@@ -641,7 +695,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                     gap: '0.75rem',
                   }}
                   onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = '#1e293b';
+                    if (!isSelected) e.currentTarget.style.background = SURFACE_SUBTLE_BG;
                   }}
                   onMouseLeave={(e) => {
                     if (!isSelected) e.currentTarget.style.background = 'transparent';
@@ -660,6 +714,9 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
       <div ref={qualityDropdownRef} style={{ position: 'relative', flex: '0 1 145px', minWidth: '135px' }}>
         <button
           type="button"
+          aria-expanded={isQualityOpen}
+          aria-haspopup="listbox"
+          aria-label="Filtra per qualita neuromuscolare"
           onClick={() => {
             setIsQualityOpen((prev) => !prev);
             setIsMuscleOpen(false);
@@ -669,11 +726,12 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title="Filtra per qualità neuromuscolare"
           style={{
             width: '100%',
-            background: 'var(--bg-body, #090B0E)',
-            border: isQualityOpen ? '1px solid var(--t7-accent-action, #5E6AD2)' : '1px solid var(--t7-border-default, rgba(255, 255, 255, 0.12))',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            background: SURFACE_DARK_BG,
+            border: isQualityOpen ? `1px solid ${ACCENT_INDIGO}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: 'var(--t7-text-primary, #F3F5F7)',
+            color: TEXT_PRIMARY_CONTRAST,
             fontSize: '0.85rem',
             display: 'flex',
             alignItems: 'center',
@@ -698,7 +756,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
               flexShrink: 0,
               transform: isQualityOpen ? 'rotate(180deg)' : 'none',
               transition: 'transform 0.15s ease',
-              color: '#94a3b8',
+              color: TEXT_SECONDARY_CONTRAST,
             }}
           >
             <polyline points="6 9 12 15 18 9" />
@@ -707,14 +765,16 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
 
         {isQualityOpen && (
           <div
+            role="listbox"
+            aria-label="Qualita neuromuscolari"
             style={{
               position: 'absolute',
               top: 'calc(100% + 4px)',
               left: 0,
               minWidth: '100%',
               width: 'max-content',
-              background: '#111827',
-              border: '1px solid #1f293d',
+              background: SURFACE_CARD_BG,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               borderRadius: '0.5rem',
               boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.7), 0 8px 10px -6px rgba(0, 0, 0, 0.7)',
               zIndex: 60,
@@ -727,15 +787,18 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                 <button
                   key={q}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => {
                     onQualityChange(q);
                     setIsQualityOpen(false);
                   }}
                   style={{
                     width: '100%',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                     textAlign: 'left',
-                    background: isSelected ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                    color: isSelected ? '#a5b4fc' : '#e2e8f0',
+                    background: isSelected ? 'rgba(94, 106, 210, 0.18)' : 'transparent',
+                    color: isSelected ? '#A5B4FC' : TEXT_PRIMARY_CONTRAST,
                     border: 'none',
                     padding: '0.45rem 0.85rem',
                     fontSize: '0.825rem',
@@ -747,7 +810,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
                     gap: '0.75rem',
                   }}
                   onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = '#1e293b';
+                    if (!isSelected) e.currentTarget.style.background = SURFACE_SUBTLE_BG;
                   }}
                   onMouseLeave={(e) => {
                     if (!isSelected) e.currentTarget.style.background = 'transparent';
@@ -769,11 +832,12 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           onClick={onResetFilters}
           title="Ripristina tutti i filtri"
           style={{
-            background: 'rgba(239, 68, 68, 0.12)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            background: ERROR_SURFACE_BG,
+            border: `1px solid ${ERROR_BORDER_COLOR}`,
             borderRadius: '0.375rem',
             padding: '0.55rem 0.75rem',
-            color: '#f87171',
+            color: ERROR_TEXT_SAFE,
             fontSize: '0.8rem',
             fontWeight: 600,
             cursor: 'pointer',
@@ -801,12 +865,12 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
               : 'Funzionalita riservata a Tier 2 Pro e Tier 3 Elite'
           }
           style={{
-            background: canAddCustomExercise ? '#10b981' : 'rgba(56, 189, 248, 0.14)',
-            border: canAddCustomExercise ? 'none' : '1px solid rgba(56, 189, 248, 0.45)',
+            background: canAddCustomExercise ? SUCCESS_TEXT_SAFE : INFO_SURFACE_BG,
+            border: canAddCustomExercise ? 'none' : `1px solid ${INFO_BORDER_COLOR}`,
             borderRadius: '0.375rem',
-            minHeight: '44px',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
             padding: '0.55rem 0.95rem',
-            color: canAddCustomExercise ? '#0b0e14' : '#38bdf8',
+            color: canAddCustomExercise ? SURFACE_DARK_BG : INFO_TEXT_SAFE,
             fontSize: '0.85rem',
             fontWeight: 700,
             cursor: 'pointer',

@@ -25,7 +25,7 @@ import {
   SILO2_CLUB_BUNKER,
   TIER_LEVEL_CONSUMER,
   TIER_LEVEL_ELITE,
-  isClinicalStaff,
+  isOrthopedicRehabClinician,
   type DataSiloPartition,
   type TierLevel,
   type UserRole,
@@ -273,7 +273,7 @@ export function isDeloadPhase(phase: PhaseBlueprint): boolean {
 /**
  * Valuta la guardia normativa Art. 348 c.p. verificando se le condizioni selezionate includono
  * categorie ad alta criticita (`neurologiche`, `sistemiche`, `post_chirurgiche`) e se l'utente
- * possiede ruolo sanitario abilitato (`isClinicalStaff(role)`) e licenza clinica attiva.
+ * possiede ruolo clinico ortopedico/riabilitativo abilitato (`isOrthopedicRehabClinician(role)`) e licenza clinica attiva.
  *
  * @param role - Ruolo RBAC dell'operatore corrente
  * @param hasClinicalLicense - Flag di abilitazione sanitaria attiva / iscrizione all'albo
@@ -304,7 +304,7 @@ export function evaluateClinicalRoleGuard(
     };
   }
 
-  const isLicensedClinician = isClinicalStaff(role) && hasClinicalLicense === true;
+  const isLicensedClinician = isOrthopedicRehabClinician(role) && hasClinicalLicense === true;
   if (isLicensedClinician) {
     return {
       requiresClinicalSupervision: false,
@@ -778,11 +778,18 @@ export async function generateTier2Macrocycle(
     request.patientType === 'Clinico' ||
     request.patientType === 'Clinico_Anziano';
 
+  const effectivePatientType: MacrocycleTier2Request['patientType'] =
+    request.patientType === 'Clinico_Anziano'
+      ? 'Clinico_Anziano'
+      : isClinical
+        ? 'Clinico'
+        : request.patientType;
+
   const generationResponse = await adapter.generateProgram({
     athleteId: request.athleteId,
     params: {
       athleteName: request.athleteName.trim() || 'Atleta T7',
-      patientType: isClinical ? 'Clinico' : request.patientType,
+      patientType: effectivePatientType,
       sport: request.sport.trim() || 'Preparazione Atletica',
       level: request.level,
       goal: request.goal,

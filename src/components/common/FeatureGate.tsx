@@ -12,6 +12,7 @@ import {
   AppModuleId,
   TierFeaturePermissions,
   TierLevel,
+  UserRole,
   TIER_LEVEL_CONSUMER,
   TIER_LEVEL_PRO,
   TIER_LEVEL_ELITE,
@@ -63,6 +64,8 @@ export interface FeatureGateProps {
   requiredTier?: TierLevel;
   /** Chiave di permesso in `TierFeaturePermissions` da verificare sul profilo RBAC attivo. */
   featureKey?: keyof TierFeaturePermissions;
+  /** Lista opzionale di ruoli RBAC esplicitamente bloccati (es. `athlete` e `researcher` per Silo 2 Club Bunker). */
+  blockedRoles?: readonly UserRole[];
   /** Titolo personalizzato della card di blocco Dark Cockpit. */
   title?: string;
   /** Descrizione personalizzata della card di blocco Dark Cockpit. */
@@ -77,11 +80,13 @@ export interface FeatureGateProps {
 
 export interface FeatureGateEvaluationInput {
   readonly currentTier: TierLevel;
+  readonly role?: UserRole;
   readonly permissions: TierFeaturePermissions;
   readonly isModuleAllowed: (moduleId: AppModuleId) => boolean;
   readonly moduleId?: AppModuleId;
   readonly requiredTier?: TierLevel;
   readonly featureKey?: keyof TierFeaturePermissions;
+  readonly blockedRoles?: readonly UserRole[];
 }
 
 /**
@@ -118,13 +123,25 @@ export function hasFeaturePermission(
 }
 
 /**
- * Valuta congiuntamente tutti i criteri di accesso configurati sul FeatureGate (`moduleId`, `requiredTier`, `featureKey`).
+ * Valuta congiuntamente tutti i criteri di accesso configurati sul FeatureGate (`moduleId`, `requiredTier`, `featureKey`, `blockedRoles`).
  * @param input Stato Tier/permessi corrente e vincoli dichiarati sul gate
  * @returns true solo se ogni vincolo specificato risulta soddisfatto
  */
 export function evaluateFeatureGateAccess(input: FeatureGateEvaluationInput): boolean {
-  const { currentTier, permissions, isModuleAllowed, moduleId, requiredTier, featureKey } = input;
+  const {
+    currentTier,
+    role,
+    permissions,
+    isModuleAllowed,
+    moduleId,
+    requiredTier,
+    featureKey,
+    blockedRoles
+  } = input;
 
+  if (blockedRoles !== undefined && role !== undefined && blockedRoles.includes(role)) {
+    return false;
+  }
   if (requiredTier !== undefined && !isTierAtLeast(currentTier, requiredTier)) {
     return false;
   }
@@ -180,23 +197,26 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
   moduleId,
   requiredTier,
   featureKey,
+  blockedRoles,
   title,
   description,
   onUpgradeClick,
   fallback,
   children
 }) => {
-  const { tier, permissions, isModuleAllowed, simulatorEnabled } = useTier();
+  const { tier, role, permissions, isModuleAllowed, simulatorEnabled } = useTier();
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isCtaFocused, setIsCtaFocused] = useState<boolean>(false);
 
   const hasAccess = evaluateFeatureGateAccess({
     currentTier: tier,
+    role,
     permissions,
     isModuleAllowed,
     moduleId,
     requiredTier,
-    featureKey
+    featureKey,
+    blockedRoles
   });
 
   const resolvedTier = resolveRequiredTierForGate(moduleId, requiredTier, featureKey);

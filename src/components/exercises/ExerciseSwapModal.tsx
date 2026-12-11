@@ -13,6 +13,7 @@ import { useModalDialog } from '../../hooks/useModalDialog';
 export interface ExerciseSwapModalProps {
   targetExerciseName: string;
   targetPrimaryMuscle?: string;
+  excludedExerciseIds?: ReadonlySet<string> | readonly string[];
   isOpen: boolean;
   onClose: () => void;
   onSelectReplacement: (replacement: Exercise) => void;
@@ -31,6 +32,7 @@ const MIN_TOUCH_TARGET_PX = 44;
 export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
   targetExerciseName,
   targetPrimaryMuscle,
+  excludedExerciseIds,
   isOpen,
   onClose,
   onSelectReplacement,
@@ -39,6 +41,16 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
   const [filterSameMuscleOnly, setFilterSameMuscleOnly] = useState<boolean>(true);
 
   const allExercisesList = useMemo(() => getAllExercises(), []);
+  const normalizedExcludedSet = useMemo<ReadonlySet<string>>(() => {
+    if (!excludedExerciseIds) {
+      return new Set<string>();
+    }
+    const items = Array.isArray(excludedExerciseIds)
+      ? excludedExerciseIds
+      : Array.from(excludedExerciseIds);
+    return new Set(items.map((id) => id.trim().toLowerCase()).filter((id) => id.length > 0));
+  }, [excludedExerciseIds]);
+
   const { dialogRef, titleId } = useModalDialog({
     isOpen,
     onClose,
@@ -46,6 +58,11 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
 
   const alternatives = useMemo(() => {
     let list = allExercisesList;
+
+    // Filtro clinico prioritario: escludi sempre esercizi EXCLUDED dal triage
+    if (normalizedExcludedSet.size > 0) {
+      list = list.filter((ex) => !normalizedExcludedSet.has(ex.id.trim().toLowerCase()));
+    }
 
     // Se richiesto, filtra prima per lo stesso gruppo muscolare primario
     if (filterSameMuscleOnly && targetPrimaryMuscle) {
@@ -70,7 +87,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
 
     // Escludi l'esercizio target stesso se ha lo stesso nome
     return list.filter((ex) => ex.name.toLowerCase() !== targetExerciseName.toLowerCase());
-  }, [allExercisesList, filterSameMuscleOnly, targetPrimaryMuscle, searchQuery, targetExerciseName]);
+  }, [allExercisesList, normalizedExcludedSet, filterSameMuscleOnly, targetPrimaryMuscle, searchQuery, targetExerciseName]);
 
   if (!isOpen) return null;
 
@@ -213,6 +230,24 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
             />
             <span>Mostra solo alternative con target muscolare affine ({targetPrimaryMuscle || 'Stesso gruppo'})</span>
           </label>
+
+          {normalizedExcludedSet.size > 0 && (
+            <div
+              role="status"
+              data-clinical-swap-filter="active"
+              style={{
+                padding: '0.55rem 0.75rem',
+                borderRadius: '0.375rem',
+                background: 'rgba(245, 158, 11, 0.12)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                color: '#fcd34d',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+              }}
+            >
+              Tutela clinica attiva: {normalizedExcludedSet.size} esercizi classificati EXCLUDED dal triage sono stati esclusi dalle alternative.
+            </div>
+          )}
         </div>
 
         {/* Lista alternative */}

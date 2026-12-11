@@ -86,6 +86,24 @@ export const CLINICAL_STAFF_ROLES: readonly UserRole[] = Object.freeze([
   'dietitian'
 ]);
 
+export const ORTHOPEDIC_REHAB_ROLES: readonly UserRole[] = Object.freeze([
+  'team_doctor',
+  'sports_doctor',
+  'physiotherapist'
+]);
+
+export const BUNKER_STAFF_ROLES: readonly UserRole[] = Object.freeze([
+  'head_coach',
+  'sc_coach',
+  'physiotherapist',
+  'team_doctor',
+  'sports_doctor',
+  'clinical_nutritionist',
+  'dietitian',
+  'match_analyst',
+  'admin'
+]);
+
 export const NUTRITION_PRESCRIPTION_ROLES: readonly UserRole[] = Object.freeze([
   'team_doctor',
   'sports_doctor',
@@ -192,11 +210,32 @@ export const TIER_PERMISSIONS_MATRIX: Readonly<Record<TierLevel, TierFeaturePerm
 
 /**
  * Verifica se un ruolo appartiene allo staff sanitario autorizzato (GDPR Art. 9).
+ * Mantenuta backward-compatible per nutrizione/dieta e viste EMR generali.
  * @param role Ruolo RBAC dell'utente
  * @returns true se il ruolo ha accesso ai dati clinici sensibili
  */
 export function isClinicalStaff(role: UserRole): boolean {
   return CLINICAL_STAFF_ROLES.includes(role);
+}
+
+/**
+ * Verifica se un ruolo e abilitato ad atti clinici ortopedici, neurologici,
+ * post-chirurgici, progressione RTP a 6 fasi e firma slot medico Secret Vault / DualSign (Art. 348 c.p.).
+ * Esclude nutrizionisti e dietisti da atti ortopedici/riabilitativi.
+ * @param role Ruolo RBAC dell'utente
+ * @returns true se il ruolo e Medico Sociale, Medico dello Sport o Fisioterapista
+ */
+export function isOrthopedicRehabClinician(role: UserRole): boolean {
+  return ORTHOPEDIC_REHAB_ROLES.includes(role);
+}
+
+/**
+ * Verifica se un ruolo appartiene allo staff operativo del club (esclusi 'athlete' e 'researcher').
+ * @param role Ruolo RBAC dell'utente
+ * @returns true per i ruoli staff del club, false per 'athlete' e 'researcher'
+ */
+export function isBunkerStaffRole(role: UserRole): boolean {
+  return BUNKER_STAFF_ROLES.includes(role);
 }
 
 /**

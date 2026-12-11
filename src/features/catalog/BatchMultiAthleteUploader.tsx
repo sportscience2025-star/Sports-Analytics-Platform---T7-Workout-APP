@@ -3,7 +3,7 @@
  * Uploader batch multi-atleta fino a 30 clip per il medesimo esercizio su Silo 2 (`silo2_club_bunker`)
  * per TASK-019B (FLOW-2C #14 - Tier 3 Elite Bunker):
  * - Selezione multipla atleti dal roster `useAthleteContext().athletes` o slot batch fino a `MAX_BATCH_ATHLETES_UPLOAD = 30`
- * - Checkbox esplicito consenso GDPR Art. 9 per ogni atleta con blocco trasparente (`consent_blocked`)
+ * - Checkbox esplicito consenso GDPR Art. 9 (strict opt-in `false` di default) per ogni atleta con blocco trasparente (`consent_blocked`)
  * - Avanzamento e stati individuali (`queued`, `uploading`, `analyzing_ai`, `completed`, `failed`, `consent_blocked`)
  * - Retry per singola clip (`retryBatchClipItem`) e pannello correzioni AI individualizzate server-side
  *
@@ -11,11 +11,35 @@
  * ADR-01 (solo `src/services/api/`) e ADR-04 (touch target >= 44px).
  */
 
-import React, { useState, useMemo } from 'react';
-import { SILO2_CLUB_BUNKER, TIER_LEVEL_ELITE } from '../../types/tier';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { TIER_LEVEL_ELITE, type UserRole } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
+import { useOptionalAuth } from '../../hooks/useAuth';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { FeatureGate } from '../../components/common/FeatureGate';
+import {
+  ACCENT_CYAN,
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
+  INFO_TEXT_SAFE,
+  MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_MUTED_SAFE,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
+} from '../../components/common/ui-state-utils';
 import {
   MAX_BATCH_ATHLETES_UPLOAD,
   eliteClubCollabClient,
@@ -25,11 +49,12 @@ import {
 } from '../../services/api/elite-club-collab-client';
 import { isApiGatewayError } from '../../services/api/contracts';
 
-export const MIN_BATCH_TOUCH_PX = 44;
+export const MIN_BATCH_TOUCH_PX = MIN_TOUCH_TARGET_PX;
 export const DEFAULT_BATCH_EXERCISE_ID = 'cli_01';
 export const DEFAULT_BATCH_EXERCISE_NAME = 'Squat Biomeccanico Secret Vault 4K';
 export const DEFAULT_BATCH_CLUB_ID = 'T7-CLUB-BUNKER';
 const PERCENT_FULL = 100;
+const BUNKER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
 
 interface DraftBatchSlot {
   readonly clipId: string;
@@ -51,15 +76,15 @@ const STATUS_BADGE_MAP: Readonly<
     { readonly label: string; readonly bg: string; readonly color: string }
   >
 > = Object.freeze({
-  queued: { label: 'IN CODA OFFLINE', bg: 'rgba(148, 163, 184, 0.16)', color: '#cbd5e1' },
-  uploading: { label: 'UPLOADING', bg: 'rgba(56, 189, 248, 0.16)', color: '#7dd3fc' },
-  analyzing_ai: { label: 'ANALISI AI SILO 2', bg: 'rgba(168, 85, 247, 0.16)', color: '#d8b4fe' },
-  completed: { label: 'COMPLETATO', bg: 'rgba(34, 197, 94, 0.16)', color: '#86efac' },
-  failed: { label: 'ERRORE', bg: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' },
+  queued: { label: 'IN CODA OFFLINE', bg: SURFACE_SUBTLE_BG, color: TEXT_SECONDARY_CONTRAST },
+  uploading: { label: 'UPLOADING', bg: INFO_SURFACE_BG, color: INFO_TEXT_SAFE },
+  analyzing_ai: { label: 'ANALISI AI SILO 2', bg: 'rgba(168, 85, 247, 0.16)', color: '#D8B4FE' },
+  completed: { label: 'COMPLETATO', bg: SUCCESS_SURFACE_BG, color: SUCCESS_TEXT_SAFE },
+  failed: { label: 'ERRORE', bg: ERROR_SURFACE_BG, color: ERROR_TEXT_SAFE },
   consent_blocked: {
     label: 'BLOCCATO GDPR ART. 9',
-    bg: 'rgba(245, 158, 11, 0.16)',
-    color: '#fcd34d',
+    bg: WARNING_SURFACE_BG,
+    color: WARNING_TEXT_SAFE,
   },
 });
 
@@ -79,7 +104,7 @@ function computeOverallProgressPct(items: readonly BatchAthleteClipItem[]): numb
 
 /**
  * Componente batch multi-upload fino a 30 clip atleta per singolo esercizio con gating Tier 3,
- * verifica consenso GDPR Art. 9 per-atleta, retry granulare e correzioni AI individualizzate.
+ * verifica consenso GDPR Art. 9 strict opt-in per-atleta, retry granulare e correzioni AI individualizzate.
  *
  * @param props - Identificativi esercizio e club opzionali
  * @returns Interfaccia Dark Cockpit per gestione coda multi-atleta
@@ -89,12 +114,19 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
   exerciseName = DEFAULT_BATCH_EXERCISE_NAME,
   clubId,
 }) => {
-  const { tier } = useTier();
-  const { roster, allAthletes, selectedTeam, selectedAthlete } = useAthleteContext();
-  const athletes = roster.length > 0 ? roster : allAthletes;
+  const { tier, role, dataSilo } = useTier();
+  const auth = useOptionalAuth();
+  const { roster, allAthletes, selectedTeam } = useAthleteContext();
+  const athletes = useMemo(
+    () => (roster.length > 0 ? roster : allAthletes),
+    [roster, allAthletes]
+  );
 
   const resolvedClubId = clubId ?? selectedTeam?.clubCode ?? DEFAULT_BATCH_CLUB_ID;
-  const resolvedUserId = selectedAthlete ? `staff_${selectedAthlete.id}` : 'staff_elite_01';
+  const resolvedUserId = auth?.claims?.sub ?? `session_${role}_account`;
+
+  const clipSeqRef = useRef<number>(athletes.length + 1);
+  const isFirstMountRef = useRef<boolean>(true);
 
   const [slots, setSlots] = useState<readonly DraftBatchSlot[]>(() =>
     athletes.slice(0, MAX_BATCH_ATHLETES_UPLOAD).map((ath, idx) => ({
@@ -102,7 +134,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
       athleteId: ath.id,
       athleteName: `${ath.name} ${ath.surname}`,
       fileName: `${exerciseId}_${ath.id}.mp4`,
-      gdprArt9Consent: idx === 0,
+      gdprArt9Consent: false,
     }))
   );
 
@@ -110,6 +142,28 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
   const [activeJob, setActiveJob] = useState<BatchUploadJob | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Riallinea slot, job attivo ed errori al cambio team, roster o esercizio selezionato
+  useEffect(() => {
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      return;
+    }
+    const nextSlots = athletes.slice(0, MAX_BATCH_ATHLETES_UPLOAD).map((ath) => {
+      const seq = clipSeqRef.current;
+      clipSeqRef.current += 1;
+      return {
+        clipId: `slot_${ath.id}_${seq}`,
+        athleteId: ath.id,
+        athleteName: `${ath.name} ${ath.surname}`,
+        fileName: `${exerciseId}_${ath.id}.mp4`,
+        gdprArt9Consent: false,
+      };
+    });
+    setSlots(nextSlots);
+    setActiveJob(null);
+    setErrorMessage(null);
+  }, [selectedTeam?.id, roster, athletes, exerciseId]);
 
   const slotsCount = slots.length;
   const isAtMaxCap = slotsCount >= MAX_BATCH_ATHLETES_UPLOAD;
@@ -139,11 +193,12 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
       );
       return;
     }
-    const nextIndex = slots.length + 1;
+    const nextSeq = clipSeqRef.current;
+    clipSeqRef.current += 1;
     setSlots((prev) => [
       ...prev,
       {
-        clipId: `slot_${athleteId}_${nextIndex}`,
+        clipId: `slot_${athleteId}_${nextSeq}`,
         athleteId,
         athleteName: fullName,
         fileName: `${exerciseId}_${athleteId}.mp4`,
@@ -160,15 +215,16 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
       );
       return;
     }
-    const nextNumber = slots.length + 1;
+    const nextSeq = clipSeqRef.current;
+    clipSeqRef.current += 1;
     setSlots((prev) => [
       ...prev,
       {
-        clipId: `slot_extra_${nextNumber}`,
-        athleteId: `ath_batch_${nextNumber}`,
-        athleteName: `Atleta Squadra #${nextNumber}`,
-        fileName: `${exerciseId}_atleta_${nextNumber}.mp4`,
-        gdprArt9Consent: true,
+        clipId: `slot_extra_${nextSeq}`,
+        athleteId: `ath_batch_${nextSeq}`,
+        athleteName: `Atleta Squadra #${nextSeq}`,
+        fileName: `${exerciseId}_atleta_${nextSeq}.mp4`,
+        gdprArt9Consent: false,
       },
     ]);
   };
@@ -184,8 +240,10 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
       if (slots.length + additions.length >= MAX_BATCH_ATHLETES_UPLOAD) {
         break;
       }
+      const nextSeq = clipSeqRef.current;
+      clipSeqRef.current += 1;
       additions.push({
-        clipId: `slot_${ath.id}_${slots.length + additions.length + 1}`,
+        clipId: `slot_${ath.id}_${nextSeq}`,
         athleteId: ath.id,
         athleteName: `${ath.name} ${ath.surname}`,
         fileName: `${exerciseId}_${ath.id}.mp4`,
@@ -227,7 +285,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
     try {
       const response = await eliteClubCollabClient.submitBatchAthleteUpload({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: resolvedClubId,
         exerciseId,
         exerciseName,
@@ -261,7 +319,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
     try {
       const response = await eliteClubCollabClient.retryBatchClipItem({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         job: activeJob,
         clipId,
         gdprArt9ConsentOverride: matchingDraft?.gdprArt9Consent,
@@ -280,20 +338,21 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
   return (
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
+      blockedRoles={BUNKER_BLOCKED_ROLES}
       title="Batch Multi-Upload 30 Atleti & AI Silo 2"
-      description="Il caricamento simultaneo fino a 30 clip atleta con verifica consenso GDPR Art. 9 e correzioni AI individualizzate e riservato al piano Tier 3 Elite Bunker."
+      description="Il caricamento simultaneo fino a 30 clip atleta con verifica consenso GDPR Art. 9 e correzioni AI individualizzate e riservato allo staff abilitato del piano Tier 3 Elite Bunker."
     >
       <section
         aria-label="Batch Multi-Upload Atleti per Esercizio"
         style={{
-          background: '#0b0e14',
-          border: '1px solid #1f293d',
+          background: SURFACE_DARK_BG,
+          border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
           borderRadius: '0.75rem',
           padding: '1rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '1rem',
-          color: '#f8fafc',
+          color: TEXT_PRIMARY_CONTRAST,
         }}
       >
         <header
@@ -306,11 +365,11 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
           }}
         >
           <div>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase', color: TEXT_PRIMARY_CONTRAST }}>
               Batch Multi-Upload Atleti (Esercizio Unico)
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
-              Esercizio: <strong>{exerciseName}</strong> | Silo: <code>{SILO2_CLUB_BUNKER}</code> | Consenso GDPR Art. 9 obbligatorio per ogni atleta.
+            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
+              Esercizio: <strong>{exerciseName}</strong> | Silo: <code>{dataSilo}</code> | Consenso GDPR Art. 9 obbligatorio per ogni atleta.
             </p>
           </div>
 
@@ -322,11 +381,11 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
               fontFamily: 'monospace',
               padding: '0.35rem 0.7rem',
               borderRadius: '0.5rem',
-              background: isAtMaxCap ? 'rgba(245, 158, 11, 0.16)' : 'rgba(56, 189, 248, 0.16)',
-              color: isAtMaxCap ? '#fcd34d' : '#7dd3fc',
+              background: isAtMaxCap ? WARNING_SURFACE_BG : INFO_SURFACE_BG,
+              color: isAtMaxCap ? WARNING_TEXT_SAFE : INFO_TEXT_SAFE,
               border: isAtMaxCap
-                ? '1px solid rgba(245, 158, 11, 0.4)'
-                : '1px solid rgba(56, 189, 248, 0.4)',
+                ? `1px solid ${WARNING_BORDER_COLOR}`
+                : `1px solid ${INFO_BORDER_COLOR}`,
             }}
           >
             {slotsCount} / {MAX_BATCH_ATHLETES_UPLOAD}
@@ -336,8 +395,8 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
         {/* Selezione rapida dal roster reale */}
         <div
           style={{
-            background: '#111827',
-            border: '1px solid #1f293d',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.75rem',
             display: 'flex',
@@ -346,7 +405,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#cbd5e1' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: TEXT_SECONDARY_CONTRAST }}>
               Seleziona Atleti dal Roster ({athletes.length} disponibili)
             </span>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -358,9 +417,9 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                   minHeight: MIN_BATCH_TOUCH_PX,
                   padding: '0.4rem 0.75rem',
                   borderRadius: '0.5rem',
-                  border: '1px solid #334155',
-                  background: '#1e293b',
-                  color: '#f8fafc',
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  background: SURFACE_SUBTLE_BG,
+                  color: isAtMaxCap ? TEXT_MUTED_SAFE : TEXT_PRIMARY_CONTRAST,
                   fontSize: '0.78rem',
                   fontWeight: 600,
                   cursor: isAtMaxCap ? 'not-allowed' : 'pointer',
@@ -376,9 +435,9 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                   minHeight: MIN_BATCH_TOUCH_PX,
                   padding: '0.4rem 0.75rem',
                   borderRadius: '0.5rem',
-                  border: '1px solid #38bdf8',
-                  background: isAtMaxCap ? '#1e293b' : 'rgba(56, 189, 248, 0.14)',
-                  color: isAtMaxCap ? '#64748b' : '#7dd3fc',
+                  border: `1px solid ${isAtMaxCap ? SURFACE_BORDER_SUBTLE : ACCENT_CYAN}`,
+                  background: isAtMaxCap ? SURFACE_SUBTLE_BG : INFO_SURFACE_BG,
+                  color: isAtMaxCap ? TEXT_MUTED_SAFE : INFO_TEXT_SAFE,
                   fontSize: '0.78rem',
                   fontWeight: 700,
                   cursor: isAtMaxCap ? 'not-allowed' : 'pointer',
@@ -403,9 +462,9 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                     minHeight: MIN_BATCH_TOUCH_PX,
                     padding: '0.35rem 0.75rem',
                     borderRadius: '0.5rem',
-                    border: selected ? '1px solid #fbbf24' : '1px solid #334155',
-                    background: selected ? 'rgba(251, 191, 36, 0.14)' : '#080c16',
-                    color: selected ? '#fbbf24' : '#cbd5e1',
+                    border: selected ? `1px solid ${WARNING_TEXT_SAFE}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                    background: selected ? WARNING_SURFACE_BG : SURFACE_DARK_BG,
+                    color: selected ? WARNING_TEXT_SAFE : TEXT_SECONDARY_CONTRAST,
                     fontSize: '0.78rem',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -427,11 +486,11 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
               <div
                 key={slot.clipId}
                 style={{
-                  background: '#111827',
+                  background: SURFACE_CARD_BG,
                   border:
                     jobItem?.status === 'consent_blocked'
-                      ? '1px solid rgba(245, 158, 11, 0.5)'
-                      : '1px solid #1f293d',
+                      ? `1px solid ${WARNING_BORDER_COLOR}`
+                      : `1px solid ${SURFACE_BORDER_SUBTLE}`,
                   borderRadius: '0.5rem',
                   padding: '0.75rem',
                   display: 'flex',
@@ -449,10 +508,10 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                   }}
                 >
                   <div>
-                    <strong style={{ fontSize: '0.85rem', color: '#f8fafc' }}>
+                    <strong style={{ fontSize: '0.85rem', color: TEXT_PRIMARY_CONTRAST }}>
                       {slot.athleteName}
                     </strong>
-                    <span style={{ marginLeft: '0.5rem', fontSize: '0.72rem', color: '#94a3b8' }}>
+                    <span style={{ marginLeft: '0.5rem', fontSize: '0.72rem', color: TEXT_SECONDARY_CONTRAST }}>
                       ({slot.athleteId})
                     </span>
                   </div>
@@ -480,9 +539,9 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                         minWidth: MIN_BATCH_TOUCH_PX,
                         padding: '0 0.65rem',
                         borderRadius: '0.375rem',
-                        border: '1px solid #334155',
-                        background: '#080c16',
-                        color: '#94a3b8',
+                        border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                        background: SURFACE_DARK_BG,
+                        color: TEXT_SECONDARY_CONTRAST,
                         fontSize: '0.75rem',
                         cursor: 'pointer',
                       }}
@@ -500,7 +559,16 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                     alignItems: 'center',
                   }}
                 >
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.75rem', color: '#cbd5e1' }}>
+                  <label
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.25rem',
+                      fontSize: '0.75rem',
+                      color: TEXT_SECONDARY_CONTRAST,
+                      minWidth: 0,
+                    }}
+                  >
                     <span>Clip Video Selezionata</span>
                     <input
                       type="file"
@@ -513,16 +581,20 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                         }
                       }}
                       style={{
+                        width: '100%',
+                        maxWidth: '100%',
+                        boxSizing: 'border-box',
+                        minWidth: 0,
                         minHeight: MIN_BATCH_TOUCH_PX,
-                        background: '#080c16',
-                        color: '#cbd5e1',
-                        border: '1px solid #334155',
+                        background: SURFACE_DARK_BG,
+                        color: TEXT_SECONDARY_CONTRAST,
+                        border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                         borderRadius: '0.375rem',
                         padding: '0.45rem',
                         fontSize: '0.75rem',
                       }}
                     />
-                    <span style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: '#94a3b8' }}>
+                    <span style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: TEXT_MUTED_SAFE }}>
                       File: {slot.fileName}
                     </span>
                   </label>
@@ -535,12 +607,12 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                       gap: '0.55rem',
                       padding: '0.45rem 0.7rem',
                       borderRadius: '0.375rem',
-                      background: '#080c16',
+                      background: SURFACE_DARK_BG,
                       border: slot.gdprArt9Consent
-                        ? '1px solid rgba(34, 197, 94, 0.45)'
-                        : '1px solid rgba(245, 158, 11, 0.45)',
+                        ? `1px solid ${SUCCESS_BORDER_COLOR}`
+                        : `1px solid ${WARNING_BORDER_COLOR}`,
                       fontSize: '0.78rem',
-                      color: '#e2e8f0',
+                      color: TEXT_PRIMARY_CONTRAST,
                       cursor: 'pointer',
                     }}
                   >
@@ -555,7 +627,17 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                 </div>
 
                 {jobItem?.errorMessage && (
-                  <div style={{ fontSize: '0.76rem', color: '#fcd34d' }}>
+                  <div
+                    role="alert"
+                    style={{
+                      fontSize: '0.76rem',
+                      color: WARNING_TEXT_SAFE,
+                      background: WARNING_SURFACE_BG,
+                      border: `1px solid ${WARNING_BORDER_COLOR}`,
+                      borderRadius: '0.375rem',
+                      padding: '0.45rem 0.65rem',
+                    }}
+                  >
                     {jobItem.errorMessage}
                   </div>
                 )}
@@ -570,9 +652,9 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                         minHeight: MIN_BATCH_TOUCH_PX,
                         padding: '0.4rem 0.85rem',
                         borderRadius: '0.375rem',
-                        border: '1px solid #fbbf24',
-                        background: 'rgba(251, 191, 36, 0.14)',
-                        color: '#fbbf24',
+                        border: `1px solid ${WARNING_BORDER_COLOR}`,
+                        background: WARNING_SURFACE_BG,
+                        color: WARNING_TEXT_SAFE,
                         fontSize: '0.78rem',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -595,8 +677,8 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '0.75rem',
-            background: '#111827',
-            border: '1px solid #1f293d',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.8rem',
           }}
@@ -608,7 +690,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
               alignItems: 'center',
               gap: '0.5rem',
               fontSize: '0.78rem',
-              color: '#cbd5e1',
+              color: TEXT_SECONDARY_CONTRAST,
               cursor: 'pointer',
             }}
           >
@@ -630,8 +712,8 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
               padding: '0.5rem 1.2rem',
               borderRadius: '0.5rem',
               border: 'none',
-              background: slots.length > 0 ? '#fbbf24' : '#334155',
-              color: '#0b0e14',
+              background: slots.length > 0 ? WARNING_TEXT_SAFE : SURFACE_SUBTLE_BG,
+              color: slots.length > 0 ? SURFACE_DARK_BG : TEXT_MUTED_SAFE,
               fontSize: '0.84rem',
               fontWeight: 700,
               cursor: slots.length > 0 && !isSubmitting ? 'pointer' : 'not-allowed',
@@ -642,8 +724,12 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
         </div>
 
         {activeJob && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#cbd5e1' }}>
+          <div
+            role="status"
+            aria-live="polite"
+            style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
               <span>
                 Avanzamento Job <code>{activeJob.jobId}</code> {activeJob.queuedOffline ? '(In coda offline Silo 2)' : ''}
               </span>
@@ -657,8 +743,8 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
               style={{
                 height: '10px',
                 borderRadius: '999px',
-                background: '#111827',
-                border: '1px solid #334155',
+                background: SURFACE_CARD_BG,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                 overflow: 'hidden',
               }}
             >
@@ -666,7 +752,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                 style={{
                   width: `${overallProgressPct}%`,
                   height: '100%',
-                  background: '#22c55e',
+                  background: SUCCESS_TEXT_SAFE,
                 }}
               />
             </div>
@@ -678,8 +764,8 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
           <div
             aria-label="Correzioni AI Individualizzate Server-Side"
             style={{
-              background: '#111827',
-              border: '1px solid rgba(34, 197, 94, 0.35)',
+              background: SURFACE_CARD_BG,
+              border: `1px solid ${SUCCESS_BORDER_COLOR}`,
               borderRadius: '0.5rem',
               padding: '0.85rem',
               display: 'flex',
@@ -687,19 +773,19 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
               gap: '0.55rem',
             }}
           >
-            <strong style={{ fontSize: '0.84rem', color: '#86efac' }}>
+            <strong style={{ fontSize: '0.84rem', color: SUCCESS_TEXT_SAFE }}>
               Correzioni AI Individualizzate (Server-Side Silo 2)
             </strong>
             {completedItems.map((item) => (
               <div
                 key={`ai_${item.clipId}`}
                 style={{
-                  background: '#080c16',
-                  border: '1px solid #1f293d',
+                  background: SURFACE_DARK_BG,
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                   borderRadius: '0.375rem',
                   padding: '0.6rem 0.75rem',
                   fontSize: '0.78rem',
-                  color: '#e2e8f0',
+                  color: TEXT_PRIMARY_CONTRAST,
                 }}
               >
                 {item.aiCorrectionSummary}
@@ -712,9 +798,9 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
           <div
             role="alert"
             style={{
-              background: 'rgba(239, 68, 68, 0.14)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              color: '#fca5a5',
+              background: ERROR_SURFACE_BG,
+              border: `1px solid ${ERROR_BORDER_COLOR}`,
+              color: ERROR_TEXT_SAFE,
               borderRadius: '0.5rem',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',

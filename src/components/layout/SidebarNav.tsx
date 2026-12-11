@@ -14,6 +14,7 @@ import { HEADER_HEIGHT_PX, SAFE_AREA_TOP_CSS } from './GlobalHeader';
 import { TIER_STYLES } from './TierBadgeSwitcher';
 import {
   CANONICAL_MODULES,
+  WORKSPACE_SECONDARY_MODULES,
   CanonicalModuleItem,
   SIDEBAR_WIDTH_PX,
   Z_INDEX_NAV,
@@ -138,112 +139,130 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           Moduli Piattaforma
         </div>
 
-        {CANONICAL_MODULES.map((mod) => {
+        {[...CANONICAL_MODULES, ...WORKSPACE_SECONDARY_MODULES].map((mod, idx) => {
           const allowed = isModuleAllowed(mod.id);
           const isActive = allowed && activeModule === mod.id;
           const badgeCount = getModuleBadgeCount(mod.id, alertCount, favoritesCount);
           const requiredTierStyle = TIER_STYLES[mod.requiredTier];
           const isAlertModule = mod.id === 'cockpit';
+          const showSecondaryHeader = idx === CANONICAL_MODULES.length;
 
           return (
-            <button
-              key={mod.id}
-              type="button"
-              onClick={() => handleItemClick(mod)}
-              onFocus={(e) => handleItemFocus(mod.id, e)}
-              onBlur={handleItemBlur}
-              aria-current={isActive ? 'page' : undefined}
-              aria-label={
-                allowed
-                  ? badgeCount > 0
-                    ? `${mod.label} (${badgeCount})`
-                    : mod.label
-                  : `${mod.label} — Richiede ${requiredTierStyle.label}`
-              }
-              title={mod.description}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.65rem',
-                width: '100%',
-                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                padding: '0.55rem 0.7rem',
-                borderRadius: `${SIDEBAR_ITEM_RADIUS_PX}px`,
-                border: isActive
-                  ? '1px solid rgba(56, 189, 248, 0.35)'
-                  : '1px solid transparent',
-                backgroundColor: isActive ? NAV_ACTIVE_BG : 'transparent',
-                color: !allowed
-                  ? NAV_LOCKED_COLOR
-                  : isActive
-                  ? NAV_ACTIVE_COLOR
-                  : NAV_TEXT_PRIMARY,
-                cursor: 'pointer',
-                textAlign: 'left',
-                transition: `all ${NAV_TRANSITION_MS}ms ease-in-out`,
-                opacity: allowed ? 1 : 0.78,
-                ...getKeyboardFocusStyle(focusedModuleId === mod.id)
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
-                <span style={{ flexShrink: 0, display: 'inline-flex' }}>
-                  <ModuleNavIcon moduleId={mod.id} />
-                </span>
-                <span
+            <React.Fragment key={mod.id}>
+              {showSecondaryHeader && (
+                <div
                   style={{
-                    fontSize: '0.825rem',
-                    fontWeight: isActive ? 600 : 500,
-                    lineHeight: 1.25,
-                    color: !allowed ? NAV_TEXT_SECONDARY : isActive ? NAV_TEXT_PRIMARY : NAV_TEXT_PRIMARY
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: NAV_TEXT_SECONDARY,
+                    padding: '0.75rem 0.65rem 0.35rem',
+                    borderTop: `1px solid ${NAV_BORDER_SUBTLE}`,
+                    marginTop: '0.35rem',
                   }}
                 >
-                  {mod.shortLabel}
+                  Operativita &amp; Staff
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => handleItemClick(mod)}
+                onFocus={(e) => handleItemFocus(mod.id, e)}
+                onBlur={handleItemBlur}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={
+                  allowed
+                    ? badgeCount > 0
+                      ? `${mod.label} (${badgeCount})`
+                      : mod.label
+                    : `${mod.label} — Richiede ${requiredTierStyle.label}`
+                }
+                title={mod.description}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.65rem',
+                  width: '100%',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.55rem 0.7rem',
+                  borderRadius: `${SIDEBAR_ITEM_RADIUS_PX}px`,
+                  border: isActive
+                    ? '1px solid rgba(56, 189, 248, 0.35)'
+                    : '1px solid transparent',
+                  backgroundColor: isActive ? NAV_ACTIVE_BG : 'transparent',
+                  color: !allowed
+                    ? NAV_LOCKED_COLOR
+                    : isActive
+                    ? NAV_ACTIVE_COLOR
+                    : NAV_TEXT_PRIMARY,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  transition: `all ${NAV_TRANSITION_MS}ms ease-in-out`,
+                  opacity: allowed ? 1 : 0.78,
+                  ...getKeyboardFocusStyle(focusedModuleId === mod.id)
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+                  <span style={{ flexShrink: 0, display: 'inline-flex' }}>
+                    <ModuleNavIcon moduleId={mod.id} />
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.825rem',
+                      fontWeight: isActive ? 600 : 500,
+                      lineHeight: 1.25,
+                      color: !allowed ? NAV_TEXT_SECONDARY : isActive ? NAV_TEXT_PRIMARY : NAV_TEXT_PRIMARY
+                    }}
+                  >
+                    {mod.shortLabel}
+                  </span>
                 </span>
-              </span>
 
-              {!allowed ? (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    fontSize: '0.65rem',
-                    fontWeight: 700,
-                    padding: '0.15rem 0.4rem',
-                    borderRadius: '999px',
-                    backgroundColor: requiredTierStyle.bgColor,
-                    border: `1px solid ${requiredTierStyle.borderColor}`,
-                    color: requiredTierStyle.textColor,
-                    flexShrink: 0
-                  }}
-                >
-                  <LockNavIcon />
-                  <span>{requiredTierStyle.label}</span>
-                </span>
-              ) : badgeCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: '22px',
-                    height: '20px',
-                    padding: '0 0.4rem',
-                    borderRadius: '999px',
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    fontVariantNumeric: 'tabular-nums',
-                    backgroundColor: isAlertModule ? NAV_ALERT_BG : NAV_BADGE_BG,
-                    color: isAlertModule ? '#ffffff' : NAV_ACTIVE_COLOR,
-                    flexShrink: 0
-                  }}
-                >
-                  {formatBadgeCount(badgeCount)}
-                </span>
-              ) : null}
-            </button>
+                {!allowed ? (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      fontSize: '0.65rem',
+                      fontWeight: 700,
+                      padding: '0.15rem 0.4rem',
+                      borderRadius: '999px',
+                      backgroundColor: requiredTierStyle.bgColor,
+                      border: `1px solid ${requiredTierStyle.borderColor}`,
+                      color: requiredTierStyle.textColor,
+                      flexShrink: 0
+                    }}
+                  >
+                    <LockNavIcon />
+                    <span>{requiredTierStyle.label}</span>
+                  </span>
+                ) : badgeCount > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minWidth: '22px',
+                      height: '20px',
+                      padding: '0 0.4rem',
+                      borderRadius: '999px',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                      backgroundColor: isAlertModule ? NAV_ALERT_BG : NAV_BADGE_BG,
+                      color: isAlertModule ? '#ffffff' : NAV_ACTIVE_COLOR,
+                      flexShrink: 0
+                    }}
+                  >
+                    {formatBadgeCount(badgeCount)}
+                  </span>
+                ) : null}
+              </button>
+            </React.Fragment>
           );
         })}
       </nav>

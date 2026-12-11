@@ -14,11 +14,22 @@ import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { ViewStateContainer, ViewStateStatus } from '../../components/common/ViewStateContainer';
 import {
   CERTIFIED_CARDS_UPDATED_EVENT,
-  loadCertifiedT7Cards
+  loadCertifiedT7Cards,
+  loadCompletedWorkoutSessions,
+  type CompletedWorkoutSession
 } from '../programming/PersonalRecordDetector';
+import {
+  CALENDAR_STORAGE_KEY,
+  CALENDAR_UPDATED_EVENT,
+  type SeasonCalendarEvent
+} from '../calendar/useSeasonSchedule';
+import { athleteScopedStorage } from '../../services/storage/athlete-scoped-storage';
 import {
   ACCENT_CYAN,
   MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
   TEXT_PRIMARY_CONTRAST,
@@ -49,6 +60,55 @@ import { TeamHealthAlertsBanner } from './TeamHealthAlertsBanner';
 
 export const CONTROL_ROOM_PADDING_CSS = '1.25rem';
 export const CONTROL_ROOM_MAX_WIDTH_PX = 1280;
+
+const ITALIAN_WEEKDAYS_SHORT = Object.freeze(['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab']);
+
+/**
+ * Converte un evento salvato nel calendario stagionale in slot compatibile con `MicrocycleCalendarWidget`.
+ * @param event - Evento calendario persistito in `AthleteScopedStorage`
+ * @param todayIso - Data odierna in formato `YYYY-MM-DD`
+ * @returns Slot microciclo formattato per la Control Room
+ */
+export function mapCalendarEventToMicrocycleSlot(
+  event: SeasonCalendarEvent,
+  todayIso: string
+): MicrocycleDaySlot {
+  const parsed = new Date(`${event.dateIso}T00:00:00Z`);
+  const dayLabel = Number.isNaN(parsed.getTime())
+    ? 'Gio'
+    : (ITALIAN_WEEKDAYS_SHORT[parsed.getUTCDay()] ?? 'Gio');
+
+  const sessionType: MicrocycleDaySlot['sessionType'] =
+    event.category === 'match'
+      ? 'Match'
+      : event.category === 'test'
+      ? 'Test'
+      : event.category === 'recovery'
+      ? 'Recovery'
+      : 'Forza/VBT';
+
+  const loadFocus: MicrocycleDaySlot['loadFocus'] =
+    event.category === 'match'
+      ? 'Gara'
+      : event.category === 'recovery'
+      ? 'Bassa'
+      : event.category === 'test'
+      ? 'Media'
+      : 'Alta';
+
+  return {
+    id: event.id,
+    teamId: event.teamId ?? 'team_pro_01',
+    dayTag: event.matchDayCode,
+    dayLabel,
+    dateLabel: event.dateIso.slice(5),
+    sessionType,
+    loadFocus,
+    eventNote: event.title,
+    isToday: event.dateIso === todayIso,
+    isMatchOrTest: event.category === 'match' || event.category === 'test'
+  };
+}
 
 export interface ControlRoomViewProps {
   /** Override esplicito dello stato UI (`loading`, `error`, `empty`, `populated`). */
@@ -113,51 +173,100 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
 
   const [focusedActionId, setFocusedActionId] = useState<string | null>(null);
   const [storedCards, setStoredCards] = useState<readonly CertifiedT7Card[]>([]);
+  const [storedCalendarEvents, setStoredCalendarEvents] = useState<readonly SeasonCalendarEvent[]>([]);
+  const [completedSessions, setCompletedSessions] = useState<readonly CompletedWorkoutSession[]>([]);
+  const [shareStatusMessage, setShareStatusMessage] = useState<string | null>(null);
   const isResearcherRole = role === ROLE_RESEARCHER_RESTRICTED;
 
   useEffect(() => {
     let cancelled = false;
-    const refreshCards = async (): Promise<void> => {
-      const targetIds = isTeamMode
-        ? roster.map((ath) => ath.id)
-        : selectedAthleteId
-        ? [selectedAthleteId]
-        : ['default'];
-      const results = await Promise.all(
-        targetIds.map((athleteId) =>
-          loadCertifiedT7Cards({ athleteId, siloPartition: dataSilo })
+    const targetIds = isTeamMode
+      ? roster.map((ath) => ath.id)
+      : selectedAthleteId
+      ? [selectedAthleteId]
+      : ['default'];
+
+    const refreshControlRoomStorage = async (): Promise<void> => {
+      const [cardBatches, sessionBatches, calendarBatches] = await Promise.all([
+        Promise.all(
+          targetIds.map((athleteId) =>
+            loadCertifiedT7Cards({ athleteId, siloPartition: dataSilo })
+          )
+        ),
+        Promise.all(
+          targetIds.map((athleteId) =>
+            loadCompletedWorkoutSessions({ athleteId, siloPartition: dataSilo })
+          )
+        ),
+        Promise.all(
+          targetIds.map((athleteId) =>
+            athleteScopedStorage.getScopedValue<readonly SeasonCalendarEvent[]>(
+              { athleteId, siloPartition: dataSilo },
+              CALENDAR_STORAGE_KEY
+            )
+          )
         )
-      );
+      ]);
       if (cancelled) {
         return;
       }
-      const merged: CertifiedT7Card[] = [];
-      const seenIds = new Set<string>();
-      for (const batch of results) {
+
+      const mergedCards: CertifiedT7Card[] = [];
+      const seenCardIds = new Set<string>();
+      for (const batch of cardBatches) {
         for (const card of batch) {
-          if (!seenIds.has(card.id)) {
-            seenIds.add(card.id);
-            merged.push(card);
+          if (!seenCardIds.has(card.id)) {
+            seenCardIds.add(card.id);
+            mergedCards.push(card);
           }
         }
       }
-      setStoredCards(merged);
+      setStoredCards(mergedCards);
+
+      const mergedSessions: CompletedWorkoutSession[] = [];
+      const seenSessionIds = new Set<string>();
+      for (const batch of sessionBatches) {
+        for (const sess of batch) {
+          if (!seenSessionIds.has(sess.sessionId)) {
+            seenSessionIds.add(sess.sessionId);
+            mergedSessions.push(sess);
+          }
+        }
+      }
+      setCompletedSessions(mergedSessions);
+
+      const mergedCalendar: SeasonCalendarEvent[] = [];
+      const seenEventIds = new Set<string>();
+      for (const batch of calendarBatches) {
+        if (!Array.isArray(batch)) {
+          continue;
+        }
+        for (const ev of batch) {
+          if (!seenEventIds.has(ev.id)) {
+            seenEventIds.add(ev.id);
+            mergedCalendar.push(ev);
+          }
+        }
+      }
+      setStoredCalendarEvents(mergedCalendar);
     };
 
-    void refreshCards();
+    void refreshControlRoomStorage();
 
-    const handleCardsUpdated = (): void => {
-      void refreshCards();
+    const handleStorageUpdated = (): void => {
+      void refreshControlRoomStorage();
     };
 
     if (typeof window !== 'undefined') {
-      window.addEventListener(CERTIFIED_CARDS_UPDATED_EVENT, handleCardsUpdated);
+      window.addEventListener(CERTIFIED_CARDS_UPDATED_EVENT, handleStorageUpdated);
+      window.addEventListener(CALENDAR_UPDATED_EVENT, handleStorageUpdated);
     }
 
     return () => {
       cancelled = true;
       if (typeof window !== 'undefined') {
-        window.removeEventListener(CERTIFIED_CARDS_UPDATED_EVENT, handleCardsUpdated);
+        window.removeEventListener(CERTIFIED_CARDS_UPDATED_EVENT, handleStorageUpdated);
+        window.removeEventListener(CALENDAR_UPDATED_EVENT, handleStorageUpdated);
       }
     };
   }, [isTeamMode, roster, selectedAthleteId, dataSilo]);
@@ -201,10 +310,48 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
   }, [isResearcherRole, storedCards, certifiedCards, contextMode, selectedAthleteId, selectedTeamId, rosterIdSet]);
 
   const activeMicrocycleSlots = useMemo<readonly MicrocycleDaySlot[]>(() => {
+    if (storedCalendarEvents.length > 0) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      return storedCalendarEvents
+        .filter((ev) => selectedTeamId === null || !ev.teamId || ev.teamId === selectedTeamId)
+        .slice()
+        .sort((a, b) => `${a.dateIso}T${a.startTime}`.localeCompare(`${b.dateIso}T${b.startTime}`))
+        .slice(0, 7)
+        .map((ev) => mapCalendarEventToMicrocycleSlot(ev, todayIso));
+    }
     return microcycleSlots.filter(
       (slot) => selectedTeamId === null || slot.teamId === selectedTeamId
     );
-  }, [microcycleSlots, selectedTeamId]);
+  }, [storedCalendarEvents, microcycleSlots, selectedTeamId]);
+
+  const matchedCompletedSession = useMemo<CompletedWorkoutSession | null>(() => {
+    if (!activeDailyWorkout || completedSessions.length === 0) {
+      return null;
+    }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return (
+      completedSessions.find(
+        (sess) =>
+          sess.programId === activeDailyWorkout.id ||
+          sess.programTitle === activeDailyWorkout.title ||
+          sess.completedAt.slice(0, 10) === todayIso
+      ) ?? null
+    );
+  }, [activeDailyWorkout, completedSessions]);
+
+  const handleDefaultShareCard = useCallback((summary: ShareableT7Summary): void => {
+    const shareText = `${summary.workoutTitle} (${summary.certificationBadge}) • ${summary.formattedVolumeKg} • ${summary.formattedDurationMin} • ${summary.prCount} PR`;
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === 'function'
+    ) {
+      void navigator.clipboard.writeText(shareText).catch(() => {});
+    }
+    setShareStatusMessage(`Card "${summary.workoutTitle}" pronta e copiata per la condivisione.`);
+  }, []);
+
+  const effectiveOnShareCard = onShareCard ?? handleDefaultShareCard;
 
   const activeAlerts = useMemo<readonly TeamHealthAlert[]>(() => {
     return resolveTeamAlertsForContext(
@@ -375,6 +522,10 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
                 workout={activeDailyWorkout}
                 availabilityStatus={isTeamMode ? null : activeAvailabilityStatus}
                 contextLabel={isTeamMode ? (teamName || 'Squadra') : (athleteFullName || 'Atleta')}
+                isCompleted={matchedCompletedSession !== null}
+                completedAtLabel={
+                  matchedCompletedSession ? matchedCompletedSession.completedAt.slice(11, 16) : undefined
+                }
                 onStartSession={onStartSession ?? (() => onNavigateModule?.('programming'))}
                 onPlanSession={() => onNavigateModule?.('programming')}
               />
@@ -386,13 +537,30 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
                 onOpenProgramming={() => onNavigateModule?.('programming')}
               />
 
+              {shareStatusMessage && (
+                <div
+                  role="status"
+                  style={{
+                    padding: '0.65rem 0.85rem',
+                    borderRadius: '10px',
+                    backgroundColor: SUCCESS_SURFACE_BG,
+                    border: `1px solid ${SUCCESS_BORDER_COLOR}`,
+                    color: SUCCESS_TEXT_SAFE,
+                    fontSize: '0.82rem',
+                    fontWeight: 600
+                  }}
+                >
+                  {shareStatusMessage}
+                </div>
+              )}
+
               {/* Storico Card Certificate T7 */}
               <CertifiedT7CardsHistory
                 cards={activeCards}
                 showAthleteName={isTeamMode}
                 allowSharing={!isResearcherRole}
                 onInspectCard={onInspectCard}
-                onShareCard={onShareCard}
+                onShareCard={effectiveOnShareCard}
                 onExploreProgramming={() => onNavigateModule?.('programming')}
               />
             </>

@@ -13,7 +13,7 @@
  * - Regola 03: Grandezze SI rigorose (`kg`, `min`, `s`).
  */
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
@@ -86,6 +86,11 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
   const [actionStatus, setActionStatus] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
   const [focusedBtn, setFocusedBtn] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActionStatus(null);
+    setIsBusy(false);
+  }, [isOpen, card?.id]);
 
   const shareableSummary = useMemo<ShareableT7Summary | null>(
     () => (card ? buildShareableT7Summary(card) : null),
@@ -260,7 +265,7 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))',
               gap: '0.65rem',
               fontVariantNumeric: 'tabular-nums',
             }}

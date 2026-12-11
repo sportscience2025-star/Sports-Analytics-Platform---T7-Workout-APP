@@ -12,6 +12,7 @@ import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDis
 import { TIER_STYLES } from './TierBadgeSwitcher';
 import {
   CANONICAL_MODULES,
+  WORKSPACE_SECONDARY_MODULES,
   CanonicalModuleItem,
   BOTTOM_NAV_HEIGHT_PX,
   DESKTOP_MEDIA_QUERY,
@@ -115,7 +116,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   const overflowModules = useMemo<readonly CanonicalModuleItem[]>(() => {
     const primaryIds = new Set(primaryModules.map((m) => m.id));
-    return CANONICAL_MODULES.filter((mod) => !primaryIds.has(mod.id));
+    return [
+      ...CANONICAL_MODULES.filter((mod) => !primaryIds.has(mod.id)),
+      ...WORKSPACE_SECONDARY_MODULES.filter((mod) => !primaryIds.has(mod.id)),
+    ];
   }, [primaryModules]);
 
   const isOverflowActive = useMemo<boolean>(() => {

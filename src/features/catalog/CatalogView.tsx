@@ -23,6 +23,25 @@ import { ExerciseBiomechanicsModal } from './ExerciseBiomechanicsModal';
 import { AddExerciseModal } from '../../components/exercises/AddExerciseModal';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { FeatureGate } from '../../components/common/FeatureGate';
+import {
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
+  INFO_TEXT_SAFE,
+  MIN_TOUCH_TARGET_PX,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_MUTED_SAFE,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
+} from '../../components/common/ui-state-utils';
 import { TierUpgradeModal } from '../../components/layout/TierUpgradeModal';
 import type { CanonicalModuleItem } from '../../components/layout/navigation-config';
 import type { Athlete, AthleticAvailabilityStatus } from '../../types/athlete';
@@ -247,7 +266,7 @@ export const CatalogView: React.FC = () => {
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '1rem',
-          borderBottom: '1px solid var(--border, #1f293d)',
+          borderBottom: `1px solid ${SURFACE_BORDER_SUBTLE}`,
           paddingBottom: '1rem',
         }}
       >
@@ -261,9 +280,9 @@ export const CatalogView: React.FC = () => {
                 textTransform: 'uppercase',
                 padding: '0.2rem 0.55rem',
                 borderRadius: 'var(--t7-radius-sm, 6px)',
-                background: 'var(--t7-bg-surface-2, #171B23)',
-                color: 'var(--t7-text-secondary, #A3ADBD)',
-                border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                background: SURFACE_SUBTLE_BG,
+                color: TEXT_SECONDARY_CONTRAST,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               }}
             >
               LIBRERIA COMPLETA
@@ -272,22 +291,22 @@ export const CatalogView: React.FC = () => {
               className="results-counter-pill t7-tabular"
               style={{
                 fontSize: '0.8rem',
-                color: 'var(--t7-text-secondary, #A3ADBD)',
-                background: 'var(--t7-bg-surface-2, #171B23)',
-                border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
+                color: TEXT_SECONDARY_CONTRAST,
+                background: SURFACE_SUBTLE_BG,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                 padding: '0.2rem 0.6rem',
                 borderRadius: 'var(--t7-radius-sm, 6px)',
               }}
             >
-              <strong style={{ color: 'var(--t7-text-primary, #F3F5F7)' }}>{totalCount}</strong> esercizi disponibili
+              <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{totalCount}</strong> esercizi disponibili
             </span>
             {athleteFullName && (
               <span
                 style={{
                   fontSize: '0.75rem',
-                  color: 'var(--t7-status-info, #38BDF8)',
-                  background: 'rgba(56, 189, 248, 0.10)',
-                  border: '1px solid rgba(56, 189, 248, 0.25)',
+                  color: INFO_TEXT_SAFE,
+                  background: INFO_SURFACE_BG,
+                  border: `1px solid ${INFO_BORDER_COLOR}`,
                   padding: '0.2rem 0.6rem',
                   borderRadius: 'var(--t7-radius-sm, 6px)',
                   fontWeight: 600,
@@ -297,10 +316,10 @@ export const CatalogView: React.FC = () => {
               </span>
             )}
           </div>
-          <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
+          <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: TEXT_PRIMARY_CONTRAST }}>
             Catalogo Esercizi
           </h2>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary, #94a3b8)' }}>
+          <p style={{ margin: 0, fontSize: '0.875rem', color: TEXT_SECONDARY_CONTRAST }}>
             Libreria tassonomica con biomeccanica, cue tecnici verbali, criteri oggettivi ed errori comuni.
           </p>
         </div>
@@ -318,12 +337,12 @@ export const CatalogView: React.FC = () => {
               }
             }}
             style={{
-              minHeight: '44px',
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0.5rem 0.95rem',
               borderRadius: '0.5rem',
-              border: isTier1 ? '1px solid #334155' : '1px solid #6366f1',
-              background: isTier1 ? '#111827' : 'rgba(99, 102, 241, 0.2)',
-              color: isTier1 ? '#94a3b8' : '#e0e7ff',
+              border: isTier1 ? `1px solid ${SURFACE_BORDER_SUBTLE}` : '1px solid #6366F1',
+              background: isTier1 ? SURFACE_CARD_BG : 'rgba(99, 102, 241, 0.2)',
+              color: isTier1 ? TEXT_SECONDARY_CONTRAST : '#E0E7FF',
               fontSize: '0.82rem',
               fontWeight: 700,
               cursor: 'pointer',
@@ -344,12 +363,12 @@ export const CatalogView: React.FC = () => {
               }
             }}
             style={{
-              minHeight: '44px',
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0.5rem 0.95rem',
               borderRadius: '0.5rem',
-              border: !isTier3 ? '1px solid #334155' : '1px solid #a855f7',
-              background: !isTier3 ? '#111827' : 'rgba(168, 85, 247, 0.2)',
-              color: !isTier3 ? '#94a3b8' : '#f3e8ff',
+              border: !isTier3 ? `1px solid ${SURFACE_BORDER_SUBTLE}` : '1px solid #A855F7',
+              background: !isTier3 ? SURFACE_CARD_BG : 'rgba(168, 85, 247, 0.2)',
+              color: !isTier3 ? TEXT_SECONDARY_CONTRAST : '#F3E8FF',
               fontSize: '0.82rem',
               fontWeight: 700,
               cursor: 'pointer',
@@ -368,12 +387,12 @@ export const CatalogView: React.FC = () => {
           style={{
             background:
               activeAvailabilityStatus === 'injured'
-                ? 'rgba(239, 68, 68, 0.12)'
-                : 'rgba(245, 158, 11, 0.12)',
+                ? ERROR_SURFACE_BG
+                : WARNING_SURFACE_BG,
             border:
               activeAvailabilityStatus === 'injured'
-                ? '1px solid rgba(239, 68, 68, 0.45)'
-                : '1px solid rgba(245, 158, 11, 0.45)',
+                ? `1px solid ${ERROR_BORDER_COLOR}`
+                : `1px solid ${WARNING_BORDER_COLOR}`,
             borderRadius: '0.75rem',
             padding: '0.9rem 1.15rem',
             display: 'flex',
@@ -387,13 +406,13 @@ export const CatalogView: React.FC = () => {
             <strong
               style={{
                 fontSize: '0.85rem',
-                color: activeAvailabilityStatus === 'injured' ? '#fca5a5' : '#fcd34d',
+                color: activeAvailabilityStatus === 'injured' ? ERROR_TEXT_SAFE : WARNING_TEXT_SAFE,
               }}
             >
               Tutela Clinica Attiva: {athleteFullName || 'Atleta'} —{' '}
               {CLINICAL_AVAILABILITY_LABELS[activeAvailabilityStatus]}
             </strong>
-            <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+            <span style={{ fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
               Gli esercizi ad alto impatto assiale, balistico o massimale sono evidenziati per prevenire sovraccarichi articolari.
             </span>
           </div>
@@ -403,9 +422,9 @@ export const CatalogView: React.FC = () => {
               fontWeight: 700,
               padding: '0.25rem 0.65rem',
               borderRadius: '999px',
-              background: 'rgba(15, 23, 42, 0.85)',
-              color: activeAvailabilityStatus === 'injured' ? '#fca5a5' : '#fcd34d',
-              border: '1px solid rgba(255,255,255,0.12)',
+              background: SURFACE_DARK_BG,
+              color: activeAvailabilityStatus === 'injured' ? ERROR_TEXT_SAFE : WARNING_TEXT_SAFE,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             }}
           >
             {cautionCountOnPage} segnalati in questa pagina
@@ -477,10 +496,10 @@ export const CatalogView: React.FC = () => {
               disabled={page <= 1}
               onClick={() => setPage(page - 1)}
               style={{
-                background: 'var(--bg-surface, #111827)',
-                border: '1px solid var(--border, #1f293d)',
-                color: page <= 1 ? '#475569' : 'var(--text-primary, #f1f5f9)',
-                minHeight: '44px',
+                background: SURFACE_CARD_BG,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                color: page <= 1 ? TEXT_MUTED_SAFE : TEXT_PRIMARY_CONTRAST,
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 padding: '0.45rem 0.85rem',
                 borderRadius: '0.375rem',
                 fontSize: '0.85rem',
@@ -491,8 +510,8 @@ export const CatalogView: React.FC = () => {
               Precedente
             </button>
 
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #94a3b8)', padding: '0 0.5rem' }}>
-              Pagina <strong style={{ color: 'var(--text-primary, #f1f5f9)' }}>{page}</strong> di {totalPages}
+            <span style={{ fontSize: '0.85rem', color: TEXT_SECONDARY_CONTRAST, padding: '0 0.5rem' }}>
+              Pagina <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{page}</strong> di {totalPages}
             </span>
 
             <button
@@ -500,10 +519,10 @@ export const CatalogView: React.FC = () => {
               disabled={page >= totalPages}
               onClick={() => setPage(page + 1)}
               style={{
-                background: 'var(--bg-surface, #111827)',
-                border: '1px solid var(--border, #1f293d)',
-                color: page >= totalPages ? '#475569' : 'var(--text-primary, #f1f5f9)',
-                minHeight: '44px',
+                background: SURFACE_CARD_BG,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                color: page >= totalPages ? TEXT_MUTED_SAFE : TEXT_PRIMARY_CONTRAST,
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 padding: '0.45rem 0.85rem',
                 borderRadius: '0.375rem',
                 fontSize: '0.85rem',

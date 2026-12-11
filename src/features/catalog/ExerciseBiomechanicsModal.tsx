@@ -8,9 +8,28 @@
  * - Regola R1: Strict TypeScript, zero any.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import type { Exercise } from '../../types/exercise';
+import { TierContext } from '../../context/TierContext';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import {
+  ACCENT_CYAN,
+  ACCENT_INDIGO,
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
+  MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_MUTED_SAFE,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+} from '../../components/common/ui-state-utils';
 import { Exercise3DViewer } from './Exercise3DViewer';
 import { MuscularHeatmapHUD } from './MuscularHeatmapHUD';
 import { WhyAndFixSection } from './WhyAndFixSection';
@@ -27,11 +46,12 @@ export interface ExerciseBiomechanicsModalProps {
   isFavorite?: boolean;
   onToggleFavorite?: (id: string) => void;
   initialTab?: BiomechanicsModalTab;
+  canOpenProVideo?: boolean;
+  canOpenEliteSuite?: boolean;
 }
 
 const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
 const MODAL_Z_INDEX = 9999;
-const MIN_TOUCH_TARGET_PX = 44;
 
 const BIOMECHANICS_TABS: ReadonlyArray<{ readonly id: BiomechanicsModalTab; readonly label: string }> =
   Object.freeze([
@@ -68,7 +88,10 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
   isFavorite = false,
   onToggleFavorite,
   initialTab = 'overview',
+  canOpenProVideo,
+  canOpenEliteSuite,
 }) => {
+  const tierContext = useContext(TierContext);
   const [activeTab, setActiveTab] = useState<BiomechanicsModalTab>(initialTab);
   const [viewerMediaMode, setViewerMediaMode] = useState<ViewerMediaMode>(
     exercise?.customVideo ? 'real-video' : 'model-3d'
@@ -88,13 +111,38 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
     return null;
   }
 
+  const isProVideoEnabled =
+    canOpenProVideo ?? Boolean(tierContext && (tierContext.tier === 'tier2' || tierContext.tier === 'tier3'));
+  const isEliteSuiteEnabled =
+    canOpenEliteSuite ??
+    Boolean(
+      tierContext &&
+        tierContext.tier === 'tier3' &&
+        tierContext.role !== 'athlete' &&
+        tierContext.role !== 'researcher'
+    );
+
+  const handleOpenProVideo = (): void => {
+    if (typeof window !== 'undefined') {
+      window.location.hash = `#catalog-pro-video?exercise=${encodeURIComponent(exercise.id)}`;
+    }
+    onClose();
+  };
+
+  const handleOpenEliteSuite = (): void => {
+    if (typeof window !== 'undefined') {
+      window.location.hash = `#catalog-elite-4k?exercise=${encodeURIComponent(exercise.id)}`;
+    }
+    onClose();
+  };
+
   const linkedBaseExercise =
     (exercise.baseExerciseId
       ? getAllExercises().find((ex) => ex.id === exercise.baseExerciseId)
       : undefined) ?? exercise;
 
-  const qualityColor = QUALITY_COLOR_MAP[exercise.quality] || '#64748b';
-  const levelColor = LEVEL_COLOR_MAP[exercise.level] || '#64748b';
+  const qualityColor = QUALITY_COLOR_MAP[exercise.quality] || TEXT_MUTED_SAFE;
+  const levelColor = LEVEL_COLOR_MAP[exercise.level] || TEXT_MUTED_SAFE;
 
   return (
     <div
@@ -125,8 +173,8 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
         aria-labelledby={titleId}
         tabIndex={-1}
         style={{
-          background: 'var(--bg-surface, #111827)',
-          border: '1px solid var(--border, #1f293d)',
+          background: SURFACE_CARD_BG,
+          border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
           borderRadius: '0.75rem',
           maxWidth: '820px',
           width: '100%',
@@ -143,13 +191,13 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
         <div
           style={{
             padding: '1.15rem 1.25rem',
-            borderBottom: '1px solid #1f293d',
+            borderBottom: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '0.75rem',
-            background: '#080c16',
+            background: SURFACE_DARK_BG,
           }}
         >
           <div style={{ flex: '1 1 200px', minWidth: 0 }}>
@@ -159,8 +207,8 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   fontSize: '0.75rem',
                   padding: '0.2rem 0.5rem',
                   borderRadius: '4px',
-                  background: '#1e293b',
-                  color: '#94a3b8',
+                  background: SURFACE_SUBTLE_BG,
+                  color: TEXT_SECONDARY_CONTRAST,
                   fontFamily: 'monospace',
                 }}
               >
@@ -172,7 +220,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   padding: '0.2rem 0.5rem',
                   borderRadius: '4px',
                   background: qualityColor,
-                  color: '#ffffff',
+                  color: TEXT_PRIMARY_CONTRAST,
                   fontWeight: 600,
                 }}
               >
@@ -184,7 +232,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   padding: '0.2rem 0.5rem',
                   borderRadius: '4px',
                   background: levelColor,
-                  color: '#0b0e14',
+                  color: SURFACE_DARK_BG,
                   fontWeight: 700,
                 }}
               >
@@ -196,7 +244,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   padding: '0.2rem 0.5rem',
                   borderRadius: '4px',
                   background: 'rgba(6, 182, 212, 0.15)',
-                  color: '#06b6d4',
+                  color: ACCENT_CYAN,
                   border: '1px solid rgba(6, 182, 212, 0.3)',
                   fontWeight: 600,
                 }}
@@ -209,7 +257,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               style={{
                 fontSize: '1.35rem',
                 fontWeight: 700,
-                color: '#f8fafc',
+                color: TEXT_PRIMARY_CONTRAST,
                 margin: 0,
                 overflowWrap: 'anywhere',
               }}
@@ -217,22 +265,60 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               {exercise.name}
             </h2>
             {exercise.nameEn && (
-              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: '#94a3b8', fontStyle: 'italic', overflowWrap: 'anywhere' }}>
+              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: TEXT_SECONDARY_CONTRAST, fontStyle: 'italic', overflowWrap: 'anywhere' }}>
                 {exercise.nameEn}
               </p>
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flexShrink: 0 }}>
+            {isProVideoEnabled && (
+              <button
+                type="button"
+                onClick={handleOpenProVideo}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.45rem 0.85rem',
+                  borderRadius: '0.375rem',
+                  border: `1px solid ${ACCENT_INDIGO}`,
+                  background: 'rgba(94, 106, 210, 0.2)',
+                  color: TEXT_PRIMARY_CONTRAST,
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Apri in Studio Video Pro
+              </button>
+            )}
+            {isEliteSuiteEnabled && (
+              <button
+                type="button"
+                onClick={handleOpenEliteSuite}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.45rem 0.85rem',
+                  borderRadius: '0.375rem',
+                  border: '1px solid #A855F7',
+                  background: 'rgba(168, 85, 247, 0.2)',
+                  color: '#F3E8FF',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Apri in Suite Elite 4K &amp; Telestrator
+              </button>
+            )}
             {onToggleFavorite && (
               <button
                 type="button"
                 aria-pressed={isFavorite}
                 onClick={() => onToggleFavorite(exercise.id)}
                 style={{
-                  background: isFavorite ? 'rgba(239, 68, 68, 0.15)' : '#1e293b',
-                  color: isFavorite ? '#f87171' : '#f8fafc',
-                  border: isFavorite ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid #334155',
+                  background: isFavorite ? ERROR_SURFACE_BG : SURFACE_SUBTLE_BG,
+                  color: isFavorite ? ERROR_TEXT_SAFE : TEXT_PRIMARY_CONTRAST,
+                  border: isFavorite ? `1px solid ${ERROR_BORDER_COLOR}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
                   borderRadius: '0.375rem',
                   padding: '0.45rem 0.85rem',
                   minWidth: `${MIN_TOUCH_TARGET_PX}px`,
@@ -268,9 +354,9 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               onClick={onClose}
               aria-label="Chiudi finestra"
               style={{
-                background: '#1e293b',
-                color: '#cbd5e1',
-                border: '1px solid #334155',
+                background: SURFACE_SUBTLE_BG,
+                color: TEXT_SECONDARY_CONTRAST,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                 borderRadius: '0.375rem',
                 minWidth: `${MIN_TOUCH_TARGET_PX}px`,
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
@@ -300,8 +386,8 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
             flexWrap: 'wrap',
             gap: '0.4rem',
             padding: '0.65rem 1.25rem',
-            background: '#0b0e14',
-            borderBottom: '1px solid #1f293d',
+            background: SURFACE_DARK_BG,
+            borderBottom: `1px solid ${SURFACE_BORDER_SUBTLE}`,
           }}
         >
           {BIOMECHANICS_TABS.map((tab) => {
@@ -316,12 +402,12 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                 aria-controls={`tabpanel-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 style={{
-                  minHeight: '38px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   padding: '0.4rem 0.85rem',
                   borderRadius: '0.375rem',
-                  border: isSelected ? '1px solid #6366f1' : '1px solid #1f293d',
-                  background: isSelected ? 'rgba(99, 102, 241, 0.22)' : '#111827',
-                  color: isSelected ? '#e0e7ff' : '#94a3b8',
+                  border: isSelected ? `1px solid ${ACCENT_INDIGO}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  background: isSelected ? 'rgba(94, 106, 210, 0.22)' : SURFACE_CARD_BG,
+                  color: isSelected ? TEXT_PRIMARY_CONTRAST : TEXT_SECONDARY_CONTRAST,
                   fontSize: '0.82rem',
                   fontWeight: isSelected ? 700 : 600,
                   cursor: 'pointer',
@@ -359,12 +445,12 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                     aria-pressed={viewerMediaMode === 'real-video'}
                     onClick={() => setViewerMediaMode('real-video')}
                     style={{
-                      minHeight: '38px',
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                       padding: '0.35rem 0.85rem',
                       borderRadius: '0.375rem',
-                      border: viewerMediaMode === 'real-video' ? '1px solid #10b981' : '1px solid #334155',
-                      background: viewerMediaMode === 'real-video' ? 'rgba(16, 185, 129, 0.18)' : '#111827',
-                      color: viewerMediaMode === 'real-video' ? '#a7f3d0' : '#cbd5e1',
+                      border: viewerMediaMode === 'real-video' ? `1px solid ${SUCCESS_BORDER_COLOR}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      background: viewerMediaMode === 'real-video' ? SUCCESS_SURFACE_BG : SURFACE_CARD_BG,
+                      color: viewerMediaMode === 'real-video' ? SUCCESS_TEXT_SAFE : TEXT_SECONDARY_CONTRAST,
                       fontSize: '0.8rem',
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -377,12 +463,12 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                     aria-pressed={viewerMediaMode === 'model-3d'}
                     onClick={() => setViewerMediaMode('model-3d')}
                     style={{
-                      minHeight: '38px',
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                       padding: '0.35rem 0.85rem',
                       borderRadius: '0.375rem',
-                      border: viewerMediaMode === 'model-3d' ? '1px solid #38bdf8' : '1px solid #334155',
-                      background: viewerMediaMode === 'model-3d' ? 'rgba(56, 189, 248, 0.18)' : '#111827',
-                      color: viewerMediaMode === 'model-3d' ? '#e0f2fe' : '#cbd5e1',
+                      border: viewerMediaMode === 'model-3d' ? `1px solid ${ACCENT_CYAN}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      background: viewerMediaMode === 'model-3d' ? 'rgba(56, 189, 248, 0.18)' : SURFACE_CARD_BG,
+                      color: viewerMediaMode === 'model-3d' ? TEXT_PRIMARY_CONTRAST : TEXT_SECONDARY_CONTRAST,
                       fontSize: '0.8rem',
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -391,7 +477,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                     Modello 3D
                   </button>
                   {exercise.baseExerciseId && (
-                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <span style={{ fontSize: '0.75rem', color: TEXT_SECONDARY_CONTRAST }}>
                       Collegato a base: <code>{exercise.baseExerciseId}</code>
                     </span>
                   )}
@@ -423,16 +509,16 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               {exercise.description && (
                 <div
                   style={{
-                    background: '#0f172a',
+                    background: SURFACE_SUBTLE_BG,
                     padding: '0.875rem 1rem',
                     borderRadius: '0.5rem',
-                    borderLeft: '4px solid #6366f1',
-                    color: '#cbd5e1',
+                    borderLeft: `4px solid ${ACCENT_INDIGO}`,
+                    color: TEXT_SECONDARY_CONTRAST,
                     fontSize: '0.9rem',
                     lineHeight: 1.5,
                   }}
                 >
-                  <strong style={{ color: '#818cf8' }}>Razionale Biomeccanico:</strong> {exercise.description}
+                  <strong style={{ color: '#A5B4FC' }}>Razionale Biomeccanico:</strong> {exercise.description}
                 </div>
               )}
 
@@ -444,24 +530,24 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   gap: '0.75rem',
                 }}
               >
-                <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Muscolo Primario</div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f1f5f9', marginTop: '0.2rem' }}>
+                <div style={{ background: SURFACE_DARK_BG, padding: '0.75rem', borderRadius: '0.375rem', border: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
+                  <div style={{ fontSize: '0.75rem', color: TEXT_SECONDARY_CONTRAST, textTransform: 'uppercase' }}>Muscolo Primario</div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 600, color: TEXT_PRIMARY_CONTRAST, marginTop: '0.2rem' }}>
                     {exercise.primaryMuscle}
                   </div>
                 </div>
 
-                <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Attrezzatura</div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f1f5f9', marginTop: '0.2rem' }}>
+                <div style={{ background: SURFACE_DARK_BG, padding: '0.75rem', borderRadius: '0.375rem', border: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
+                  <div style={{ fontSize: '0.75rem', color: TEXT_SECONDARY_CONTRAST, textTransform: 'uppercase' }}>Attrezzatura</div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 600, color: TEXT_PRIMARY_CONTRAST, marginTop: '0.2rem' }}>
                     {exercise.equipment}
                   </div>
                 </div>
 
                 {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
-                  <div style={{ background: '#0b0e14', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid #1f293d' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Sinergici / Stabilizzatori</div>
-                    <div style={{ fontSize: '0.9rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+                  <div style={{ background: SURFACE_DARK_BG, padding: '0.75rem', borderRadius: '0.375rem', border: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
+                    <div style={{ fontSize: '0.75rem', color: TEXT_SECONDARY_CONTRAST, textTransform: 'uppercase' }}>Sinergici / Stabilizzatori</div>
+                    <div style={{ fontSize: '0.9rem', color: TEXT_SECONDARY_CONTRAST, marginTop: '0.2rem' }}>
                       {exercise.secondaryMuscles.join(', ')}
                     </div>
                   </div>
@@ -470,11 +556,11 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
 
               {/* Varianti Tecniche */}
               {exercise.variants && exercise.variants.length > 0 && (
-                <div style={{ background: '#0b0e14', padding: '0.85rem 1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
-                  <h3 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#38bdf8', margin: '0 0 0.4rem 0', textTransform: 'uppercase' }}>
+                <div style={{ background: SURFACE_DARK_BG, padding: '0.85rem 1rem', borderRadius: '0.5rem', border: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
+                  <h3 style={{ fontSize: '0.85rem', fontWeight: 600, color: ACCENT_CYAN, margin: '0 0 0.4rem 0', textTransform: 'uppercase' }}>
                     Varianti Certificate
                   </h3>
-                  <div style={{ fontSize: '0.875rem', color: '#cbd5e1' }}>
+                  <div style={{ fontSize: '0.875rem', color: TEXT_SECONDARY_CONTRAST }}>
                     {exercise.variants.join(' | ')}
                   </div>
                 </div>
@@ -483,17 +569,17 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               {/* Sezione Come Eseguire: Setup ed Esecuzione */}
               {exercise.execution && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST, margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                     Come Eseguire
                   </h3>
 
                   {/* Setup Iniziale */}
                   {exercise.execution.setup && exercise.execution.setup.length > 0 && (
-                    <div style={{ background: '#0b0e14', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
-                      <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#38bdf8', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
+                    <div style={{ background: SURFACE_DARK_BG, padding: '1rem', borderRadius: '0.5rem', border: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
+                      <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: ACCENT_CYAN, margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
                         Setup Iniziale
                       </h4>
-                      <ul style={{ margin: 0, paddingLeft: '1.25rem', color: '#cbd5e1', fontSize: '0.875rem' }}>
+                      <ul style={{ margin: 0, paddingLeft: '1.25rem', color: TEXT_SECONDARY_CONTRAST, fontSize: '0.875rem' }}>
                         {exercise.execution.setup.map((s, idx) => (
                           <li key={idx} style={{ marginBottom: '0.25rem' }}>{s}</li>
                         ))}
@@ -503,11 +589,11 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
 
                   {/* Step di Esecuzione */}
                   {exercise.execution.steps && exercise.execution.steps.length > 0 && (
-                    <div style={{ background: '#0b0e14', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #1f293d' }}>
-                      <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: '#10b981', margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
+                    <div style={{ background: SURFACE_DARK_BG, padding: '1rem', borderRadius: '0.5rem', border: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
+                      <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: SUCCESS_TEXT_SAFE, margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>
                         Fasi di Esecuzione
                       </h4>
-                      <ol style={{ margin: 0, paddingLeft: '1.25rem', color: '#cbd5e1', fontSize: '0.875rem' }}>
+                      <ol style={{ margin: 0, paddingLeft: '1.25rem', color: TEXT_SECONDARY_CONTRAST, fontSize: '0.875rem' }}>
                         {exercise.execution.steps.map((st, idx) => (
                           <li key={idx} style={{ marginBottom: '0.35rem' }}>{st}</li>
                         ))}

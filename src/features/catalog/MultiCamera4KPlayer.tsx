@@ -10,6 +10,21 @@
 import React, { useState, useMemo } from 'react';
 import { VideoTimelineCanvas } from '../../components/media/VideoTimelineCanvas';
 import {
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
+  INFO_TEXT_SAFE,
+  MIN_TOUCH_TARGET_PX,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
+} from '../../components/common/ui-state-utils';
+import {
   resolveStreamPlaybackPolicy,
   computeSyncedFrameTimestampMs,
   MAX_SYNC_OFFSET_MS,
@@ -78,8 +93,8 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
     <section
       aria-label="Player Multi-Camera 4K Sincronizzato"
       style={{
-        background: '#0b0e14',
-        border: '1px solid #1f293d',
+        background: SURFACE_DARK_BG,
+        border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
         borderRadius: '0.625rem',
         padding: '1rem',
         display: 'flex',
@@ -89,10 +104,10 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc', textTransform: 'uppercase' }}>
+          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST, textTransform: 'uppercase' }}>
             Multi-Camera 4K &amp; Offset Sync (HLS-DRM)
           </h3>
-          <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
             Sincronizzazione sub-frame via requestVideoFrameCallback; downgrade automatico 1080p su mobile/tablet.
           </p>
         </div>
@@ -104,11 +119,11 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
               fontWeight: 700,
               padding: '0.22rem 0.55rem',
               borderRadius: '4px',
-              background: isMobileOrTablet ? 'rgba(245, 158, 11, 0.16)' : 'rgba(56, 189, 248, 0.16)',
-              color: isMobileOrTablet ? '#fcd34d' : '#7dd3fc',
+              background: isMobileOrTablet ? WARNING_SURFACE_BG : INFO_SURFACE_BG,
+              color: isMobileOrTablet ? WARNING_TEXT_SAFE : INFO_TEXT_SAFE,
               border: isMobileOrTablet
-                ? '1px solid rgba(245, 158, 11, 0.35)'
-                : '1px solid rgba(56, 189, 248, 0.35)',
+                ? `1px solid ${WARNING_BORDER_COLOR}`
+                : `1px solid ${INFO_BORDER_COLOR}`,
             }}
           >
             {policy.transportLabel}
@@ -119,9 +134,9 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
               fontFamily: 'monospace',
               padding: '0.22rem 0.55rem',
               borderRadius: '4px',
-              background: '#111827',
-              color: '#cbd5e1',
-              border: '1px solid #1e293b',
+              background: SURFACE_CARD_BG,
+              color: TEXT_SECONDARY_CONTRAST,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             }}
           >
             Stream Attivi: {visibleStreams.length}/{streams.length}
@@ -149,8 +164,8 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
               key={stream.id}
               data-camera-stream-id={stream.id}
               style={{
-                background: '#080c16',
-                border: '1px solid #1e293b',
+                background: SURFACE_CARD_BG,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                 borderRadius: '0.5rem',
                 padding: '0.75rem',
                 display: 'flex',
@@ -159,10 +174,10 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                <strong style={{ fontSize: '0.84rem', color: '#f8fafc' }}>
+                <strong style={{ fontSize: '0.84rem', color: TEXT_PRIMARY_CONTRAST }}>
                   {stream.label} ({policy.resolutionLabel})
                 </strong>
-                <span style={{ fontSize: '0.74rem', fontFamily: 'monospace', color: '#38bdf8' }}>
+                <span style={{ fontSize: '0.74rem', fontFamily: 'monospace', color: INFO_TEXT_SAFE }}>
                   Sync T: {(syncedTimeMs / MS_PER_SECOND).toFixed(3)} s ({offsetMs >= 0 ? `+${offsetMs}` : offsetMs} ms)
                 </span>
               </div>
@@ -191,12 +206,13 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
 
               <label
                 style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: '0.5rem',
                   fontSize: '0.78rem',
-                  color: '#cbd5e1',
+                  color: TEXT_SECONDARY_CONTRAST,
                 }}
               >
                 <span>Offset Temporale Camera (ms):</span>
@@ -209,10 +225,10 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
                   onChange={(e) => handleOffsetChange(stream.id, Number(e.target.value))}
                   style={{
                     width: '100px',
-                    minHeight: '36px',
-                    background: '#0b0e14',
-                    color: '#f8fafc',
-                    border: '1px solid #334155',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    background: SURFACE_SUBTLE_BG,
+                    color: TEXT_PRIMARY_CONTRAST,
+                    border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                     borderRadius: '0.375rem',
                     padding: '0.25rem 0.5rem',
                     fontFamily: 'monospace',

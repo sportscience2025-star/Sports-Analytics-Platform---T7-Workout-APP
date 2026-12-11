@@ -12,10 +12,33 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { SILO2_CLUB_BUNKER, TIER_LEVEL_ELITE } from '../../types/tier';
+import { SILO2_CLUB_BUNKER, TIER_LEVEL_ELITE, type UserRole } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
+import { useOptionalAuth } from '../../hooks/useAuth';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { FeatureGate } from '../../components/common/FeatureGate';
+import {
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
+  INFO_TEXT_SAFE,
+  MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_MUTED_SAFE,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
+} from '../../components/common/ui-state-utils';
 import {
   VideoTimelineCanvas,
   type TimelineEventMarker,
@@ -37,7 +60,7 @@ import {
 } from '../../services/api/elite-club-collab-client';
 import { isApiGatewayError } from '../../services/api/contracts';
 
-export const MIN_TELESTRATOR_TOUCH_PX = 44;
+export const MIN_TELESTRATOR_TOUCH_PX = MIN_TOUCH_TARGET_PX;
 export const DEFAULT_TELESTRATOR_STREAM_SRC = '/streams/elite/cam1_1080p.mp4';
 export const DEFAULT_TELESTRATOR_STREAM_ID = 'cam_front_4k';
 export const DEFAULT_TELESTRATOR_EXERCISE_ID = 'cli_01';
@@ -53,6 +76,7 @@ const ANGLE_FORMAT_DECIMALS = 1;
 const MIN_NORM = 0;
 const MAX_NORM = 1;
 const PERCENT_SCALE = 100;
+const BUNKER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
 
 const TELESTRATOR_TOOL_OPTIONS: readonly {
   readonly tool: TelestratorToolType;
@@ -67,11 +91,11 @@ const TELESTRATOR_TOOL_OPTIONS: readonly {
 
 const HUD_COLOR_SWATCHES: readonly { readonly hex: string; readonly label: string }[] =
   Object.freeze([
-    { hex: '#fbbf24', label: 'Ambra HUD' },
-    { hex: '#38bdf8', label: 'Ciano Biomec' },
-    { hex: '#22c55e', label: 'Verde Valido' },
-    { hex: '#ef4444', label: 'Rosso Rischio' },
-    { hex: '#f8fafc', label: 'Bianco Neutro' },
+    { hex: '#F0B429', label: 'Ambra HUD' },
+    { hex: '#38BDF8', label: 'Ciano Biomec' },
+    { hex: '#34D399', label: 'Verde Valido' },
+    { hex: '#FCA5A5', label: 'Rosso Rischio' },
+    { hex: '#F3F5F7', label: 'Bianco Neutro' },
   ]);
 
 export interface VectorTelestratorOverlayProps {
@@ -123,15 +147,17 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
   isMobileOrTablet = false,
   onTelestratorStrokeAdd,
 }) => {
-  const { tier, role, isTier3 } = useTier();
-  const { selectedTeam, selectedAthlete } = useAthleteContext();
+  const { tier, role, dataSilo, isTier3 } = useTier();
+  const auth = useOptionalAuth();
+  const { selectedTeam } = useAthleteContext();
 
   const resolvedClubId = clubId ?? selectedTeam?.clubCode ?? DEFAULT_TELESTRATOR_CLUB_ID;
-  const resolvedUserId = selectedAthlete ? `staff_${selectedAthlete.id}` : 'staff_elite_01';
+  const resolvedUserId = auth?.claims?.sub ?? `session_${role}_account`;
 
   const drawPadRef = useRef<HTMLDivElement | null>(null);
+  const isFirstDocMountRef = useRef<boolean>(true);
 
-  const [activeTool, setActiveTool] = useState<TelestratorToolType>('arrow');
+  const [activeTool, setActiveTool] = useState<TelestratorToolType | null>('arrow');
   const [activeColor, setActiveColor] = useState<string>(HUD_COLOR_SWATCHES[0].hex);
   const [annotationLabel, setAnnotationLabel] = useState<string>('');
   const [isDrawModeActive, setIsDrawModeActive] = useState<boolean>(false);
@@ -150,32 +176,54 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Resetta buffer e stato locale al cambio esercizio, stream o club
   useEffect(() => {
-    if (!isTier3) {
+    if (isFirstDocMountRef.current) {
+      isFirstDocMountRef.current = false;
+      return;
+    }
+    setAnnotations([]);
+    setPendingPoints([]);
+    setJsonBuffer('');
+    setStatusMessage(null);
+    setErrorMessage(null);
+  }, [exerciseId, streamId, resolvedClubId]);
+
+  useEffect(() => {
+    if (!isTier3 || dataSilo !== SILO2_CLUB_BUNKER) {
       return;
     }
     let active = true;
     eliteClubCollabClient
       .loadTelestratorDocument({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: resolvedClubId,
         exerciseId,
         streamId,
       })
       .then((res) => {
-        if (active && res.data.annotations.length > 0) {
+        if (active) {
           setAnnotations(res.data.annotations);
         }
       })
-      .catch(() => {
-        // Stato iniziale vuoto gia pronto
+      .catch((err: unknown) => {
+        if (active) {
+          setErrorMessage(
+            isApiGatewayError(err)
+              ? err.message
+              : 'Impossibile caricare il documento telestrator da Silo 2.'
+          );
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [isTier3, tier, resolvedClubId, exerciseId, streamId]);
+  }, [isTier3, tier, dataSilo, resolvedClubId, exerciseId, streamId]);
+
+  const resolvedBunkerSilo: TelestratorAnnotationDocument['siloPartition'] =
+    dataSilo === 'silo2_club_bunker' ? dataSilo : 'silo2_club_bunker';
 
   const currentDocument = useMemo<TelestratorAnnotationDocument>(
     () => ({
@@ -183,13 +231,13 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
       exerciseId,
       streamId,
       clubId: resolvedClubId,
-      siloPartition: 'silo2_club_bunker',
+      siloPartition: resolvedBunkerSilo,
       separateFromVideoFrames: true,
       schemaVersion: TELESTRATOR_SCHEMA_VERSION,
       annotations,
       updatedAtIso: new Date().toISOString(),
     }),
-    [exerciseId, streamId, resolvedClubId, annotations]
+    [exerciseId, streamId, resolvedClubId, resolvedBunkerSilo, annotations]
   );
 
   const canvasStrokes = useMemo(
@@ -261,12 +309,22 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
     ]
   );
 
+  const canDrawOnCanvas = isDrawModeActive && activeTool !== null;
+
   const handleDrawPadPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
-    if (!isDrawModeActive || !drawPadRef.current) {
+    if (!canDrawOnCanvas || !activeTool || !drawPadRef.current) {
       return;
     }
     const rect = drawPadRef.current.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    if (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    ) {
       return;
     }
     const normX = Math.min(MAX_NORM, Math.max(MIN_NORM, (event.clientX - rect.left) / rect.width));
@@ -318,7 +376,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
     try {
       const response = await eliteClubCollabClient.saveTelestratorDocument({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         document: currentDocument,
         userId: resolvedUserId,
         simulateOffline,
@@ -326,7 +384,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
       setStatusMessage(
         response.data.queuedOffline
           ? `Documento telestrator accodato offline su SyncQueue Silo 2 (tx ${response.data.queueTransactionId ?? 'n/d'}).`
-          : `Documento telestrator salvato su ${SILO2_CLUB_BUNKER} (${response.data.document.annotations.length} annotazioni, separateFromVideoFrames: true).`
+          : `Documento telestrator salvato su ${dataSilo} (${response.data.document.annotations.length} annotazioni, separateFromVideoFrames: true).`
       );
     } catch (err: unknown) {
       setErrorMessage(
@@ -387,20 +445,21 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
   return (
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
+      blockedRoles={BUNKER_BLOCKED_ROLES}
       title="Vector Telestrator Non Distruttivo (Silo 2)"
-      description="Annotazione vettoriale frame-anchored (line, arrow, angle, focus_zone) separata dai fotogrammi video riservata a Tier 3 Elite Bunker."
+      description="Annotazione vettoriale frame-anchored (line, arrow, angle, focus_zone) separata dai fotogrammi video riservata allo staff autorizzato Tier 3 Elite Bunker."
     >
       <section
         aria-label="Vector Telestrator Overlay Non Distruttivo"
         style={{
-          background: '#0b0e14',
-          border: '1px solid #1f293d',
+          background: SURFACE_DARK_BG,
+          border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
           borderRadius: '0.75rem',
           padding: '1rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '0.9rem',
-          color: '#f8fafc',
+          color: TEXT_PRIMARY_CONTRAST,
         }}
       >
         {/* Header & Info Non Distruttiva */}
@@ -414,10 +473,10 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
           }}
         >
           <div>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase', color: TEXT_PRIMARY_CONTRAST }}>
               Vector Telestrator Overlay (Silo 2)
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
+            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
               {exerciseName} | Stream: <code>{streamId}</code> | Frame: <strong>{currentFrame}</strong> | Timestamp: <strong>{formatTimestampSec(currentTimeSec)}</strong>
             </p>
           </div>
@@ -428,9 +487,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
               fontWeight: 700,
               padding: '0.25rem 0.6rem',
               borderRadius: '4px',
-              background: 'rgba(56, 189, 248, 0.14)',
-              color: '#7dd3fc',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
+              background: INFO_SURFACE_BG,
+              color: INFO_TEXT_SAFE,
+              border: `1px solid ${INFO_BORDER_COLOR}`,
             }}
           >
             separateFromVideoFrames: true | Coordinate [0..1]
@@ -442,8 +501,8 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
           role="toolbar"
           aria-label="Strumenti Telestrator Vettoriale"
           style={{
-            background: '#111827',
-            border: '1px solid #1f293d',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.75rem',
             display: 'flex',
@@ -460,16 +519,16 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
-                  setActiveTool(item.tool);
+                  setActiveTool((prev) => (prev === item.tool ? null : item.tool));
                   setPendingPoints([]);
                 }}
                 style={{
                   minHeight: MIN_TELESTRATOR_TOUCH_PX,
                   padding: '0.4rem 0.85rem',
                   borderRadius: '0.5rem',
-                  border: active ? '1px solid #fbbf24' : '1px solid #334155',
-                  background: active ? 'rgba(251, 191, 36, 0.18)' : '#080c16',
-                  color: active ? '#fbbf24' : '#cbd5e1',
+                  border: active ? `1px solid ${WARNING_BORDER_COLOR}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  background: active ? WARNING_SURFACE_BG : SURFACE_DARK_BG,
+                  color: active ? WARNING_TEXT_SAFE : TEXT_SECONDARY_CONTRAST,
                   fontSize: '0.78rem',
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -494,8 +553,8 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                     minWidth: MIN_TELESTRATOR_TOUCH_PX,
                     minHeight: MIN_TELESTRATOR_TOUCH_PX,
                     borderRadius: '0.5rem',
-                    border: selected ? '2px solid #f8fafc' : '1px solid #334155',
-                    background: '#080c16',
+                    border: selected ? `2px solid ${TEXT_PRIMARY_CONTRAST}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                    background: SURFACE_DARK_BG,
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -518,6 +577,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
           <button
             type="button"
             aria-pressed={isDrawModeActive}
+            disabled={activeTool === null}
             onClick={() => {
               setIsDrawModeActive((prev) => !prev);
               setPendingPoints([]);
@@ -526,18 +586,18 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
               minHeight: MIN_TELESTRATOR_TOUCH_PX,
               padding: '0.4rem 0.9rem',
               borderRadius: '0.5rem',
-              border: isDrawModeActive ? '1px solid #22c55e' : '1px solid #38bdf8',
-              background: isDrawModeActive
-                ? 'rgba(34, 197, 94, 0.2)'
-                : 'rgba(56, 189, 248, 0.14)',
-              color: isDrawModeActive ? '#86efac' : '#7dd3fc',
+              border: canDrawOnCanvas ? `1px solid ${SUCCESS_BORDER_COLOR}` : `1px solid ${INFO_BORDER_COLOR}`,
+              background: canDrawOnCanvas ? SUCCESS_SURFACE_BG : INFO_SURFACE_BG,
+              color: canDrawOnCanvas ? SUCCESS_TEXT_SAFE : INFO_TEXT_SAFE,
               fontSize: '0.78rem',
               fontWeight: 700,
-              cursor: 'pointer',
+              cursor: activeTool === null ? 'not-allowed' : 'pointer',
             }}
           >
-            {isDrawModeActive
+            {canDrawOnCanvas && activeTool
               ? `Disegno Attivo (${pendingPoints.length}/${getRequiredPointsForTool(activeTool)} pt)`
+              : activeTool === null
+              ? 'Seleziona uno Strumento'
               : 'Attiva Disegno su Frame'}
           </button>
 
@@ -549,9 +609,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
               minHeight: MIN_TELESTRATOR_TOUCH_PX,
               padding: '0.4rem 0.8rem',
               borderRadius: '0.5rem',
-              border: '1px solid #334155',
-              background: '#1e293b',
-              color: '#f8fafc',
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+              background: SURFACE_SUBTLE_BG,
+              color: TEXT_PRIMARY_CONTRAST,
               fontSize: '0.78rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -568,9 +628,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
               minHeight: MIN_TELESTRATOR_TOUCH_PX,
               padding: '0.4rem 0.8rem',
               borderRadius: '0.5rem',
-              border: '1px solid #334155',
-              background: '#1e293b',
-              color: '#fca5a5',
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+              background: SURFACE_SUBTLE_BG,
+              color: ERROR_TEXT_SAFE,
               fontSize: '0.78rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -598,9 +658,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
             style={{
               flex: '1 1 220px',
               minHeight: MIN_TELESTRATOR_TOUCH_PX,
-              background: '#080c16',
-              color: '#f8fafc',
-              border: '1px solid #334155',
+              background: SURFACE_CARD_BG,
+              color: TEXT_PRIMARY_CONTRAST,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               borderRadius: '0.5rem',
               padding: '0 0.75rem',
               fontSize: '0.8rem',
@@ -615,9 +675,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
               minHeight: MIN_TELESTRATOR_TOUCH_PX,
               padding: '0.4rem 0.85rem',
               borderRadius: '0.5rem',
-              border: '1px solid #334155',
-              background: '#1e293b',
-              color: goniometerLiveAngle !== null ? '#fbbf24' : '#94a3b8',
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+              background: SURFACE_SUBTLE_BG,
+              color: goniometerLiveAngle !== null ? WARNING_TEXT_SAFE : TEXT_SECONDARY_CONTRAST,
               fontSize: '0.78rem',
               fontWeight: 600,
               cursor: goniometerLivePoints.length >= REQUIRED_POINTS_ANGLE ? 'pointer' : 'not-allowed',
@@ -635,7 +695,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
               alignItems: 'center',
               gap: '0.45rem',
               fontSize: '0.78rem',
-              color: '#cbd5e1',
+              color: TEXT_SECONDARY_CONTRAST,
               cursor: 'pointer',
             }}
           >
@@ -662,12 +722,12 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
             }
             telestratorStrokes={canvasStrokes}
             eventMarkers={eventMarkers}
-            watermarkText={`${resolvedClubId} | SILO 2 TELESTRATOR | ${streamId}`}
+            watermarkText={`${resolvedClubId} | ${dataSilo.toUpperCase()} TELESTRATOR | ${streamId}`}
             onFrameChange={handleFrameChange}
             onAngleChange={handleAngleChange}
           />
 
-          {isDrawModeActive && (
+          {canDrawOnCanvas && (
             <div
               ref={drawPadRef}
               role="application"
@@ -679,10 +739,13 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                 left: 12,
                 right: 12,
                 aspectRatio: '16 / 9',
+                maxHeight: 'calc(100% - 24px)',
+                overflow: 'hidden',
+                pointerEvents: canDrawOnCanvas ? 'auto' : 'none',
                 cursor: 'crosshair',
                 zIndex: 5,
                 borderRadius: 14,
-                border: '2px dashed rgba(251, 191, 36, 0.7)',
+                border: `2px dashed ${WARNING_BORDER_COLOR}`,
                 background: 'rgba(2, 4, 8, 0.12)',
               }}
             >
@@ -698,7 +761,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                     height: 12,
                     borderRadius: '50%',
                     backgroundColor: activeColor,
-                    border: '2px solid #020408',
+                    border: `2px solid ${SURFACE_DARK_BG}`,
                     pointerEvents: 'none',
                   }}
                 />
@@ -710,8 +773,8 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
         {/* Elenco Annotazioni Ancorate al Timestamp */}
         <div
           style={{
-            background: '#111827',
-            border: '1px solid #1f293d',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.8rem',
             display: 'flex',
@@ -719,11 +782,11 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
             gap: '0.55rem',
           }}
         >
-          <strong style={{ fontSize: '0.82rem', color: '#f8fafc' }}>
+          <strong style={{ fontSize: '0.82rem', color: TEXT_PRIMARY_CONTRAST }}>
             Annotazioni Vettoriali Ancorate ({annotations.length})
           </strong>
           {annotations.length === 0 ? (
-            <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
               Nessuna annotazione registrata. Attiva "Disegno su Frame" o importa un JSON vettoriale.
             </span>
           ) : (
@@ -737,8 +800,8 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                     alignItems: 'center',
                     flexWrap: 'wrap',
                     gap: '0.5rem',
-                    background: '#080c16',
-                    border: '1px solid #1f293d',
+                    background: SURFACE_DARK_BG,
+                    border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                     borderRadius: '0.375rem',
                     padding: '0.5rem 0.7rem',
                   }}
@@ -753,19 +816,19 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                         display: 'inline-block',
                       }}
                     />
-                    <strong style={{ fontSize: '0.78rem', color: '#f8fafc' }}>
+                    <strong style={{ fontSize: '0.78rem', color: TEXT_PRIMARY_CONTRAST }}>
                       {ann.tool.toUpperCase()}
                     </strong>
-                    <span style={{ fontSize: '0.76rem', fontFamily: 'monospace', color: '#fbbf24' }}>
+                    <span style={{ fontSize: '0.76rem', fontFamily: 'monospace', color: WARNING_TEXT_SAFE }}>
                       @ {formatTimestampSec(ann.timestampSec)}
                     </span>
                     {ann.measuredAngleDeg !== undefined && (
-                      <span style={{ fontSize: '0.76rem', color: '#7dd3fc' }}>
+                      <span style={{ fontSize: '0.76rem', color: INFO_TEXT_SAFE }}>
                         {ann.measuredAngleDeg.toFixed(ANGLE_FORMAT_DECIMALS)} deg
                       </span>
                     )}
                     {ann.label && (
-                      <span style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>{ann.label}</span>
+                      <span style={{ fontSize: '0.76rem', color: TEXT_SECONDARY_CONTRAST }}>{ann.label}</span>
                     )}
                   </div>
 
@@ -776,9 +839,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                       minHeight: MIN_TELESTRATOR_TOUCH_PX,
                       padding: '0.35rem 0.75rem',
                       borderRadius: '0.375rem',
-                      border: '1px solid #334155',
-                      background: '#1e293b',
-                      color: '#f8fafc',
+                      border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      background: SURFACE_SUBTLE_BG,
+                      color: TEXT_PRIMARY_CONTRAST,
                       fontSize: '0.76rem',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -795,8 +858,8 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
         {/* Salvataggio Silo 2 & Export/Import JSON Separato */}
         <div
           style={{
-            background: '#111827',
-            border: '1px solid #1f293d',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.85rem',
             display: 'flex',
@@ -812,7 +875,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                 alignItems: 'center',
                 gap: '0.45rem',
                 fontSize: '0.78rem',
-                color: '#cbd5e1',
+                color: TEXT_SECONDARY_CONTRAST,
                 cursor: 'pointer',
               }}
             >
@@ -833,9 +896,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                   minHeight: MIN_TELESTRATOR_TOUCH_PX,
                   padding: '0.4rem 0.85rem',
                   borderRadius: '0.5rem',
-                  border: '1px solid #334155',
-                  background: '#1e293b',
-                  color: '#f8fafc',
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  background: SURFACE_SUBTLE_BG,
+                  color: TEXT_PRIMARY_CONTRAST,
                   fontSize: '0.78rem',
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -850,9 +913,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                   minHeight: MIN_TELESTRATOR_TOUCH_PX,
                   padding: '0.4rem 0.85rem',
                   borderRadius: '0.5rem',
-                  border: '1px solid #38bdf8',
-                  background: 'rgba(56, 189, 248, 0.14)',
-                  color: '#7dd3fc',
+                  border: `1px solid ${INFO_BORDER_COLOR}`,
+                  background: INFO_SURFACE_BG,
+                  color: INFO_TEXT_SAFE,
                   fontSize: '0.78rem',
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -869,8 +932,8 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                   padding: '0.4rem 1rem',
                   borderRadius: '0.5rem',
                   border: 'none',
-                  background: '#fbbf24',
-                  color: '#0b0e14',
+                  background: WARNING_TEXT_SAFE,
+                  color: SURFACE_DARK_BG,
                   fontSize: '0.8rem',
                   fontWeight: 700,
                   cursor: isBusy ? 'wait' : 'pointer',
@@ -888,9 +951,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
             onChange={(e) => setJsonBuffer(e.target.value)}
             placeholder="JSON vettoriale separato dai fotogrammi video (separateFromVideoFrames: true)..."
             style={{
-              background: '#080c16',
-              color: '#cbd5e1',
-              border: '1px solid #334155',
+              background: SURFACE_DARK_BG,
+              color: TEXT_MUTED_SAFE,
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               borderRadius: '0.375rem',
               padding: '0.55rem 0.7rem',
               fontFamily: 'monospace',
@@ -904,9 +967,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
           <div
             role="status"
             style={{
-              background: 'rgba(34, 197, 94, 0.14)',
-              border: '1px solid rgba(34, 197, 94, 0.4)',
-              color: '#86efac',
+              background: SUCCESS_SURFACE_BG,
+              border: `1px solid ${SUCCESS_BORDER_COLOR}`,
+              color: SUCCESS_TEXT_SAFE,
               borderRadius: '0.5rem',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',
@@ -920,9 +983,9 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
           <div
             role="alert"
             style={{
-              background: 'rgba(239, 68, 68, 0.14)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              color: '#fca5a5',
+              background: ERROR_SURFACE_BG,
+              border: `1px solid ${ERROR_BORDER_COLOR}`,
+              color: ERROR_TEXT_SAFE,
               borderRadius: '0.5rem',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',

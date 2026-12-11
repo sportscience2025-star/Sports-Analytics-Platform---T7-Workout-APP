@@ -14,6 +14,9 @@ import {
   ACCENT_CYAN,
   ACCENT_INDIGO,
   MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
   SURFACE_SUBTLE_BG,
@@ -46,6 +49,10 @@ export interface DailyWorkoutCardProps {
   onStartSession?: (workoutId: string) => void;
   /** Callback di navigazione rapida verso la programmazione se nessuna scheda e presente. */
   onPlanSession?: () => void;
+  /** Indica se la sessione odierna risulta gia completata e archiviata nello storico. */
+  isCompleted?: boolean;
+  /** Etichetta oraria opzionale di completamento. */
+  completedAtLabel?: string;
 }
 
 /**
@@ -58,7 +65,9 @@ export const DailyWorkoutCard: React.FC<DailyWorkoutCardProps> = ({
   availabilityStatus,
   contextLabel,
   onStartSession,
-  onPlanSession
+  onPlanSession,
+  isCompleted = false,
+  completedAtLabel
 }) => {
   const [isActionFocused, setIsActionFocused] = useState<boolean>(false);
 
@@ -158,23 +167,44 @@ export const DailyWorkoutCard: React.FC<DailyWorkoutCardProps> = ({
           </h3>
         </div>
 
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            padding: '0.25rem 0.65rem',
-            borderRadius: '999px',
-            backgroundColor: `${statusColor}22`,
-            border: `1px solid ${statusColor}55`,
-            color: statusColor,
-            fontSize: '0.74rem',
-            fontWeight: 700
-          }}
-        >
-          <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: statusColor }} />
-          <span>{statusLabel}</span>
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          {isCompleted && (
+            <span
+              role="status"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                padding: '0.25rem 0.65rem',
+                borderRadius: '999px',
+                backgroundColor: SUCCESS_SURFACE_BG,
+                border: `1px solid ${SUCCESS_BORDER_COLOR}`,
+                color: SUCCESS_TEXT_SAFE,
+                fontSize: '0.74rem',
+                fontWeight: 700
+              }}
+            >
+              {completedAtLabel ? `Completata (${completedAtLabel})` : 'Completata oggi'}
+            </span>
+          )}
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.25rem 0.65rem',
+              borderRadius: '999px',
+              backgroundColor: `${statusColor}22`,
+              border: `1px solid ${statusColor}55`,
+              color: statusColor,
+              fontSize: '0.74rem',
+              fontWeight: 700
+            }}
+          >
+            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: statusColor }} />
+            <span>{statusLabel}</span>
+          </span>
+        </div>
       </div>
 
       <p style={{ margin: 0, fontSize: '0.875rem', color: TEXT_SECONDARY_CONTRAST, lineHeight: 1.5 }}>

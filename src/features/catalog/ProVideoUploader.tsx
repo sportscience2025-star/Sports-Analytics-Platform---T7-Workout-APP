@@ -11,7 +11,7 @@
  * Conforme a Regola 01 (zero any, zero emoji), Regola 02 (costanti MAIUSCOLE, JSDoc) e ADR-01/02/04.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { getAllExercises } from '../../data/exercises/index';
 import type { Exercise, ProCustomVideoMetadata } from '../../types/exercise';
 import { TIER_LEVEL_PRO } from '../../types/tier';
@@ -36,6 +36,7 @@ import { OneToOneShareModal } from './OneToOneShareModal';
 export const PRO_STUDIO_DEFAULT_BYTES = 24 * 1024 * 1024;
 
 export interface ProVideoUploaderProps {
+  readonly initialExerciseId?: string;
   readonly onSaveCustomExercise?: (exercise: Exercise) => void;
   readonly onClose?: () => void;
 }
@@ -43,10 +44,11 @@ export interface ProVideoUploaderProps {
 /**
  * Workspace Studio Video Pro 1080p protetto da FeatureGate Tier 2+.
  *
- * @param props - Callback opzionali di salvataggio esercizio custom e chiusura vista
+ * @param props - Esercizio iniziale opzionale, callback salvataggio esercizio custom e chiusura vista
  * @returns Interfaccia completa upload, trimming, AI Coach 70% e assegnazione 1:1
  */
 export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
+  initialExerciseId,
   onSaveCustomExercise,
   onClose,
 }) => {
@@ -57,7 +59,18 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
   const certifiedExercises = useMemo(() => getAllExercises(), []);
 
   const [exerciseTitle, setExerciseTitle] = useState<string>('Squat Tecnico Personalizzato Pro');
-  const [baseExerciseId, setBaseExerciseId] = useState<string>(certifiedExercises[0]?.id ?? 'cli_01');
+  const [baseExerciseId, setBaseExerciseId] = useState<string>(() => {
+    if (initialExerciseId && certifiedExercises.some((ex) => ex.id === initialExerciseId)) {
+      return initialExerciseId;
+    }
+    return certifiedExercises[0]?.id ?? 'cli_01';
+  });
+
+  useEffect(() => {
+    if (initialExerciseId && certifiedExercises.some((ex) => ex.id === initialExerciseId)) {
+      setBaseExerciseId(initialExerciseId);
+    }
+  }, [initialExerciseId, certifiedExercises]);
   const [fileName, setFileName] = useState<string>('clip_pro_1080p.mp4');
   const [mimeType, setMimeType] = useState<string>('video/mp4');
   const [videoUrl, setVideoUrl] = useState<string>('');

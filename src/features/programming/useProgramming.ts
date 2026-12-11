@@ -134,6 +134,7 @@ export interface UseProgrammingReturn {
 
   selectedConditionIds: string[];
   selectedConditions: ClinicalCondition[];
+  excludedExerciseIds: ReadonlySet<string>;
   toggleCondition: (conditionId: string) => void;
   clearConditions: () => void;
   allConditions: ClinicalCondition[];
@@ -225,17 +226,24 @@ export function useProgramming(): UseProgrammingReturn {
   const [selectedConditionIds, setSelectedConditionIds] = useState<string[]>([]);
   const [riskProfile, setRiskProfile] = useState<RiskAnalysisProfile>(EMPTY_RISK_PROFILE);
   const [activeConditions, setActiveConditions] = useState<ClinicalCondition[]>([]);
+  const [excludedExerciseIds, setExcludedExerciseIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
   const [program, setProgram] = useState<WorkoutProgram | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const lastSyncedAthleteIdRef = useRef<string | null>(selectedAthlete?.id ?? null);
 
-  // Sincronizza nome atleta e tipologia clinica quando cambia l'atleta selezionato
+  // Sincronizza nome atleta, tipologia clinica e resetta stato clinico al cambio atleta
   useEffect(() => {
     const currentId = selectedAthlete?.id ?? null;
     if (currentId !== lastSyncedAthleteIdRef.current) {
       lastSyncedAthleteIdRef.current = currentId;
+      setSelectedConditionIds([]);
+      setRiskProfile(EMPTY_RISK_PROFILE);
+      setActiveConditions([]);
+      setExcludedExerciseIds(new Set());
       setProgram(null);
       setError(null);
     }
@@ -313,6 +321,7 @@ export function useProgramming(): UseProgrammingReturn {
     if (!selectedAthlete) {
       setRiskProfile(EMPTY_RISK_PROFILE);
       setActiveConditions([]);
+      setExcludedExerciseIds(new Set());
       return;
     }
 
@@ -330,6 +339,11 @@ export function useProgramming(): UseProgrammingReturn {
         if (!cancelled) {
           setRiskProfile(res.data.riskProfile);
           setActiveConditions([...res.data.activeConditions]);
+          setExcludedExerciseIds(
+            new Set(
+              res.data.classifiedExercises.excluded.map((ex) => ex.id.trim().toLowerCase())
+            )
+          );
         }
       } catch (err: unknown) {
         if (!cancelled) {
@@ -387,11 +401,11 @@ export function useProgramming(): UseProgrammingReturn {
     try {
       const effectiveConditions = isTier1 ? [] : selectedConditions;
       const effectivePatientType =
-        effectiveConditions.length > 0 ||
-        formData.patientType === 'Clinico' ||
         formData.patientType === 'Clinico_Anziano'
-          ? 'Clinico'
-          : formData.patientType;
+          ? 'Clinico_Anziano'
+          : effectiveConditions.length > 0 || formData.patientType === 'Clinico'
+            ? 'Clinico'
+            : formData.patientType;
 
       const triageRes = await analyzeClinicalRisk({
         athleteId: selectedAthlete.id,
@@ -418,6 +432,11 @@ export function useProgramming(): UseProgrammingReturn {
 
       setRiskProfile(triageRes.data.riskProfile);
       setActiveConditions([...triageRes.data.activeConditions]);
+      setExcludedExerciseIds(
+        new Set(
+          triageRes.data.classifiedExercises.excluded.map((ex) => ex.id.trim().toLowerCase())
+        )
+      );
       setProgram(genRes.data.program);
     } catch (err: unknown) {
       setError(
@@ -480,6 +499,7 @@ export function useProgramming(): UseProgrammingReturn {
 
     selectedConditionIds,
     selectedConditions,
+    excludedExerciseIds,
     toggleCondition,
     clearConditions,
     allConditions: clinicalConditions,

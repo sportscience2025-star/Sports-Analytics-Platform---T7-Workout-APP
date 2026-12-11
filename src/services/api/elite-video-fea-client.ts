@@ -12,7 +12,7 @@
 import {
   SILO2_CLUB_BUNKER,
   TIER_LEVEL_ELITE,
-  isClinicalStaff,
+  isOrthopedicRehabClinician,
   type DataSiloPartition,
   type TierLevel,
   type UserRole,
@@ -28,9 +28,11 @@ import {
   EXECUTION_SOURCE_LOCAL,
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_UNPROCESSABLE_ENTITY,
+  isApiGatewayError,
   mapHttpStatusToGatewayError,
   type EngineApiResponse,
 } from './contracts';
+export { isApiGatewayError };
 import {
   computeElapsedLatencyMs,
   generateUuidV4,
@@ -516,11 +518,11 @@ export class EliteVideoFeaClient {
     }
 
     if (request.slot === 'team_doctor') {
-      if (!isClinicalStaff(request.signerRole) || !request.signerHasClinicalLicense) {
+      if (!isOrthopedicRehabClinician(request.signerRole) || !request.signerHasClinicalLicense) {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_FORBIDDEN,
           status: HTTP_STATUS_FORBIDDEN,
-          message: 'Lo slot Medico Sociale richiede ruolo sanitario abilitato con licenza attiva (HTTP 403).',
+          message: 'Lo slot Medico Sociale richiede Medico o Fisioterapista con licenza attiva (HTTP 403).',
           retryable: false,
           requestId,
           endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,

@@ -2,7 +2,7 @@
  * src/features/catalog/ClubWorkgroupsManager.tsx
  * Gestione Workgroup Club per Reparto su partizione isolata Silo 2 (`silo2_club_bunker`)
  * per TASK-019B (FLOW-2C #14 - Tier 3 Elite Bunker):
- * - Selezione atleti reali dal roster `useAthleteContext()` e ruoli staff
+ * - Selezione atleti reali dal roster `useAthleteContext().athletes` e ruoli staff
  * - Creazione gruppi di lavoro per reparto (`prima_squadra`, `primavera`, `riabilitazione`, `portieri`, `performance_lab`)
  * - Condivisione esercizio corrente con note tecniche sul workgroup selezionato
  *
@@ -10,15 +10,38 @@
  * ADR-01 (solo `src/services/api/`) e ADR-04 (touch target >= 44px).
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   SILO2_CLUB_BUNKER,
   TIER_LEVEL_ELITE,
   type UserRole,
 } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
+import { useOptionalAuth } from '../../hooks/useAuth';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { FeatureGate } from '../../components/common/FeatureGate';
+import {
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
+  INFO_TEXT_SAFE,
+  MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
+  SURFACE_BORDER_SUBTLE,
+  SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
+  SURFACE_SUBTLE_BG,
+  TEXT_MUTED_SAFE,
+  TEXT_PRIMARY_CONTRAST,
+  TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
+} from '../../components/common/ui-state-utils';
 import {
   eliteClubCollabClient,
   type ClubDepartment,
@@ -26,10 +49,11 @@ import {
 } from '../../services/api/elite-club-collab-client';
 import { isApiGatewayError } from '../../services/api/contracts';
 
-export const MIN_WORKGROUP_TOUCH_PX = 44;
+export const MIN_WORKGROUP_TOUCH_PX = MIN_TOUCH_TARGET_PX;
 export const DEFAULT_CLUB_WORKGROUP_EXERCISE_ID = 'cli_01';
 export const DEFAULT_CLUB_WORKGROUP_EXERCISE_NAME = 'Squat Biomeccanico Secret Vault 4K';
 export const DEFAULT_CLUB_TENANT_CODE = 'T7-CLUB-BUNKER';
+const BUNKER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
 
 const DEPARTMENT_LABELS: Readonly<Record<ClubDepartment, string>> = Object.freeze({
   prima_squadra: 'Prima Squadra',
@@ -84,12 +108,16 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
   exerciseName = DEFAULT_CLUB_WORKGROUP_EXERCISE_NAME,
   clubId,
 }) => {
-  const { tier, role, isTier3 } = useTier();
-  const { roster, allAthletes, selectedTeam, selectedAthlete } = useAthleteContext();
-  const availableAthletes = roster.length > 0 ? roster : allAthletes;
+  const { tier, role, dataSilo, isTier3 } = useTier();
+  const auth = useOptionalAuth();
+  const { roster, allAthletes, selectedTeam } = useAthleteContext();
+  const availableAthletes = useMemo(
+    () => (roster.length > 0 ? roster : allAthletes),
+    [roster, allAthletes]
+  );
 
   const resolvedClubId = clubId ?? selectedTeam?.clubCode ?? DEFAULT_CLUB_TENANT_CODE;
-  const resolvedUserId = selectedAthlete ? `staff_${selectedAthlete.id}` : 'staff_elite_01';
+  const resolvedUserId = auth?.claims?.sub ?? `session_${role}_account`;
 
   const [workgroups, setWorkgroups] = useState<readonly ClubWorkgroup[]>([]);
   const [selectedDepartmentFilter, setSelectedDepartmentFilter] = useState<ClubDepartment | 'all'>('all');
@@ -110,15 +138,28 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const isFirstTeamMountRef = useRef<boolean>(true);
+
   useEffect(() => {
-    if (!isTier3) {
+    if (isFirstTeamMountRef.current) {
+      isFirstTeamMountRef.current = false;
+      return;
+    }
+    setSelectedAthleteIds(availableAthletes.slice(0, 2).map((ath) => ath.id));
+    setSelectedWorkgroupId('');
+    setStatusMessage(null);
+    setErrorMessage(null);
+  }, [selectedTeam?.id, roster, availableAthletes]);
+
+  useEffect(() => {
+    if (!isTier3 || dataSilo !== SILO2_CLUB_BUNKER) {
       return;
     }
     let active = true;
     eliteClubCollabClient
       .listWorkgroups({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: resolvedClubId,
       })
       .then((res) => {
@@ -126,8 +167,10 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
           return;
         }
         setWorkgroups(res.data);
-        if (res.data.length > 0 && !selectedWorkgroupId) {
-          setSelectedWorkgroupId(res.data[0].id);
+        if (res.data.length > 0) {
+          setSelectedWorkgroupId((prev) =>
+            prev && res.data.some((wg) => wg.id === prev) ? prev : res.data[0].id
+          );
         }
       })
       .catch((err: unknown) => {
@@ -141,7 +184,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
     return () => {
       active = false;
     };
-  }, [isTier3, tier, resolvedClubId, selectedWorkgroupId]);
+  }, [isTier3, tier, dataSilo, resolvedClubId]);
 
   const filteredWorkgroups = useMemo(() => {
     if (selectedDepartmentFilter === 'all') {
@@ -181,7 +224,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
     try {
       const response = await eliteClubCollabClient.createWorkgroup({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: resolvedClubId,
         name: newGroupName,
         department: newDepartment,
@@ -218,7 +261,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
     try {
       const response = await eliteClubCollabClient.shareExerciseToWorkgroup({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: resolvedClubId,
         workgroupId: activeWorkgroup.id,
         exerciseId,
@@ -245,20 +288,21 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
   return (
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
+      blockedRoles={BUNKER_BLOCKED_ROLES}
       title="Club Workgroups per Reparto (Silo 2 Bunker)"
-      description="La creazione di gruppi tecnico-sanitari per reparto e la condivisione di esercizi su Silo 2 sono riservate al piano Tier 3 Elite Club Bunker."
+      description="La creazione di gruppi tecnico-sanitari per reparto e la condivisione di esercizi su Silo 2 sono riservate allo staff abilitato del piano Tier 3 Elite Club Bunker."
     >
       <section
         aria-label="Gestione Workgroup Club per Reparto"
         style={{
-          background: '#0b0e14',
-          border: '1px solid #1f293d',
+          background: SURFACE_DARK_BG,
+          border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
           borderRadius: '0.75rem',
           padding: '1rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '1rem',
-          color: '#f8fafc',
+          color: TEXT_PRIMARY_CONTRAST,
         }}
       >
         <header
@@ -271,15 +315,15 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
           }}
         >
           <div>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase', color: TEXT_PRIMARY_CONTRAST }}>
               Club Workgroups &amp; Condivisione Reparto
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
-              Partizione: <code>{SILO2_CLUB_BUNKER}</code> | Club: <code>{resolvedClubId}</code> | Target: <strong>{exerciseName}</strong>
+            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
+              Partizione: <code>{dataSilo}</code> | Club: <code>{resolvedClubId}</code> | Target: <strong>{exerciseName}</strong>
             </p>
           </div>
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
             <span>Filtro Reparto</span>
             <select
               aria-label="Filtra workgroup per reparto"
@@ -287,9 +331,9 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
               onChange={(e) => setSelectedDepartmentFilter(e.target.value as ClubDepartment | 'all')}
               style={{
                 minHeight: MIN_WORKGROUP_TOUCH_PX,
-                background: '#111827',
-                color: '#f8fafc',
-                border: '1px solid #334155',
+                background: SURFACE_CARD_BG,
+                color: TEXT_PRIMARY_CONTRAST,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                 borderRadius: '0.5rem',
                 padding: '0 0.75rem',
               }}
@@ -318,15 +362,16 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
               <button
                 key={wg.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setSelectedWorkgroupId(wg.id)}
                 style={{
                   minHeight: MIN_WORKGROUP_TOUCH_PX,
                   textAlign: 'left',
                   padding: '0.85rem',
                   borderRadius: '0.5rem',
-                  background: isSelected ? '#1e293b' : '#111827',
-                  border: isSelected ? '1px solid #fbbf24' : '1px solid #1f293d',
-                  color: '#f8fafc',
+                  background: isSelected ? SURFACE_SUBTLE_BG : SURFACE_CARD_BG,
+                  border: isSelected ? `1px solid ${WARNING_TEXT_SAFE}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  color: TEXT_PRIMARY_CONTRAST,
                   cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
@@ -341,18 +386,18 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
                       fontWeight: 700,
                       padding: '0.15rem 0.45rem',
                       borderRadius: '4px',
-                      background: 'rgba(251, 191, 36, 0.14)',
-                      color: '#fbbf24',
+                      background: WARNING_SURFACE_BG,
+                      color: WARNING_TEXT_SAFE,
                     }}
                   >
                     {formatDepartmentLabel(wg.department)}
                   </span>
                 </div>
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                <span style={{ fontSize: '0.75rem', color: TEXT_SECONDARY_CONTRAST }}>
                   Atleti: {wg.memberAthleteIds.length} | Esercizi condivisi: {wg.sharedExerciseIds.length}
                 </span>
                 {wg.technicalNotes ? (
-                  <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>
+                  <span style={{ fontSize: '0.74rem', color: TEXT_SECONDARY_CONTRAST }}>
                     Note: {wg.technicalNotes}
                   </span>
                 ) : null}
@@ -364,8 +409,8 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
         {/* Condivisione Esercizio Corrente sul Workgroup Selezionato */}
         <div
           style={{
-            background: '#111827',
-            border: '1px solid #1f293d',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.85rem',
             display: 'flex',
@@ -373,10 +418,10 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
             gap: '0.65rem',
           }}
         >
-          <strong style={{ fontSize: '0.84rem', color: '#fbbf24' }}>
+          <strong style={{ fontSize: '0.84rem', color: WARNING_TEXT_SAFE }}>
             Condivisione Esercizio su Reparto Selezionato
           </strong>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', color: '#cbd5e1' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
             <span>Note Tecniche &amp; Criteri Biomeccanici per lo Staff</span>
             <textarea
               rows={2}
@@ -384,9 +429,9 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
               onChange={(e) => setShareNotes(e.target.value)}
               placeholder={`Indicazioni operative per ${exerciseName}...`}
               style={{
-                background: '#080c16',
-                color: '#f8fafc',
-                border: '1px solid #334155',
+                background: SURFACE_DARK_BG,
+                color: TEXT_PRIMARY_CONTRAST,
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                 borderRadius: '0.375rem',
                 padding: '0.5rem 0.65rem',
                 fontSize: '0.82rem',
@@ -404,8 +449,8 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
                 padding: '0.5rem 1rem',
                 borderRadius: '0.5rem',
                 border: 'none',
-                background: activeWorkgroup ? '#fbbf24' : '#334155',
-                color: '#0b0e14',
+                background: activeWorkgroup ? WARNING_TEXT_SAFE : SURFACE_SUBTLE_BG,
+                color: activeWorkgroup ? SURFACE_DARK_BG : TEXT_MUTED_SAFE,
                 fontSize: '0.82rem',
                 fontWeight: 700,
                 cursor: activeWorkgroup ? 'pointer' : 'not-allowed',
@@ -420,8 +465,8 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
         <form
           onSubmit={(e) => void handleCreateWorkgroup(e)}
           style={{
-            background: '#111827',
-            border: '1px solid #1f293d',
+            background: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
             borderRadius: '0.5rem',
             padding: '0.85rem',
             display: 'flex',
@@ -429,7 +474,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
             gap: '0.75rem',
           }}
         >
-          <strong style={{ fontSize: '0.84rem', color: '#f8fafc' }}>
+          <strong style={{ fontSize: '0.84rem', color: TEXT_PRIMARY_CONTRAST }}>
             Crea Nuovo Workgroup per Reparto (Silo 2)
           </strong>
 
@@ -440,7 +485,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
               gap: '0.75rem',
             }}
           >
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem', color: '#cbd5e1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
               <span>Nome Gruppo di Lavoro</span>
               <input
                 type="text"
@@ -449,25 +494,25 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
                 placeholder="Es. Gruppo Recupero Crociato"
                 style={{
                   minHeight: MIN_WORKGROUP_TOUCH_PX,
-                  background: '#080c16',
-                  color: '#f8fafc',
-                  border: '1px solid #334155',
+                  background: SURFACE_DARK_BG,
+                  color: TEXT_PRIMARY_CONTRAST,
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                   borderRadius: '0.375rem',
                   padding: '0 0.65rem',
                 }}
               />
             </label>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem', color: '#cbd5e1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
               <span>Reparto Club</span>
               <select
                 value={newDepartment}
                 onChange={(e) => setNewDepartment(e.target.value as ClubDepartment)}
                 style={{
                   minHeight: MIN_WORKGROUP_TOUCH_PX,
-                  background: '#080c16',
-                  color: '#f8fafc',
-                  border: '1px solid #334155',
+                  background: SURFACE_DARK_BG,
+                  color: TEXT_PRIMARY_CONTRAST,
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
                   borderRadius: '0.375rem',
                   padding: '0 0.65rem',
                 }}
@@ -483,7 +528,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
 
           {/* Selezione Atleti dal Roster Reale */}
           <div>
-            <span style={{ display: 'block', fontSize: '0.78rem', color: '#cbd5e1', marginBottom: '0.4rem' }}>
+            <span style={{ display: 'block', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST, marginBottom: '0.4rem' }}>
               Seleziona Atleti dal Roster ({selectedAthleteIds.length} selezionati)
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
@@ -499,9 +544,9 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
                       minHeight: MIN_WORKGROUP_TOUCH_PX,
                       padding: '0.35rem 0.75rem',
                       borderRadius: '0.5rem',
-                      border: checked ? '1px solid #38bdf8' : '1px solid #334155',
-                      background: checked ? 'rgba(56, 189, 248, 0.16)' : '#080c16',
-                      color: checked ? '#7dd3fc' : '#cbd5e1',
+                      border: checked ? `1px solid ${INFO_BORDER_COLOR}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      background: checked ? INFO_SURFACE_BG : SURFACE_DARK_BG,
+                      color: checked ? INFO_TEXT_SAFE : TEXT_SECONDARY_CONTRAST,
                       fontSize: '0.78rem',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -516,7 +561,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
 
           {/* Selezione Ruoli Staff Autorizzati */}
           <div>
-            <span style={{ display: 'block', fontSize: '0.78rem', color: '#cbd5e1', marginBottom: '0.4rem' }}>
+            <span style={{ display: 'block', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST, marginBottom: '0.4rem' }}>
               Ruoli Staff Abilitati
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
@@ -532,9 +577,9 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
                       minHeight: MIN_WORKGROUP_TOUCH_PX,
                       padding: '0.35rem 0.75rem',
                       borderRadius: '0.5rem',
-                      border: checked ? '1px solid #22c55e' : '1px solid #334155',
-                      background: checked ? 'rgba(34, 197, 94, 0.16)' : '#080c16',
-                      color: checked ? '#86efac' : '#cbd5e1',
+                      border: checked ? `1px solid ${SUCCESS_BORDER_COLOR}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      background: checked ? SUCCESS_SURFACE_BG : SURFACE_DARK_BG,
+                      color: checked ? SUCCESS_TEXT_SAFE : TEXT_SECONDARY_CONTRAST,
                       fontSize: '0.78rem',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -556,8 +601,8 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
                 padding: '0.5rem 1.1rem',
                 borderRadius: '0.5rem',
                 border: 'none',
-                background: '#38bdf8',
-                color: '#0b0e14',
+                background: INFO_TEXT_SAFE,
+                color: SURFACE_DARK_BG,
                 fontSize: '0.82rem',
                 fontWeight: 700,
                 cursor: isBusy ? 'wait' : 'pointer',
@@ -572,9 +617,9 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
           <div
             role="status"
             style={{
-              background: 'rgba(34, 197, 94, 0.14)',
-              border: '1px solid rgba(34, 197, 94, 0.4)',
-              color: '#86efac',
+              background: SUCCESS_SURFACE_BG,
+              border: `1px solid ${SUCCESS_BORDER_COLOR}`,
+              color: SUCCESS_TEXT_SAFE,
               borderRadius: '0.5rem',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',
@@ -588,9 +633,9 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
           <div
             role="alert"
             style={{
-              background: 'rgba(239, 68, 68, 0.14)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              color: '#fca5a5',
+              background: ERROR_SURFACE_BG,
+              border: `1px solid ${ERROR_BORDER_COLOR}`,
+              color: ERROR_TEXT_SAFE,
               borderRadius: '0.5rem',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',

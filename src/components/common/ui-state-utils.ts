@@ -37,6 +37,12 @@ export const ERROR_SURFACE_BG = 'rgba(240, 68, 56, 0.12)';
 export const WARNING_TEXT_SAFE = '#F0B429';
 export const WARNING_SURFACE_BG = 'rgba(240, 180, 41, 0.12)';
 export const WARNING_BORDER_COLOR = 'rgba(240, 180, 41, 0.38)';
+export const SUCCESS_TEXT_SAFE = '#34D399';
+export const SUCCESS_SURFACE_BG = 'rgba(16, 185, 129, 0.14)';
+export const SUCCESS_BORDER_COLOR = 'rgba(16, 185, 129, 0.38)';
+export const INFO_TEXT_SAFE = '#38BDF8';
+export const INFO_SURFACE_BG = 'rgba(56, 189, 248, 0.14)';
+export const INFO_BORDER_COLOR = 'rgba(56, 189, 248, 0.42)';
 
 export const COMMON_FOCUS_OUTLINE = '2px solid #38bdf8';
 export const COMMON_FOCUS_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';

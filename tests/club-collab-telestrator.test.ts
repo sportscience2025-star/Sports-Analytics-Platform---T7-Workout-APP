@@ -509,6 +509,37 @@ async function main(): Promise<void> {
   );
   assert.ok(tier3BatchHtml.includes('4 / 30'));
   assert.ok(tier3BatchHtml.includes('Consenso esplicito GDPR Art. 9'));
+  // Strict opt-in GDPR Art. 9: nessun checkbox iniziale deve risultare preselezionato
+  assert.strictEqual(
+    tier3BatchHtml.includes('checked=""'),
+    false,
+    'Tutti gli slot iniziali devono avere gdprArt9Consent === false'
+  );
+  // Touch target >= 44px su input file con boxSizing border-box
+  assert.ok(tier3BatchHtml.includes('box-sizing:border-box'));
+  assert.ok(tier3WorkgroupsHtml.includes('aria-pressed="true"'));
+
+  // Blocco Silo 2 Bunker anche in Tier 3 per ruoli athlete e researcher (blockedRoles)
+  const tier3AthleteBlockedHtml = renderToStaticMarkup(
+    React.createElement(
+      TierProvider,
+      { defaultTier: 'tier3', defaultRole: 'athlete', persistState: false, simulatorEnabled: true },
+      React.createElement(
+        AthleteProvider,
+        { persistState: false },
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(ClubWorkgroupsManager),
+          React.createElement(BatchMultiAthleteUploader),
+          React.createElement(VectorTelestratorOverlay)
+        )
+      )
+    )
+  );
+  assert.ok(!tier3AthleteBlockedHtml.includes('Crea Workgroup Reparto'));
+  assert.ok(!tier3AthleteBlockedHtml.includes('Consenso esplicito GDPR Art. 9'));
+  assert.ok(!tier3AthleteBlockedHtml.includes('separateFromVideoFrames: true'));
 
   const tier3TelestratorHtml = renderToStaticMarkup(
     React.createElement(

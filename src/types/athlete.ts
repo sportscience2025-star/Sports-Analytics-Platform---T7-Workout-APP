@@ -33,6 +33,7 @@ export type TacticalRole =
 export type RtpPhase =
   | 'acute_protection'
   | 'subacute_reconditioning'
+  | 'basic_strength_eccentric'
   | 'return_to_run'
   | 'return_to_training'
   | 'return_to_competition';

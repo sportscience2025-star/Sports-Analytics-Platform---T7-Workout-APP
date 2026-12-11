@@ -32,7 +32,10 @@ import {
 import { DynamicWatermarkOverlay } from '../src/features/catalog/DynamicWatermarkOverlay';
 import { MultiCamera4KPlayer } from '../src/features/catalog/MultiCamera4KPlayer';
 import { FeaStressVisualizer3D } from '../src/features/catalog/FeaStressVisualizer3D';
-import { DualSignApprovalWorkflow } from '../src/features/catalog/DualSignApprovalWorkflow';
+import {
+  DualSignApprovalWorkflow,
+  isOrthopedicRehabRole,
+} from '../src/features/catalog/DualSignApprovalWorkflow';
 import {
   EliteVideoFeaSuiteView,
   DEFAULT_ELITE_STREAMS,
@@ -249,6 +252,15 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(dualSignHtml.includes('Secret Vault Sbloccato (KMS + WORM)'));
+  assert.ok(dualSignHtml.includes('role="status"'));
+  assert.ok(dualSignHtml.includes('min-height:44px'));
+
+  // Verifica predicato ruoli ortopedici/sanitari abilitati per slot team_doctor
+  assert.strictEqual(isOrthopedicRehabRole('team_doctor'), true);
+  assert.strictEqual(isOrthopedicRehabRole('sports_doctor'), true);
+  assert.strictEqual(isOrthopedicRehabRole('physiotherapist'), true);
+  assert.strictEqual(isOrthopedicRehabRole('clinical_nutritionist'), false);
+  assert.strictEqual(isOrthopedicRehabRole('head_coach'), false);
 
   const tier3SuiteHtml = renderToStaticMarkup(
     React.createElement(
@@ -257,12 +269,28 @@ async function main(): Promise<void> {
       React.createElement(
         AthleteProvider,
         { persistState: false },
-        React.createElement(EliteVideoFeaSuiteView)
+        React.createElement(EliteVideoFeaSuiteView, { initialExerciseId: 'cli_04' })
       )
     )
   );
   assert.ok(tier3SuiteHtml.includes('Multi-Camera 4K'));
   assert.ok(tier3SuiteHtml.includes('Viewer FEA Passivo'));
+  assert.ok(tier3SuiteHtml.includes('session_team_doctor_account'));
+  assert.strictEqual(tier3SuiteHtml.includes('staff_ath_01'), false);
+
+  // Blocco Silo 2 Bunker per ruolo athlete/researcher anche in Tier 3
+  const tier3ResearcherBlockedHtml = renderToStaticMarkup(
+    React.createElement(
+      TierProvider,
+      { defaultTier: 'tier3', defaultRole: 'researcher', persistState: false, simulatorEnabled: true },
+      React.createElement(
+        AthleteProvider,
+        { persistState: false },
+        React.createElement(EliteVideoFeaSuiteView)
+      )
+    )
+  );
+  assert.ok(!tier3ResearcherBlockedHtml.includes('Viewer FEA Passivo'));
 
   const tier2BlockedHtml = renderToStaticMarkup(
     React.createElement(

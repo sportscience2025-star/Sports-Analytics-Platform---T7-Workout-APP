@@ -47,8 +47,38 @@ export const SUPPORTED_CALENDAR_TIMEZONES = Object.freeze([
 ] as const);
 
 export const CALENDAR_STORAGE_KEY = 'season_calendar_events_v1';
+export const CALENDAR_UPDATED_EVENT = 't7:season-calendar-updated';
 export const DEFAULT_CALENDAR_CLUB_ID = 'club_bunker_default';
 export const MASKED_CLIENT_SLOT_TITLE = 'Slot Occupato (Privacy Tier 2)';
+
+/** Payload evento CustomEvent emesso al salvataggio, aggiornamento o rimozione di eventi in calendario. */
+export interface CalendarUpdatedEventDetail {
+  readonly athleteId: string;
+  readonly siloPartition: DataSiloPartition;
+  readonly events: readonly SeasonCalendarEvent[];
+}
+
+/**
+ * Emette `CALENDAR_UPDATED_EVENT` su `window` quando disponibile, notificando Control Room e widget correlati.
+ * @param scopeKey - Scope atleta/partizione Silo corrente
+ * @param events - Lista aggiornata degli eventi persistiti
+ */
+export function emitCalendarUpdatedEvent(
+  scopeKey: { readonly athleteId: string; readonly siloPartition: DataSiloPartition },
+  events: readonly SeasonCalendarEvent[]
+): void {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(
+      new CustomEvent<CalendarUpdatedEventDetail>(CALENDAR_UPDATED_EVENT, {
+        detail: {
+          athleteId: scopeKey.athleteId,
+          siloPartition: scopeKey.siloPartition,
+          events,
+        },
+      })
+    );
+  }
+}
 
 const DEFAULT_ANCHOR_DATE_ISO = '2026-12-08';
 const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -421,20 +451,34 @@ export function useSeasonSchedule(
     [options.activeAthleteId, options.siloPartition]
   );
 
-  // Ripristina eventuali eventi salvati in IndexedDB per lo scope corrente
+  // Ripristina eventuali eventi salvati in IndexedDB per lo scope corrente o ripristina il seed isolato
   useEffect(() => {
     let cancelled = false;
     void athleteScopedStorage
       .getScopedValue<readonly SeasonCalendarEvent[]>(scopeKey, CALENDAR_STORAGE_KEY)
       .then((stored) => {
-        if (!cancelled && Array.isArray(stored) && stored.length > 0) {
+        if (cancelled) {
+          return;
+        }
+        if (Array.isArray(stored) && stored.length > 0) {
           setEvents(stored);
+        } else {
+          setEvents(
+            options.initialEvents ??
+              buildCalendarEventsFromMicrocycle(
+                DEMO_MICROCYCLE_SLOTS,
+                DEMO_DAILY_WORKOUTS,
+                options.initialDateIso ?? DEFAULT_ANCHOR_DATE_ISO,
+                options.siloPartition,
+                options.tier
+              )
+          );
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [scopeKey]);
+  }, [scopeKey, options.initialDateIso, options.initialEvents, options.siloPartition, options.tier]);
 
   const visibleEvents = useMemo(() => {
     const filtered = filterVisibleCalendarEvents(events, {
@@ -469,6 +513,7 @@ export function useSeasonSchedule(
         );
         await indexedDBService.set(STORE_WORKOUT_SESSIONS, sessionRecord);
       }
+      emitCalendarUpdatedEvent(scopeKey, nextEvents);
     },
     [options.activeAthleteId, options.activeTeamId, options.siloPartition, scopeKey]
   );
@@ -596,6 +641,7 @@ export function useSeasonSchedule(
       const nextEvents = events.filter((ev) => ev.id !== eventId);
       setEvents(nextEvents);
       await athleteScopedStorage.setScopedValue(scopeKey, CALENDAR_STORAGE_KEY, nextEvents);
+      emitCalendarUpdatedEvent(scopeKey, nextEvents);
     },
     [events, scopeKey]
   );

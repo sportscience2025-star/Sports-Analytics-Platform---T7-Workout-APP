@@ -32,6 +32,7 @@ import {
   ACCENT_CYAN,
   ACCENT_INDIGO,
   MIN_TOUCH_TARGET_PX,
+  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
   SURFACE_DARK_BG,
@@ -72,7 +73,7 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
   clientOverride,
 }) => {
   const { tier, role, hasClinicalLicense, dataSilo } = useTier();
-  const { roster: contextRoster, selectedAthleteId, selectAthlete } = useAthleteContext();
+  const { roster: contextRoster, selectedAthleteId, selectAthleteAndMode } = useAthleteContext();
 
   const client = useMemo(
     () => clientOverride ?? createRosterEmrClient(),
@@ -186,7 +187,7 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
             </span>
             <span
               style={{
-                color: canOpenEmr ? '#34D399' : TEXT_MUTED_SAFE,
+                color: canOpenEmr ? SUCCESS_TEXT_SAFE : TEXT_MUTED_SAFE,
                 fontSize: '0.75rem',
                 fontWeight: 600,
               }}
@@ -297,7 +298,7 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(290px, 100%), 1fr))',
               gap: '0.85rem',
             }}
           >
@@ -365,7 +366,7 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
                   >
                     <button
                       type="button"
-                      onClick={() => selectAthlete(athlete.athleteId)}
+                      onClick={() => selectAthleteAndMode(athlete.athleteId)}
                       style={{
                         flex: '1 1 120px',
                         minHeight: `${MIN_TOUCH_TARGET_PX}px`,
