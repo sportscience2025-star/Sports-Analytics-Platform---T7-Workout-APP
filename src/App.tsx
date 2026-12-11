@@ -102,6 +102,34 @@ const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleItem>> =
       'Viewer 3D passivo delle mappe di stress muscolare FEA (N / MPa)',
       'Doppia firma congiunta FIDO2 (Medico + Head S&C) su Silo 2 Club Bunker'
     ])
+  },
+  catalog_elite_collab: {
+    id: 'catalog',
+    label: 'Club Workgroups, Batch Upload 30 & Vector Telestrator',
+    shortLabel: 'Collab Elite 4K',
+    hash: '#catalog-elite-collab',
+    description: 'Gruppi di lavoro per reparto, upload batch fino a 30 atleti e telestrator vettoriale.',
+    requiredTier: 'tier3',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Workgroups club per reparto su Silo 2 Bunker con condivisione controllata',
+      'Batch multi-upload simultaneo fino a 30 atleti con consenso GDPR Art. 9',
+      'Vector Telestrator Overlay non distruttivo ancorato a timestamp VideoTimelineCanvas'
+    ])
+  },
+  programming_anamnestic: {
+    id: 'programming',
+    label: 'Triage Clinico 119 & Macrociclo 4-24 Settimane',
+    shortLabel: 'Triage & Macrocicli',
+    hash: '#programmazione-anamnestica',
+    description: 'Classificatore ternario su 119 patologie, guardia Art. 348 c.p. ed export 4 formati.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Triage clinico su 119 patologie (EXCLUDED / ADAPTED / AVAILABLE) con guardia Art. 348 c.p.',
+      'Periodizzazione DUP / Blocchi 4-24 settimane con scarico automatico -40%',
+      'Esportazione sbloccata in 4 formati: PDF, Excel (.xlsx), Word (.docx) e Notes'
+    ])
   }
 });
 
@@ -280,6 +308,34 @@ const ELITE_VIDEO_CATALOG_HASHES: ReadonlySet<string> = new Set([
   '#elite-video-fea'
 ]);
 
+const ELITE_COLLAB_CATALOG_HASHES: ReadonlySet<string> = new Set([
+  '#catalog-elite-collab',
+  '#elite-collab'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta alla sezione Collaborazione & Telestrator Elite (#catalog-elite-collab).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#catalog-elite-collab` o `#elite-collab`
+ */
+export function isEliteCollabCatalogHash(hash: string): boolean {
+  return ELITE_COLLAB_CATALOG_HASHES.has(hash.trim().toLowerCase());
+}
+
+const ANAMNESTIC_PROGRAMMING_HASHES: ReadonlySet<string> = new Set([
+  '#programmazione-anamnestica',
+  '#macrociclo'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta al Triage Anamnestico 119 & Macrocicli (#programmazione-anamnestica).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#programmazione-anamnestica` o `#macrociclo`
+ */
+export function isAnamnesticProgrammingHash(hash: string): boolean {
+  return ANAMNESTIC_PROGRAMMING_HASHES.has(hash.trim().toLowerCase());
+}
+
 /**
  * Verifica in modo puro e SSR-safe se l'hash URL punta allo Studio Video Pro 1080p (#catalog-pro-video).
  * @param hash Hash URL corrente
@@ -341,10 +397,14 @@ function getInitialCandidateModule(): AppModuleId {
     if (isCalendarHash(window.location.hash)) {
       return CALENDAR_MODULE_ID;
     }
-    if (isWorkoutPlayerHash(window.location.hash)) {
+    if (isWorkoutPlayerHash(window.location.hash) || isAnamnesticProgrammingHash(window.location.hash)) {
       return PROGRAMMING_MODULE_ID;
     }
-    if (isProVideoCatalogHash(window.location.hash) || isEliteVideoCatalogHash(window.location.hash)) {
+    if (
+      isProVideoCatalogHash(window.location.hash) ||
+      isEliteVideoCatalogHash(window.location.hash) ||
+      isEliteCollabCatalogHash(window.location.hash)
+    ) {
       return 'catalog';
     }
     return resolveModuleFromHash(window.location.hash);
@@ -475,9 +535,23 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [isEliteCollabCatalogOpen, setIsEliteCollabCatalogOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isEliteCollabCatalogHash(window.location.hash);
+    }
+    return false;
+  });
+
   const [isWorkoutPlayerDirect, setIsWorkoutPlayerDirect] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.location.hash) {
       return isWorkoutPlayerHash(window.location.hash);
+    }
+    return false;
+  });
+
+  const [isAnamnesticProgrammingDirect, setIsAnamnesticProgrammingDirect] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isAnamnesticProgrammingHash(window.location.hash);
     }
     return false;
   });
@@ -514,7 +588,9 @@ const T7WorkspaceShell: React.FC = () => {
       setLockedDeepLinkModule(null);
       setIsProVideoCatalogOpen(false);
       setIsEliteVideoCatalogOpen(false);
+      setIsEliteCollabCatalogOpen(false);
       setIsWorkoutPlayerDirect(false);
+      setIsAnamnesticProgrammingDirect(false);
       setPendingWorkoutId(null);
       setActiveModule(moduleId);
       syncBrowserHash(moduleId, false);
@@ -558,6 +634,7 @@ const T7WorkspaceShell: React.FC = () => {
   const handleCloseProVideoCatalog = useCallback((): void => {
     setIsProVideoCatalogOpen(false);
     setIsEliteVideoCatalogOpen(false);
+    setIsEliteCollabCatalogOpen(false);
     syncBrowserHash('catalog', true);
   }, []);
 
@@ -669,16 +746,20 @@ const T7WorkspaceShell: React.FC = () => {
       setIsEnterpriseOnboardingOpen(false);
       setIsProVideoCatalogOpen(isProVideoCatalogHash(window.location.hash));
       setIsEliteVideoCatalogOpen(isEliteVideoCatalogHash(window.location.hash));
+      setIsEliteCollabCatalogOpen(isEliteCollabCatalogHash(window.location.hash));
       setIsWorkoutPlayerDirect(isWorkoutPlayerHash(window.location.hash));
+      setIsAnamnesticProgrammingDirect(isAnamnesticProgrammingHash(window.location.hash));
       const resolved = isRosterHash(window.location.hash)
         ? ROSTER_MODULE_ID
         : isCommunicationsHash(window.location.hash)
         ? INBOX_MODULE_ID
         : isCalendarHash(window.location.hash)
         ? CALENDAR_MODULE_ID
-        : isWorkoutPlayerHash(window.location.hash)
+        : isWorkoutPlayerHash(window.location.hash) || isAnamnesticProgrammingHash(window.location.hash)
         ? PROGRAMMING_MODULE_ID
-        : isProVideoCatalogHash(window.location.hash) || isEliteVideoCatalogHash(window.location.hash)
+        : isProVideoCatalogHash(window.location.hash) ||
+          isEliteVideoCatalogHash(window.location.hash) ||
+          isEliteCollabCatalogHash(window.location.hash)
         ? 'catalog'
         : resolveModuleFromHash(window.location.hash);
       if (!isModuleAllowed(resolved)) {
@@ -747,13 +828,22 @@ const T7WorkspaceShell: React.FC = () => {
             />
           )}
           {effectiveModule === 'catalog' &&
-            (isEliteVideoCatalogOpen ? (
+            (isEliteVideoCatalogOpen || isEliteCollabCatalogOpen ? (
               <FeatureGate
                 moduleId="catalog"
                 requiredTier={RAG_REQUIRED_TIER}
-                onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.catalog_elite_4k)}
+                onUpgradeClick={() =>
+                  setLockedDeepLinkModule(
+                    isEliteCollabCatalogOpen
+                      ? SECONDARY_UPGRADE_TARGETS.catalog_elite_collab
+                      : SECONDARY_UPGRADE_TARGETS.catalog_elite_4k
+                  )
+                }
               >
-                <LazyEliteVideoFeaSuiteView onClose={handleCloseProVideoCatalog} />
+                <LazyEliteVideoFeaSuiteView
+                  initialSection={isEliteCollabCatalogOpen ? 'telestrator' : 'player_fea'}
+                  onClose={handleCloseProVideoCatalog}
+                />
               </FeatureGate>
             ) : isProVideoCatalogOpen ? (
               <FeatureGate
@@ -766,13 +856,28 @@ const T7WorkspaceShell: React.FC = () => {
             ) : (
               <LazyCatalogView />
             ))}
-          {effectiveModule === 'programming' && (
-            <LazyProgrammingView
-              initialMode={isWorkoutPlayerDirect ? 'player' : undefined}
-              initialWorkoutId={pendingWorkoutId}
-              onExitDirectPlayer={handleExitDirectPlayer}
-            />
-          )}
+          {effectiveModule === 'programming' &&
+            (isAnamnesticProgrammingDirect ? (
+              <FeatureGate
+                moduleId="programming"
+                requiredTier={ROSTER_REQUIRED_TIER}
+                onUpgradeClick={() =>
+                  setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.programming_anamnestic)
+                }
+              >
+                <LazyProgrammingView
+                  initialMode="anamnestic"
+                  initialWorkoutId={pendingWorkoutId}
+                  onExitDirectPlayer={handleExitDirectPlayer}
+                />
+              </FeatureGate>
+            ) : (
+              <LazyProgrammingView
+                initialMode={isWorkoutPlayerDirect ? 'player' : undefined}
+                initialWorkoutId={pendingWorkoutId}
+                onExitDirectPlayer={handleExitDirectPlayer}
+              />
+            ))}
           {effectiveModule === 'analysis' && <LazyAnalysisView />}
           {effectiveModule === 'sources' && <LazySourcesView />}
           {effectiveModule === RAG_MODULE_ID && (

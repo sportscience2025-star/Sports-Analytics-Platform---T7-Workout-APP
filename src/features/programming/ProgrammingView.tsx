@@ -22,14 +22,63 @@ import {
   getCommonFocusStyle,
 } from '../../components/common/ui-state-utils';
 import { WorkoutWizardView } from '../../components/wizard/WorkoutWizardView';
+import type { FormattedExercise } from '../../types/program';
+import { AnamnesticTriageWizard } from './AnamnesticTriageWizard';
 import {
   PrebuiltProgramsCatalog,
   resolvePresetForDailyWorkout,
+  type PrebuiltExercisePreset,
   type PrebuiltProgramPreset,
 } from './PrebuiltProgramsCatalog';
 import { WorkoutPlayerView } from './WorkoutPlayerView';
 
-export type ProgrammingWorkspaceMode = 'catalog' | 'player' | 'wizard';
+export type ProgrammingWorkspaceMode = 'catalog' | 'player' | 'wizard' | 'anamnestic';
+
+const DEFAULT_ANAMNESTIC_DURATION_MIN = 50;
+
+/**
+ * Converte una seduta generata dal Macrociclo Anamnestico Tier 2 in un `PrebuiltProgramPreset`
+ * compatibile con `WorkoutPlayerView` per esecuzione live offline/online.
+ *
+ * @param sessionTitle Titolo della seduta selezionata dal macrociclo
+ * @param exercises Esercizi formattati e validati dal triage clinico
+ * @returns Oggetto `PrebuiltProgramPreset` pronto per il player
+ */
+function convertAnamnesticSessionToPreset(
+  sessionTitle: string,
+  exercises: readonly FormattedExercise[]
+): PrebuiltProgramPreset {
+  const mappedExercises: PrebuiltExercisePreset[] = exercises.map((ex) => {
+    const defaultLoadKg = typeof ex.loadKg === 'number' && Number.isFinite(ex.loadKg) ? ex.loadKg : 0;
+    const indicativeLoadLabel =
+      defaultLoadKg > 0 ? `${defaultLoadKg} kg` : `RPE ${ex.rpe}`;
+    return {
+      exerciseId: ex.id,
+      exerciseName: ex.name,
+      primaryMuscle: ex.exerciseRef?.primaryMuscle ?? 'Generale',
+      equipment: ex.exerciseRef?.equipment ?? 'Bilanciere / Manubri',
+      sets: ex.sets,
+      repsOrDuration: String(ex.reps),
+      indicativeLoadLabel,
+      defaultLoadKg,
+      restSec: ex.restSec,
+      technicalNote: ex.notes ?? `Tempo ${ex.tempo} | RPE ${ex.rpe}`,
+    };
+  });
+
+  return {
+    id: `anamnestic_session_${Date.now()}`,
+    title: sessionTitle || 'Seduta Macrociclo Anamnestico',
+    category: 'Sport',
+    sport: 'Preparazione Atletica',
+    levelLabel: 'Intermedio',
+    frequencyPerWeek: 3,
+    estimatedDurationMin: DEFAULT_ANAMNESTIC_DURATION_MIN,
+    summary: 'Seduta estratta dal macrociclo periodizzato e validata dal triage clinico 119.',
+    staticRationale: 'Protocollo validato dal classificatore ternario anti-esclusioni.',
+    exercises: mappedExercises,
+  };
+}
 
 export interface ProgrammingViewProps {
   /** Modalita di ingresso iniziale (es. `player` quando lanciato da Control Room o `#workout-player`). */
@@ -59,8 +108,8 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     if (initialMode === 'player') {
       return 'player';
     }
-    if (initialMode === 'wizard' && !isTier1) {
-      return 'wizard';
+    if ((initialMode === 'wizard' || initialMode === 'anamnestic') && !isTier1) {
+      return initialMode;
     }
     return isTier1 ? 'catalog' : 'wizard';
   });
@@ -76,8 +125,12 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   );
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
 
-  // Sincronizza ingressi diretti esterni (es. #workout-player o Avvia Sessione da Control Room)
+  // Sincronizza ingressi diretti esterni (es. #workout-player, #programmazione-anamnestica o Avvia Sessione)
   useEffect(() => {
+    if (initialMode === 'anamnestic' && !isTier1) {
+      setMode('anamnestic');
+      return;
+    }
     if (initialMode !== 'player') {
       return;
     }
@@ -86,11 +139,11 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     setPlayerTitleOverride(resolved.titleOverride);
     setIsFreeWorkout(resolved.preset === null);
     setMode('player');
-  }, [initialMode, initialWorkoutId]);
+  }, [initialMode, initialWorkoutId, isTier1]);
 
-  // Protegge il confine Tier 1 impedendo la vista Wizard avanzata
+  // Protegge il confine Tier 1 impedendo le viste Wizard e Triage Anamnestico avanzate
   useEffect(() => {
-    if (isTier1 && mode === 'wizard') {
+    if (isTier1 && (mode === 'wizard' || mode === 'anamnestic')) {
       setMode('catalog');
     }
   }, [isTier1, mode]);
@@ -122,6 +175,14 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     }
     onExitDirectPlayer?.();
   }, [onExitDirectPlayer]);
+
+  const handleLaunchAnamnesticSessionInPlayer = useCallback(
+    (sessionTitle: string, exercises: readonly FormattedExercise[]): void => {
+      const preset = convertAnamnesticSessionToPreset(sessionTitle, exercises);
+      handleStartProgram(preset);
+    },
+    [handleStartProgram]
+  );
 
   const handleSelectTabMode = useCallback(
     (nextMode: ProgrammingWorkspaceMode): void => {
@@ -196,6 +257,32 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
 
             <button
               type="button"
+              aria-pressed={mode === 'anamnestic'}
+              onClick={() => handleSelectTabMode('anamnestic')}
+              onFocus={(e) => handleFocus('tab-anamnestic', e)}
+              onBlur={handleBlur}
+              style={{
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                padding: '0.45rem 0.9rem',
+                borderRadius: '8px',
+                border:
+                  mode === 'anamnestic'
+                    ? '1px solid rgba(56, 189, 248, 0.55)'
+                    : '1px solid transparent',
+                backgroundColor:
+                  mode === 'anamnestic' ? 'rgba(56, 189, 248, 0.14)' : SURFACE_SUBTLE_BG,
+                color: mode === 'anamnestic' ? ACCENT_CYAN : TEXT_SECONDARY_CONTRAST,
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                ...getCommonFocusStyle(focusedTab === 'tab-anamnestic'),
+              }}
+            >
+              Triage 119 &amp; Macrocicli 24w
+            </button>
+
+            <button
+              type="button"
               aria-pressed={mode === 'catalog'}
               onClick={() => handleSelectTabMode('catalog')}
               onFocus={(e) => handleFocus('tab-catalog', e)}
@@ -262,6 +349,10 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
           onStartFreeWorkout={handleStartFreeWorkout}
           tier={tier}
           siloPartition={dataSilo}
+        />
+      ) : mode === 'anamnestic' ? (
+        <AnamnesticTriageWizard
+          onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
         />
       ) : (
         <WorkoutWizardView />

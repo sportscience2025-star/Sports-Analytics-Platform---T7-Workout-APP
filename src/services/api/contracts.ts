@@ -28,8 +28,8 @@ import type {
 import type { ClinicalCondition, RiskAnalysisProfile } from '../../types/clinical';
 import type { Exercise } from '../../types/exercise';
 import type { WorkoutProgram } from '../../types/program';
-import type { RAGSearchResult } from '../../types/rag';
-import type { DataSiloPartition } from '../../types/tier';
+import type { RAGSearchResult, ScientificSource } from '../../types/rag';
+import type { DataSiloPartition, TierLevel, UserRole } from '../../types/tier';
 import type { PeriodizationSelectionParams } from '../../logic/periodization';
 import type { ClassifiedExerciseCollection } from '../../logic/risk-analyzer';
 
@@ -340,4 +340,75 @@ export function mapHttpStatusToGatewayError(status: number): {
         retryable: status >= HTTP_STATUS_INTERNAL_SERVER_ERROR,
       };
   }
+}
+
+// ============================================================================
+// DTO 6: ANAMNESTIC TRIAGE 119 & TIER 2 MACROCYCLE PERIODIZATION (TASK-021)
+// ============================================================================
+
+/** Stato ternario di sicurezza clinica di un esercizio rispetto alle patologie attive */
+export type TriageClassificationStatus = 'EXCLUDED' | 'ADAPTED' | 'AVAILABLE';
+
+/** Riepilogo aggregato del classificatore ternario clinico 119 */
+export interface TernaryTriageSummary {
+  readonly excludedCount: number;
+  readonly adaptedCount: number;
+  readonly availableCount: number;
+  readonly excludedItems: ReadonlyArray<Exercise & { reason: string }>;
+  readonly adaptedItems: ReadonlyArray<Exercise & { modification: string }>;
+}
+
+/** Payload di richiesta per il triage anamnestico sulle 119 patologie cliniche */
+export interface AnamnesticTriageRequest {
+  readonly athleteId: string;
+  readonly selectedConditionIds: readonly string[];
+  readonly injuryHistoryNotes: string;
+  readonly role: UserRole;
+  readonly hasClinicalLicense: boolean;
+  readonly siloPartition: DataSiloPartition;
+  readonly tier?: TierLevel;
+}
+
+/** Risposta normalizzata del triage anamnestico 119 con guardia legale Art. 348 c.p. */
+export interface AnamnesticTriageResponse {
+  readonly riskProfile: RiskAnalysisProfile;
+  readonly activeConditions: readonly ClinicalCondition[];
+  readonly classifiedExercises: ClassifiedExerciseCollection;
+  readonly summary: TernaryTriageSummary;
+  readonly clinicalGuardWarning?: string;
+  readonly requiresClinicalSupervision: boolean;
+}
+
+/** Modelli di periodizzazione supportati dal flusso Tier 2 (FLOW-3B #09) */
+export type Tier2PeriodizationModel = 'DUP' | 'BLOCK';
+
+/** Payload di richiesta per la generazione del macrociclo anamnestico 4-24 settimane Tier 2 */
+export interface MacrocycleTier2Request {
+  readonly athleteId: string;
+  readonly athleteName: string;
+  readonly durationWeeks: number;
+  readonly daysPerWeek: number;
+  readonly model: Tier2PeriodizationModel;
+  readonly goal: string;
+  readonly level: string;
+  readonly sport: string;
+  readonly patientType: 'Atleta' | 'Clinico' | 'Clinico_Anziano' | string;
+  readonly selectedConditionIds: readonly string[];
+  readonly injuryHistoryNotes: string;
+  readonly role: UserRole;
+  readonly hasClinicalLicense: boolean;
+  readonly siloPartition: DataSiloPartition;
+  readonly tier: TierLevel;
+}
+
+/** Risposta del macrociclo Tier 2 con scarico -40%, citazioni reali e ragUsed: false */
+export interface MacrocycleTier2Response {
+  readonly program: WorkoutProgram;
+  readonly triage: AnamnesticTriageResponse;
+  readonly deloadVolumeFactor: number;
+  readonly deloadWeekNumbers: readonly number[];
+  readonly aiQuotaPct: number;
+  readonly ragUsed: false;
+  readonly groundedSourceIds: readonly string[];
+  readonly groundedSources: readonly ScientificSource[];
 }

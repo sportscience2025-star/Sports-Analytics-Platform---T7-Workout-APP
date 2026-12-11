@@ -180,22 +180,29 @@ function createSampleClinicalPayload(): ClinicalRedFlagPayload {
 // ============================================================================
 
 /**
- * Verifica il Tier Gating per Tier 1, Tier 2 e Tier 3 su tutti i 5 formati di esportazione.
+ * Verifica il Tier Gating per Tier 1, Tier 2 e Tier 3 su tutti i 6 formati di esportazione.
  */
 async function testUnifiedExportTierGating(): Promise<void> {
   assert.deepStrictEqual(ALLOWED_EXPORT_FORMATS_BY_TIER.tier1, ['pdf']);
-  assert.deepStrictEqual(ALLOWED_EXPORT_FORMATS_BY_TIER.tier2, ['pdf', 'xlsx', 'csv', 'docx']);
+  assert.deepStrictEqual(ALLOWED_EXPORT_FORMATS_BY_TIER.tier2, [
+    'pdf',
+    'xlsx',
+    'csv',
+    'docx',
+    'notes',
+  ]);
   assert.deepStrictEqual(ALLOWED_EXPORT_FORMATS_BY_TIER.tier3, [
     'pdf',
     'xlsx',
     'csv',
     'docx',
     'pptx',
+    'notes',
   ]);
 
   // Tier 1: solo PDF consentito
   assertExportFormatAllowed(TIER_LEVEL_CONSUMER, 'pdf');
-  const tier1BlockedFormats: readonly ExportFormat[] = ['xlsx', 'csv', 'docx', 'pptx'];
+  const tier1BlockedFormats: readonly ExportFormat[] = ['xlsx', 'csv', 'docx', 'pptx', 'notes'];
   for (const format of tier1BlockedFormats) {
     assert.throws(
       () => assertExportFormatAllowed(TIER_LEVEL_CONSUMER, format),
@@ -207,8 +214,8 @@ async function testUnifiedExportTierGating(): Promise<void> {
     );
   }
 
-  // Tier 2: PDF, XLSX, CSV, DOCX consentiti; PPTX bloccato
-  const tier2AllowedFormats: readonly ExportFormat[] = ['pdf', 'xlsx', 'csv', 'docx'];
+  // Tier 2: PDF, XLSX, CSV, DOCX, NOTES consentiti; PPTX bloccato
+  const tier2AllowedFormats: readonly ExportFormat[] = ['pdf', 'xlsx', 'csv', 'docx', 'notes'];
   for (const format of tier2AllowedFormats) {
     assertExportFormatAllowed(TIER_LEVEL_PRO, format);
   }
@@ -221,8 +228,15 @@ async function testUnifiedExportTierGating(): Promise<void> {
       err.format === 'pptx'
   );
 
-  // Tier 3: tutti e 5 i formati consentiti
-  const tier3AllowedFormats: readonly ExportFormat[] = ['pdf', 'xlsx', 'csv', 'docx', 'pptx'];
+  // Tier 3: tutti e 6 i formati consentiti
+  const tier3AllowedFormats: readonly ExportFormat[] = [
+    'pdf',
+    'xlsx',
+    'csv',
+    'docx',
+    'pptx',
+    'notes',
+  ];
   for (const format of tier3AllowedFormats) {
     assertExportFormatAllowed(TIER_LEVEL_ELITE, format);
   }

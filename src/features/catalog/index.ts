@@ -19,5 +19,8 @@ export * from './MultiCamera4KPlayer';
 export * from './FeaStressVisualizer3D';
 export * from './DualSignApprovalWorkflow';
 export * from './EliteVideoFeaSuiteView';
+export * from './ClubWorkgroupsManager';
+export * from './BatchMultiAthleteUploader';
+export * from './VectorTelestratorOverlay';
 export * from './MultiParamFilterBar';
 export * from './useCatalog';

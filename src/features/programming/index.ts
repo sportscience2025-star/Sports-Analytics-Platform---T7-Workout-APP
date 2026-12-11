@@ -5,6 +5,8 @@
 
 export * from './ProgrammingView';
 export * from './useProgramming';
+export * from './AnamnesticTriageWizard';
+export * from './MacrocyclePeriodizationView';
 export * from './PersonalRecordDetector';
 export * from './PrebuiltProgramsCatalog';
 export * from './WorkoutRestTimer';

@@ -24,6 +24,23 @@ import {
 import { MultiCamera4KPlayer } from './MultiCamera4KPlayer';
 import { FeaStressVisualizer3D } from './FeaStressVisualizer3D';
 import { DualSignApprovalWorkflow } from './DualSignApprovalWorkflow';
+import { ClubWorkgroupsManager } from './ClubWorkgroupsManager';
+import { BatchMultiAthleteUploader } from './BatchMultiAthleteUploader';
+import { VectorTelestratorOverlay } from './VectorTelestratorOverlay';
+
+export type EliteSuiteSection = 'player_fea' | 'telestrator' | 'workgroups' | 'batch';
+
+const ELITE_SUITE_MIN_TOUCH_PX = 44;
+
+const ELITE_SUITE_SECTIONS: ReadonlyArray<{
+  readonly id: EliteSuiteSection;
+  readonly label: string;
+}> = Object.freeze([
+  { id: 'player_fea', label: 'Multi-Camera 4K, FEA & Vault' },
+  { id: 'telestrator', label: 'Vector Telestrator Overlay' },
+  { id: 'workgroups', label: 'Club Workgroups' },
+  { id: 'batch', label: 'Batch Multi-Upload (30)' },
+]);
 
 export const DEFAULT_ELITE_STREAMS: readonly CameraStreamDescriptor[] = Object.freeze([
   {
@@ -56,23 +73,31 @@ export interface EliteVideoFeaSuiteViewProps {
   readonly exerciseId?: string;
   readonly exerciseName?: string;
   readonly isMobileOrTablet?: boolean;
+  readonly initialSection?: EliteSuiteSection;
   readonly onClose?: () => void;
 }
 
 /**
- * Workspace master della Suite Elite 4K & FEA protetto da FeatureGate Tier 3.
+ * Workspace master della Suite Elite 4K, FEA & Collaborazione Club protetto da FeatureGate Tier 3.
  *
- * @param props - Esercizio target, flag viewport mobile e callback opzionale di chiusura
- * @returns Suite completa multi-camera 4K, viewer FEA passivo e flusso doppia firma Vault
+ * @param props - Esercizio target, sezione iniziale, flag viewport mobile e callback opzionale di chiusura
+ * @returns Suite completa multi-camera 4K, viewer FEA, doppia firma Vault, Workgroups, Batch Upload e Telestrator
  */
 export const EliteVideoFeaSuiteView: React.FC<EliteVideoFeaSuiteViewProps> = ({
   exerciseId = 'cli_01',
   exerciseName = 'Squat Biomeccanico Secret Vault 4K',
   isMobileOrTablet = false,
+  initialSection = 'player_fea',
   onClose,
 }) => {
   const { tier, role, hasClinicalLicense, dataSilo, isTier3 } = useTier();
   const { selectedTeam, selectedAthlete } = useAthleteContext();
+
+  const [activeSection, setActiveSection] = useState<EliteSuiteSection>(initialSection);
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
 
   const [feaPayload, setFeaPayload] = useState<ServerPrecomputedFeaPayload>(() =>
     buildDemoServerPrecomputedFeaPayload(exerciseId)
@@ -182,23 +207,92 @@ export const EliteVideoFeaSuiteView: React.FC<EliteVideoFeaSuiteViewProps> = ({
           )}
         </header>
 
-        <MultiCamera4KPlayer
-          streams={DEFAULT_ELITE_STREAMS}
-          userId={currentUserId}
-          clubId={clubId}
-          isMobileOrTablet={isMobileOrTablet}
-        />
+        <nav
+          aria-label="Sezioni Suite Elite 4K e Collaborazione"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+            padding: '0.5rem',
+            background: '#0b0e14',
+            border: '1px solid #1f293d',
+            borderRadius: '0.75rem',
+          }}
+        >
+          {ELITE_SUITE_SECTIONS.map((section) => {
+            const isSelected = activeSection === section.id;
+            return (
+              <button
+                key={section.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setActiveSection(section.id)}
+                style={{
+                  minHeight: `${ELITE_SUITE_MIN_TOUCH_PX}px`,
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '0.5rem',
+                  border: isSelected ? '1px solid #a855f7' : '1px solid #1f293d',
+                  background: isSelected ? 'rgba(168, 85, 247, 0.2)' : '#111827',
+                  color: isSelected ? '#f3e8ff' : '#94a3b8',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {section.label}
+              </button>
+            );
+          })}
+        </nav>
 
-        <FeaStressVisualizer3D payload={feaPayload} />
+        {activeSection === 'player_fea' && (
+          <>
+            <MultiCamera4KPlayer
+              streams={DEFAULT_ELITE_STREAMS}
+              userId={currentUserId}
+              clubId={clubId}
+              isMobileOrTablet={isMobileOrTablet}
+            />
 
-        <DualSignApprovalWorkflow
-          record={vaultRecord}
-          currentAccountId={currentUserId}
-          currentSignerName="Responsabile Staff Bunker"
-          currentRole={role}
-          currentHasClinicalLicense={hasClinicalLicense}
-          onRecordUpdated={setVaultRecord}
-        />
+            <FeaStressVisualizer3D payload={feaPayload} />
+
+            <DualSignApprovalWorkflow
+              record={vaultRecord}
+              currentAccountId={currentUserId}
+              currentSignerName="Responsabile Staff Bunker"
+              currentRole={role}
+              currentHasClinicalLicense={hasClinicalLicense}
+              onRecordUpdated={setVaultRecord}
+            />
+          </>
+        )}
+
+        {activeSection === 'telestrator' && (
+          <VectorTelestratorOverlay
+            exerciseId={exerciseId}
+            exerciseName={exerciseName}
+            streamSrc={DEFAULT_ELITE_STREAMS[0]?.proxy1080pUrl}
+            streamId={DEFAULT_ELITE_STREAMS[0]?.id}
+            clubId={clubId}
+            isMobileOrTablet={isMobileOrTablet}
+          />
+        )}
+
+        {activeSection === 'workgroups' && (
+          <ClubWorkgroupsManager
+            exerciseId={exerciseId}
+            exerciseName={exerciseName}
+            clubId={clubId}
+          />
+        )}
+
+        {activeSection === 'batch' && (
+          <BatchMultiAthleteUploader
+            exerciseId={exerciseId}
+            exerciseName={exerciseName}
+            clubId={clubId}
+          />
+        )}
       </div>
     </FeatureGate>
   );

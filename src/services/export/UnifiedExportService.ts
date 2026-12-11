@@ -47,7 +47,7 @@ import { syncQueueService, type SyncQueueService } from '../storage/sync-queue';
 // ============================================================================
 
 /** Formati di esportazione supportati dalla piattaforma T7 */
-export type ExportFormat = 'xlsx' | 'pdf' | 'csv' | 'docx' | 'pptx';
+export type ExportFormat = 'xlsx' | 'pdf' | 'csv' | 'docx' | 'pptx' | 'notes';
 
 /** Modalita di consegna dell'artefatto esportato */
 export type ExportDeliveryMode = 'LOCAL_BLOB' | 'CLOUD_ENGINE_5' | 'QUEUED_OFFLINE';
@@ -129,14 +129,25 @@ export const EXPORT_MIME_TYPES: Readonly<Record<ExportFormat, string>> = Object.
   csv: 'text/csv;charset=utf-8',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  notes: 'text/plain;charset=utf-8',
+});
+
+/** Mappa immutabile delle estensioni file canoniche per ciascun formato esportato */
+const EXPORT_FILE_EXTENSIONS: Readonly<Record<ExportFormat, string>> = Object.freeze({
+  xlsx: '.xlsx',
+  pdf: '.pdf',
+  csv: '.csv',
+  docx: '.docx',
+  pptx: '.pptx',
+  notes: '.txt',
 });
 
 /** Matrice di gating dei formati consentiti per ciascun Tier di abbonamento */
 export const ALLOWED_EXPORT_FORMATS_BY_TIER: Readonly<Record<TierLevel, readonly ExportFormat[]>> =
   Object.freeze({
     tier1: Object.freeze<readonly ExportFormat[]>(['pdf']),
-    tier2: Object.freeze<readonly ExportFormat[]>(['pdf', 'xlsx', 'csv', 'docx']),
-    tier3: Object.freeze<readonly ExportFormat[]>(['pdf', 'xlsx', 'csv', 'docx', 'pptx']),
+    tier2: Object.freeze<readonly ExportFormat[]>(['pdf', 'xlsx', 'csv', 'docx', 'notes']),
+    tier3: Object.freeze<readonly ExportFormat[]>(['pdf', 'xlsx', 'csv', 'docx', 'pptx', 'notes']),
   });
 
 const CSV_FORMULA_ESCAPE_PREFIX = "'";
@@ -624,12 +635,191 @@ export function triggerBlobDownload(blob: Blob, filename: string): boolean {
 // HELPER INTERNI DI SUPPORTO (NORMALIZZAZIONE, EXCEL UNLOCKED, CLOUD FETCH)
 // ============================================================================
 
+const NOTES_SECTION_DIVIDER = '========================================================================';
+const NOTES_SUBSECTION_DIVIDER = '------------------------------------------------------------------------';
+
+/**
+ * Formatta un singolo esercizio in una riga testuale leggibile per esportazione Apple Notes / TXT UTF-8.
+ *
+ * @param ex - Esercizio formattato della seduta
+ * @param index - Indice progressivo 1-based
+ * @returns Riga testuale strutturata senza valori undefined/NaN
+ */
+function formatExerciseLineForNotes(
+  ex: WorkoutProgram['phases'][number]['sessions'][number]['exercises'][number],
+  index: number
+): string {
+  const safeName = formatSafeCellText(ex.name, TABLE_EMPTY_PLACEHOLDER);
+  const safeSets = formatSafeCellText(ex.sets, TABLE_EMPTY_PLACEHOLDER);
+  const safeReps = formatSafeCellText(ex.reps, TABLE_EMPTY_PLACEHOLDER);
+  const loadSegments: string[] = [];
+
+  if (typeof ex.loadKg === 'number' && Number.isFinite(ex.loadKg) && ex.loadKg > 0) {
+    loadSegments.push(`${ex.loadKg} kg`);
+  }
+  if (typeof ex.loadPct1RM === 'number' && Number.isFinite(ex.loadPct1RM) && ex.loadPct1RM > 0) {
+    loadSegments.push(`${ex.loadPct1RM}% 1RM`);
+  }
+  const loadText = loadSegments.length > 0 ? loadSegments.join(' / ') : 'Carico autoregolato';
+  const rpeText =
+    typeof ex.rpe === 'number' && Number.isFinite(ex.rpe) ? `RPE ${ex.rpe}` : 'RPE n.d.';
+  const restText =
+    typeof ex.restSec === 'number' && Number.isFinite(ex.restSec)
+      ? `Rec ${ex.restSec}s`
+      : 'Rec n.d.';
+  const tempoText = formatSafeCellText(ex.tempo, TABLE_EMPTY_PLACEHOLDER);
+  const notesText = formatSafeCellText(ex.notes, '');
+
+  const baseLine = `    ${index}. ${safeName} | ${safeSets} x ${safeReps} | ${loadText} | ${rpeText} | ${restText} | Tempo ${tempoText}`;
+  return notesText.length > 0 ? `${baseLine}\n       Note: ${notesText}` : baseLine;
+}
+
+/**
+ * Genera testo UTF-8 pulito e strutturato per esportazione in formato Notes (.txt),
+ * includendo fasi, settimane, segnalazione scarico -40%, esercizi (serie/reps/kg/RPE) e note cliniche.
+ *
+ * @param title - Titolo principale del documento
+ * @param subtitle - Sottotitolo opzionale
+ * @param headers - Intestazioni tabellari opzionali
+ * @param rows - Righe tabellari opzionali
+ * @param program - Programma periodizzato strutturato opzionale
+ * @returns Testo UTF-8 pronto per salvataggio su file .txt / Apple Notes
+ */
+export function buildNotesContent(
+  title: string,
+  subtitle?: string,
+  headers?: readonly string[],
+  rows?: readonly (readonly ExportCellValue[])[],
+  program?: WorkoutProgram
+): string {
+  const lines: string[] = [];
+  const safeTitle = formatSafeCellText(title, 'Report T7 Workout Platform');
+  const generatedDate = new Date().toISOString().slice(0, 10);
+
+  lines.push(NOTES_SECTION_DIVIDER);
+  lines.push(safeTitle);
+  if (subtitle && subtitle.trim().length > 0) {
+    lines.push(subtitle.trim());
+  }
+  lines.push(`T7 Workout Platform | Export Notes UTF-8 (${generatedDate})`);
+  lines.push(NOTES_SECTION_DIVIDER);
+  lines.push('');
+
+  if (program) {
+    const safeAthlete = formatSafeCellText(program.athleteName, 'Atleta T7');
+    const safeSport = formatSafeCellText(program.sport, 'Preparazione Atletica');
+    const safeGoal = formatSafeCellText(program.goal, 'Forza');
+    const safeWeeks = formatSafeCellText(program.durationWeeks, TABLE_EMPTY_PLACEHOLDER);
+    const safeDays = formatSafeCellText(program.daysPerWeek, TABLE_EMPTY_PLACEHOLDER);
+    const safeMethod = formatSafeCellText(program.periodizationMethod, 'DUP');
+
+    lines.push(`Atleta: ${safeAthlete}`);
+    lines.push(`Sport: ${safeSport} | Obiettivo: ${safeGoal}`);
+    lines.push(`Durata Macrociclo: ${safeWeeks} settimane | Frequenza: ${safeDays} sedute/settimana | Modello: ${safeMethod}`);
+    lines.push(
+      `Profilo Rischio Clinico: ${program.riskProfile.level.toUpperCase()} (Score: ${program.riskProfile.score}, Patologie attive: ${program.riskProfile.activePathologyCount})`
+    );
+
+    if (program.riskProfile.notes.length > 0) {
+      lines.push('');
+      lines.push('NOTE CLINICHE E ANAMNESTICHE:');
+      for (const note of program.riskProfile.notes) {
+        const cleanNote = formatSafeCellText(note, '');
+        if (cleanNote.length > 0) {
+          lines.push(`  - ${cleanNote}`);
+        }
+      }
+    }
+
+    lines.push('');
+    let weekStart = 1;
+    for (const phase of program.phases) {
+      const duration = Math.max(1, Math.round(phase.durationWeeks));
+      const weekEnd = weekStart + duration - 1;
+      const weekRangeLabel = duration === 1 ? `Settimana ${weekStart}` : `Settimane ${weekStart}-${weekEnd}`;
+      const lowerPhaseText = `${phase.name} ${phase.weeklyFocus}`.toLowerCase();
+      const isDeload =
+        lowerPhaseText.includes('scarico') ||
+        lowerPhaseText.includes('tapering') ||
+        lowerPhaseText.includes('deload') ||
+        lowerPhaseText.includes('-40%');
+      const deloadBadge = isDeload ? ' [SCARICO -40% VOLUME]' : '';
+
+      lines.push(NOTES_SUBSECTION_DIVIDER);
+      lines.push(`${phase.name} (${weekRangeLabel})${deloadBadge}`);
+      lines.push(
+        `Volume: ${phase.volumeTier} | Intensita: ${phase.intensityPctRange[0]}-${phase.intensityPctRange[1]}% 1RM | RPE Cap: ${phase.rpeCap}${
+          typeof phase.kneeRomLimitDeg === 'number' ? ` | ROM Ginocchio Max: ${phase.kneeRomLimitDeg} deg` : ''
+        }`
+      );
+      lines.push(`Focus Fase: ${formatSafeCellText(phase.weeklyFocus, TABLE_EMPTY_PLACEHOLDER)}`);
+
+      for (const session of phase.sessions) {
+        lines.push('');
+        lines.push(`  ${session.dayName} — ${session.focus} (~${session.estimatedDurationMin} min)`);
+        if (session.warmup.length > 0) {
+          lines.push('    [Riscaldamento]');
+          session.warmup.forEach((item, idx) => {
+            lines.push(formatExerciseLineForNotes(item, idx + 1));
+          });
+        }
+        if (session.exercises.length > 0) {
+          lines.push('    [Lavoro Principale / Clinico]');
+          session.exercises.forEach((ex, idx) => {
+            lines.push(formatExerciseLineForNotes(ex, idx + 1));
+          });
+        } else {
+          lines.push('    [Lavoro Principale] Nessun esercizio idoneo: richiesta supervisione clinica diretta.');
+        }
+        if (session.cooldown.length > 0) {
+          lines.push('    [Defaticamento]');
+          session.cooldown.forEach((item, idx) => {
+            lines.push(formatExerciseLineForNotes(item, idx + 1));
+          });
+        }
+      }
+
+      lines.push('');
+      weekStart = weekEnd + 1;
+    }
+
+    lines.push(NOTES_SUBSECTION_DIVIDER);
+    lines.push('RAZIONALE SCIENTIFICO:');
+    lines.push(`- Profilo: ${formatSafeCellText(program.rationale.athleteProfile, TABLE_EMPTY_PLACEHOLDER)}`);
+    lines.push(`- Architettura: ${formatSafeCellText(program.rationale.periodizationArchitecture, TABLE_EMPTY_PLACEHOLDER)}`);
+    lines.push(`- Biomeccanica: ${formatSafeCellText(program.rationale.biomechanicalPrescriptions, TABLE_EMPTY_PLACEHOLDER)}`);
+    lines.push(`- Strategia VBT: ${formatSafeCellText(program.rationale.vbtStrategy, TABLE_EMPTY_PLACEHOLDER)}`);
+    if (program.rationale.citations.length > 0) {
+      lines.push('- Riferimenti Bibliografici:');
+      for (const citation of program.rationale.citations) {
+        lines.push(`  * ${citation}`);
+      }
+    }
+  }
+
+  if ((headers && headers.length > 0) || (rows && rows.length > 0)) {
+    lines.push('');
+    lines.push(NOTES_SUBSECTION_DIVIDER);
+    lines.push('RIEPILOGO TABELLARE:');
+    if (headers && headers.length > 0) {
+      lines.push(headers.map((h) => formatSafeCellText(h, TABLE_EMPTY_PLACEHOLDER)).join(' | '));
+    }
+    if (rows && rows.length > 0) {
+      for (const row of rows) {
+        lines.push(row.map((cell) => formatSafeCellText(cell, TABLE_EMPTY_PLACEHOLDER)).join(' | '));
+      }
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
 /**
  * Normalizza il nome file rimuovendo caratteri non validi e assicurando l'estensione del formato.
  *
  * @param rawFilename - Nome file richiesto dal chiamante
  * @param format - Formato esportato
- * @returns Nome file sicuro terminante con .<format>
+ * @returns Nome file sicuro terminante con l'estensione canonica (es. .txt per notes)
  */
 function normalizeExportFilename(rawFilename: string, format: ExportFormat): string {
   const cleaned = rawFilename
@@ -637,7 +827,7 @@ function normalizeExportFilename(rawFilename: string, format: ExportFormat): str
     .replace(/[\\/:*?"<>|]+/g, '_')
     .replace(/\s+/g, '_');
   const baseName = cleaned.length > 0 ? cleaned : DEFAULT_EXPORT_FILENAME_BASE;
-  const expectedExt = `.${format}`;
+  const expectedExt = EXPORT_FILE_EXTENSIONS[format];
   if (baseName.toLowerCase().endsWith(expectedExt)) {
     return baseName;
   }
@@ -973,6 +1163,10 @@ export class UnifiedExportService {
       return this.exportUnlockedExcel(request, filename, mimeType);
     }
 
+    if (request.format === 'notes') {
+      return this.exportNotes(request, filename, mimeType);
+    }
+
     return this.exportCloudDossier(request, filename, mimeType);
   }
 
@@ -1048,6 +1242,47 @@ export class UnifiedExportService {
       bytes,
       protected: false,
       message: 'File CSV generato con BOM UTF-8 e protezione anti-formula injection.',
+    };
+  }
+
+  /**
+   * Genera un file di testo UTF-8 strutturato compatibile con Apple Notes (.txt) in locale.
+   *
+   * @param request - Richiesta di esportazione
+   * @param filename - Nome file normalizzato terminante con .txt
+   * @param mimeType - MIME type text/plain;charset=utf-8
+   * @returns Risultato LOCAL_BLOB con bytes, Blob e protected: false
+   */
+  private exportNotes(
+    request: UnifiedExportRequest,
+    filename: string,
+    mimeType: string
+  ): UnifiedExportResult {
+    const notesText = buildNotesContent(
+      request.title,
+      request.subtitle,
+      request.headers,
+      request.rows,
+      request.program
+    );
+    const encoded = new TextEncoder().encode(notesText);
+    const bytes = toStrictUint8Array(encoded);
+    const blob = new Blob([bytes], { type: mimeType });
+
+    if (request.autoDownload) {
+      triggerBlobDownload(blob, filename);
+    }
+
+    return {
+      ok: true,
+      format: 'notes',
+      filename,
+      mimeType,
+      deliveryMode: 'LOCAL_BLOB',
+      blob,
+      bytes,
+      protected: false,
+      message: 'Documento Notes (.txt) UTF-8 generato correttamente in locale.',
     };
   }
 
