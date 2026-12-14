@@ -23,3 +23,4 @@ export * from './elite-video-fea-client';
 export * from './elite-club-collab-client';
 export * from './anamnestic-periodization-client';
 export * from './team-microcycle-client';
+export * from './readiness-client';

@@ -145,6 +145,20 @@ const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleItem>> =
       'Pianificatore stagionale virtualizzato fino a 52 settimane con scarico programmato',
       'Coach Style Cloning su Silo 2 KMS e protocolli RTP a 6 fasi con firma clinica'
     ])
+  },
+  readiness_elite: {
+    id: 'programming',
+    label: 'Readiness Section — 6 Pilastri Metodologici (PVT-B & MAD)',
+    shortLabel: 'Readiness 6P',
+    hash: '#readiness',
+    description: 'PVT-B 3-min, Dual Testing Protocol, 4 domini disaccoppiati, Z-Score MAD 28g e Two-Phase Risk.',
+    requiredTier: 'tier3',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Test psicofisiologico PVT-B a risoluzione millisecondo con invalidazione visibilitychange',
+      '4 domini disaccoppiati con normalizzazione Robust Z-Score MAD server-side a 28 giorni',
+      'Architettura Two-Phase Injury Risk su Silo 2 Club Bunker e modulazione selettiva carico'
+    ])
   }
 });
 
@@ -389,6 +403,20 @@ export function isTeamMicrocycleHash(hash: string): boolean {
   return TEAM_MICROCYCLE_HASHES.has(stripHashQuery(hash));
 }
 
+const READINESS_HASHES: ReadonlySet<string> = new Set([
+  '#readiness',
+  '#pvt-b'
+]);
+
+/**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta alla Readiness Section (#readiness o #pvt-b).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde a `#readiness` o `#pvt-b`
+ */
+export function isReadinessHash(hash: string): boolean {
+  return READINESS_HASHES.has(stripHashQuery(hash));
+}
+
 /**
  * Verifica in modo puro e SSR-safe se l'hash URL punta allo Studio Video Pro 1080p (#catalog-pro-video).
  * @param hash Hash URL corrente
@@ -453,7 +481,8 @@ function getInitialCandidateModule(): AppModuleId {
     if (
       isWorkoutPlayerHash(window.location.hash) ||
       isAnamnesticProgrammingHash(window.location.hash) ||
-      isTeamMicrocycleHash(window.location.hash)
+      isTeamMicrocycleHash(window.location.hash) ||
+      isReadinessHash(window.location.hash)
     ) {
       return PROGRAMMING_MODULE_ID;
     }
@@ -620,6 +649,13 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
+  const [isReadinessDirect, setIsReadinessDirect] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return isReadinessHash(window.location.hash);
+    }
+    return false;
+  });
+
   const [selectedCatalogExerciseId, setSelectedCatalogExerciseId] = useState<string | undefined>(() => {
     if (typeof window !== 'undefined' && window.location.hash) {
       return extractExerciseIdFromHash(window.location.hash);
@@ -663,6 +699,7 @@ const T7WorkspaceShell: React.FC = () => {
       setIsWorkoutPlayerDirect(false);
       setIsAnamnesticProgrammingDirect(false);
       setIsTeamMicrocycleDirect(false);
+      setIsReadinessDirect(false);
       setPendingWorkoutId(null);
       setActiveModule(moduleId);
       syncBrowserHash(moduleId, false);
@@ -721,6 +758,7 @@ const T7WorkspaceShell: React.FC = () => {
       setPendingWorkoutId(workoutId || null);
       setIsAnamnesticProgrammingDirect(false);
       setIsTeamMicrocycleDirect(false);
+      setIsReadinessDirect(false);
       setIsWorkoutPlayerDirect(true);
       setActiveModule(PROGRAMMING_MODULE_ID);
       if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
@@ -737,6 +775,7 @@ const T7WorkspaceShell: React.FC = () => {
     setIsWorkoutPlayerDirect(false);
     setIsAnamnesticProgrammingDirect(false);
     setIsTeamMicrocycleDirect(false);
+    setIsReadinessDirect(false);
     setPendingWorkoutId(null);
     syncBrowserHash(PROGRAMMING_MODULE_ID, true);
   }, []);
@@ -776,6 +815,7 @@ const T7WorkspaceShell: React.FC = () => {
         setIsEliteCollabCatalogOpen(isEliteCollabCatalogHash(targetHash));
         setIsAnamnesticProgrammingDirect(isAnamnesticProgrammingHash(targetHash));
         setIsTeamMicrocycleDirect(isTeamMicrocycleHash(targetHash));
+        setIsReadinessDirect(isReadinessHash(targetHash));
         if (window.location.hash !== targetHash) {
           window.history.pushState(null, '', targetHash);
         }
@@ -795,6 +835,7 @@ const T7WorkspaceShell: React.FC = () => {
       setIsEliteCollabCatalogOpen(false);
       setIsAnamnesticProgrammingDirect(false);
       setIsTeamMicrocycleDirect(false);
+      setIsReadinessDirect(false);
       syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
       return;
     }
@@ -805,9 +846,10 @@ const T7WorkspaceShell: React.FC = () => {
         setIsEliteCollabCatalogOpen(false);
         syncBrowserHash('catalog', true);
       }
-      if (isAnamnesticProgrammingDirect || isTeamMicrocycleDirect) {
+      if (isAnamnesticProgrammingDirect || isTeamMicrocycleDirect || isReadinessDirect) {
         setIsAnamnesticProgrammingDirect(false);
         setIsTeamMicrocycleDirect(false);
+        setIsReadinessDirect(false);
         syncBrowserHash('programming', true);
       }
     } else if (tier === 'tier2') {
@@ -816,8 +858,9 @@ const T7WorkspaceShell: React.FC = () => {
         setIsEliteCollabCatalogOpen(false);
         syncBrowserHash('catalog', true);
       }
-      if (isTeamMicrocycleDirect) {
+      if (isTeamMicrocycleDirect || isReadinessDirect) {
         setIsTeamMicrocycleDirect(false);
+        setIsReadinessDirect(false);
         syncBrowserHash('programming', true);
       }
     }
@@ -833,7 +876,8 @@ const T7WorkspaceShell: React.FC = () => {
     isEliteVideoCatalogOpen,
     isEliteCollabCatalogOpen,
     isAnamnesticProgrammingDirect,
-    isTeamMicrocycleDirect
+    isTeamMicrocycleDirect,
+    isReadinessDirect
   ]);
 
   // Ascolto eventi History API (hashchange e popstate) con enforcement rigoroso del Feature Gating
@@ -877,6 +921,7 @@ const T7WorkspaceShell: React.FC = () => {
       setIsWorkoutPlayerDirect(isWorkoutPlayerHash(window.location.hash));
       setIsAnamnesticProgrammingDirect(isAnamnesticProgrammingHash(window.location.hash));
       setIsTeamMicrocycleDirect(isTeamMicrocycleHash(window.location.hash));
+      setIsReadinessDirect(isReadinessHash(window.location.hash));
       const resolved = isRosterHash(window.location.hash)
         ? ROSTER_MODULE_ID
         : isCommunicationsHash(window.location.hash)
@@ -885,7 +930,8 @@ const T7WorkspaceShell: React.FC = () => {
         ? CALENDAR_MODULE_ID
         : isWorkoutPlayerHash(window.location.hash) ||
           isAnamnesticProgrammingHash(window.location.hash) ||
-          isTeamMicrocycleHash(window.location.hash)
+          isTeamMicrocycleHash(window.location.hash) ||
+          isReadinessHash(window.location.hash)
         ? PROGRAMMING_MODULE_ID
         : isProVideoCatalogHash(window.location.hash) ||
           isEliteVideoCatalogHash(window.location.hash) ||
@@ -992,7 +1038,22 @@ const T7WorkspaceShell: React.FC = () => {
               <LazyCatalogView />
             ))}
           {effectiveModule === 'programming' &&
-            (isTeamMicrocycleDirect ? (
+            (isReadinessDirect ? (
+              <FeatureGate
+                moduleId="programming"
+                requiredTier={RAG_REQUIRED_TIER}
+                blockedRoles={BUNKER_BLOCKED_ROLES}
+                onUpgradeClick={() =>
+                  setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.readiness_elite)
+                }
+              >
+                <LazyProgrammingView
+                  initialMode="readiness"
+                  initialWorkoutId={pendingWorkoutId}
+                  onExitDirectPlayer={handleExitDirectPlayer}
+                />
+              </FeatureGate>
+            ) : isTeamMicrocycleDirect ? (
               <FeatureGate
                 moduleId="programming"
                 requiredTier={RAG_REQUIRED_TIER}

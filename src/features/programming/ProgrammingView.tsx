@@ -26,6 +26,7 @@ import { WorkoutWizardView } from '../../components/wizard/WorkoutWizardView';
 import type { FormattedExercise } from '../../types/program';
 import { AnamnesticTriageWizard } from './AnamnesticTriageWizard';
 import { TeamMicrocycleMDXView } from './TeamMicrocycleMDXView';
+import { ReadinessDashboardView } from '../readiness';
 import {
   PrebuiltProgramsCatalog,
   resolvePresetForDailyWorkout,
@@ -39,7 +40,8 @@ export type ProgrammingWorkspaceMode =
   | 'player'
   | 'wizard'
   | 'anamnestic'
-  | 'mdx_team';
+  | 'mdx_team'
+  | 'readiness';
 
 const DEFAULT_ANAMNESTIC_DURATION_MIN = 50;
 
@@ -119,6 +121,9 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     if (initialMode === 'mdx_team' && isTier3) {
       return 'mdx_team';
     }
+    if (initialMode === 'readiness' && isTier3) {
+      return 'readiness';
+    }
     if ((initialMode === 'wizard' || initialMode === 'anamnestic') && !isTier1) {
       return initialMode;
     }
@@ -144,6 +149,10 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
 
     if (initialMode === 'mdx_team' && isTier3) {
       setMode('mdx_team');
+      return;
+    }
+    if (initialMode === 'readiness' && isTier3) {
+      setMode('readiness');
       return;
     }
     if (initialMode === 'anamnestic' && !isTier1) {
@@ -176,11 +185,14 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
 
   // Protegge il confine Tier 1 e Tier 2 impedendo le viste riservate ai piani superiori
   useEffect(() => {
-    if (isTier1 && (mode === 'wizard' || mode === 'anamnestic' || mode === 'mdx_team')) {
+    if (
+      isTier1 &&
+      (mode === 'wizard' || mode === 'anamnestic' || mode === 'mdx_team' || mode === 'readiness')
+    ) {
       setMode('catalog');
       return;
     }
-    if (!isTier3 && mode === 'mdx_team') {
+    if (!isTier3 && (mode === 'mdx_team' || mode === 'readiness')) {
       setMode('wizard');
     }
   }, [isTier1, isTier3, mode]);
@@ -346,6 +358,34 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
               </button>
             )}
 
+            {isTier3 && (
+              <button
+                type="button"
+                aria-pressed={mode === 'readiness'}
+                onClick={() => handleSelectTabMode('readiness')}
+                onFocus={(e) => handleFocus('tab-readiness', e)}
+                onBlur={handleBlur}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '8px',
+                  border:
+                    mode === 'readiness'
+                      ? '1px solid rgba(56, 189, 248, 0.55)'
+                      : '1px solid transparent',
+                  backgroundColor:
+                    mode === 'readiness' ? 'rgba(56, 189, 248, 0.14)' : SURFACE_SUBTLE_BG,
+                  color: mode === 'readiness' ? ACCENT_CYAN : TEXT_SECONDARY_CONTRAST,
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  ...getCommonFocusStyle(focusedTab === 'tab-readiness'),
+                }}
+              >
+                Readiness (6 Pilastri)
+              </button>
+            )}
+
             <button
               type="button"
               aria-pressed={mode === 'catalog'}
@@ -423,6 +463,8 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
         <TeamMicrocycleMDXView
           onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
         />
+      ) : mode === 'readiness' && isTier3 ? (
+        <ReadinessDashboardView />
       ) : (
         <WorkoutWizardView />
       )}

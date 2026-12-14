@@ -1,4 +1,33 @@
-# Handoff Rapido Portatile -> PC Fisso (2026-12-04)
+# Handoff Rapido Portatile <-> PC Fisso
+
+---
+
+## SEGNALIBRO PRIORITARIO PER PC FISSO (2026-12-14) — REVISIONE OBBLIGATORIA `TASK-023`
+
+> **ATTENZIONE AI / SVILUPPATORE AL PROSSIMO `git pull origin main` SUL PC FISSO (`E:\Nuove App Installate\Sports-Analytics-Platform---T7-Workout-APP`):**
+> **NON iniziare `TASK-024` finche questo segnalibro non e stato risolto.**
+
+### Motivo del Segnalibro
+La **`TASK-023` (Readiness Section — I 6 Pilastri Metodologici, FLOW-3C #15 Tier 3)** e stata implementata provvisoriamente dal **Portatile** il 2026-12-14 basandosi unicamente sui file presenti nel repository (`IMPLEMENTATION_ROADMAP.md`, `src/types/readiness.ts`, `15-software-3-flow-3c-team-microcycle-mdx.md`). **Le chat precedenti salvate localmente sul PC Fisso contengono indicazioni, scelte di dettaglio e specifiche integrative date dall'utente per la `TASK-023` che non erano disponibili sul Portatile.** Pertanto la implementazione corrente della `TASK-023` va considerata **provvisoria / incompleta rispetto ai vincoli delle chat del PC Fisso**.
+
+### Checklist Obbligatoria alla Ripartenza sul PC Fisso
+1. Recuperare e rileggere tutte le chat del **PC Fisso** riguardanti la **TASK-023** (Readiness, PVT-B 3 min, Dual Testing, 4 domini, Robust Z-Score MAD, Two-Phase Injury Risk, modulazione AI).
+2. Confrontare puntualmente i requisiti estratti da quelle chat con quanto implementato dal Portatile nei file seguenti:
+   - `src/services/api/readiness-client.ts` (e export in `src/services/api/index.ts`)
+   - `src/features/readiness/PvtBTestModal.tsx`
+   - `src/features/readiness/DualTestingProtocolCard.tsx`
+   - `src/features/readiness/DecoupledSubScoresChart.tsx`
+   - `src/features/readiness/LoadModulationAdvisory.tsx`
+   - `src/features/readiness/ReadinessDashboardView.tsx`
+   - `src/features/readiness/index.ts`
+   - Cablaggi in `src/features/programming/ProgrammingView.tsx` e `src/App.tsx` (`#readiness`, `#pvt-b`)
+   - Test unitari/SSR in `tests/readiness-suite.test.ts`
+3. Applicare tutte le correzioni, integrazioni e rifiniture richieste dalle chat del PC Fisso fino al completamento al **100%** della `TASK-023`.
+4. Solo dopo aver rieseguito `py test_check.py`, `npm run typecheck`, `npm run depcheck` e `npm run build`, marcare `TASK-023` come `[x]` in `IMPLEMENTATION_ROADMAP.md`, aggiornare il log e rimuovere il segnalibro.
+
+---
+
+# Handoff Storico Portatile -> PC Fisso (2026-12-04)
 
 > **Allineamento Git:** eseguire `git pull origin main` sul PC Fisso (`E:\Nuove App Installate\Sports-Analytics-Platform---T7-Workout-APP`).
 
