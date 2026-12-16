@@ -8,3 +8,6 @@ export * from './ManualInputForm';
 export * from './VbtCharts';
 export * from './BryanMannZonesTable';
 export * from './useVbtAnalysis';
+export * from './TrigonometricAngleEngine';
+export * from './JointAngleReadoutCard';
+export * from './DeterministGoniometerView';

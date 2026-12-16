@@ -14,17 +14,12 @@ import { useTier } from '../../hooks/useTier';
 import { ManualInputForm } from './ManualInputForm';
 import { VbtCharts } from './VbtCharts';
 import { BryanMannZonesTable } from './BryanMannZonesTable';
+import { DeterministGoniometerView } from './DeterministGoniometerView';
 import { PAPAnalysisView } from '../../components/pap/PAPAnalysisView';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { FeatureGate } from '../../components/common/FeatureGate';
 
-type AnalysisSubTab = 'vbt' | 'pap';
-
-const TIER1_DETERMINISTIC_OVERVIEW = Object.freeze([
-  { label: 'Angolo Flessione Ginocchio Target', value: '90 deg', note: 'Controllo simmetria bilaterale' },
-  { label: 'Cadenza Concentrica / Eccentrica', value: '1s / 3s', note: 'Tempo deterministico base' },
-  { label: 'RPE di Riferimento Tier 1', value: '7.5 - 8.0', note: 'Autoregolazione percepita' },
-]);
+type AnalysisSubTab = 'goniometer' | 'vbt' | 'pap';
 
 /**
  * View principale del modulo Data Analisi VBT, Biomeccanica e PAP.
@@ -64,7 +59,7 @@ export const AnalysisView: React.FC = () => {
 
   const viewState = !selectedAthlete
     ? 'empty'
-    : analysisError
+    : analysisError && !isTier1
       ? 'error'
       : isAnalyzing && !results && !isTier1
         ? 'loading'
@@ -118,7 +113,7 @@ export const AnalysisView: React.FC = () => {
                   border: '1px solid rgba(6, 182, 212, 0.3)',
                 }}
               >
-                DATA ANALISI &amp; VBT
+                DATA ANALISI {isTier1 ? '• GONIOMETRO 2D' : '& VBT'}
               </span>
               <span
                 style={{
@@ -129,7 +124,9 @@ export const AnalysisView: React.FC = () => {
                   borderRadius: '999px',
                 }}
               >
-                Samozino &amp; Gonzalez-Badillo (2012-2024)
+                {isTier1
+                  ? 'Trigonometria Deterministica (Zero AI)'
+                  : 'Samozino & Gonzalez-Badillo (2012-2024)'}
               </span>
               <span
                 style={{
@@ -146,10 +143,14 @@ export const AnalysisView: React.FC = () => {
               </span>
             </div>
             <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
-              Valutazione Profilo Carico-Velocita (F-V) &amp; PAP
+              {isTier1
+                ? 'Revisione Biomeccanica Angoli Principali'
+                : 'Valutazione Profilo Carico-Velocita (F-V) & PAP'}
             </h2>
             <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary, #94a3b8)' }}>
-              Modellazione biomeccanica predittiva del massimale 1RM, F0, Pmax, zone Bryan Mann e potenziamento PAP.
+              {isTier1
+                ? 'Goniometro digitale deterministico su clip video o fermo immagine locale (Silo 1 Consumer).'
+                : 'Modellazione biomeccanica predittiva del massimale 1RM, F0, Pmax, zone Bryan Mann e potenziamento PAP.'}
             </p>
           </div>
 
@@ -166,6 +167,25 @@ export const AnalysisView: React.FC = () => {
                 borderRadius: '0.65rem',
               }}
             >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSubTab === 'goniometer'}
+                onClick={() => setActiveSubTab('goniometer')}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.45rem 1rem',
+                  borderRadius: '0.45rem',
+                  border: 'none',
+                  background: activeSubTab === 'goniometer' ? '#fbbf24' : 'transparent',
+                  color: activeSubTab === 'goniometer' ? '#0b0e14' : '#cbd5e1',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Goniometro 2D
+              </button>
               <button
                 type="button"
                 role="tab"
@@ -216,63 +236,7 @@ export const AnalysisView: React.FC = () => {
           description="La profilazione Forza-Velocita (F-V), l'importazione da encoder lineari BLE/Excel e la suite statistica PAP (MDC 95%) sono disponibili dal piano Tier 2 Pro."
           fallback={
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <section
-                aria-label="Panoramica cinematica deterministica Tier 1"
-                style={{
-                  background: 'var(--bg-surface, #111827)',
-                  border: '1px solid var(--border, #1f293d)',
-                  borderRadius: '0.75rem',
-                  padding: '1.25rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1rem',
-                }}
-              >
-                <div>
-                  <span
-                    style={{
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      letterSpacing: '0.07em',
-                      textTransform: 'uppercase',
-                      color: '#34d399',
-                    }}
-                  >
-                    PIANO TIER 1 • VALUTAZIONE CINEMATICA BASE
-                  </span>
-                  <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.1rem', color: '#f1f5f9' }}>
-                    Riferimenti Angolari e Controllo Esecutivo — {athleteName}
-                  </h3>
-                </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                    gap: '0.85rem',
-                  }}
-                >
-                  {TIER1_DETERMINISTIC_OVERVIEW.map((item) => (
-                    <div
-                      key={item.label}
-                      style={{
-                        background: '#0b0e14',
-                        border: '1px solid #1e293b',
-                        borderRadius: '0.5rem',
-                        padding: '0.9rem',
-                      }}
-                    >
-                      <span style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
-                        {item.label}
-                      </span>
-                      <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#38bdf8', marginTop: '0.25rem' }}>
-                        {item.value}
-                      </div>
-                      <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>{item.note}</span>
-                    </div>
-                  ))}
-                </div>
-              </section>
+              <DeterministGoniometerView />
 
               <FeatureGate
                 requiredTier="tier2"
@@ -285,7 +249,9 @@ export const AnalysisView: React.FC = () => {
             </div>
           }
         >
-          {activeSubTab === 'pap' ? (
+          {activeSubTab === 'goniometer' ? (
+            <DeterministGoniometerView />
+          ) : activeSubTab === 'pap' ? (
             <PAPAnalysisView />
           ) : (
             <>

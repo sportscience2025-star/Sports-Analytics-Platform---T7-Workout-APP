@@ -108,6 +108,12 @@ export interface VideoTimelineCanvasProps {
   initialSplitMode?: boolean;
   /** Percentuale iniziale dello split `0..100` (default: 50). */
   initialSplitPct?: number;
+  /** Abilita inizialmente la modalita goniometro a 3 punti `ANGLE` (default: false). */
+  initialGoniometerActive?: boolean;
+  /** Override opzionale dell'angolo mostrato su arco e pillola HUD (es. con correzione aspect-ratio/convenzione). */
+  angleDisplayOverride?: number | null;
+  /** Callback notificata al caricamento delle dimensioni intrinseche del media video. */
+  onMediaDimensionsChange?: (dims: { readonly width: number; readonly height: number }) => void;
   /** Mostra il controllo toggle per split-screen `VIDEO | STICKMAN` (default: true). */
   showSplitToggle?: boolean;
   /** Mostra il controllo toggle per il goniometro a 3 punti `ANGLE` (default: true). */
@@ -452,6 +458,9 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
     muted = true,
     initialSplitMode = false,
     initialSplitPct = DEFAULT_SPLIT_PCT,
+    initialGoniometerActive = false,
+    angleDisplayOverride,
+    onMediaDimensionsChange,
     showSplitToggle = true,
     showGoniometerToggle = true,
     showFilmstrip = true,
@@ -485,7 +494,7 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
   const [splitPct, setSplitPct] = useState<number>(() => clampSplitPct(initialSplitPct));
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
 
-  const [goniometerActive, setGoniometerActive] = useState<boolean>(false);
+  const [goniometerActive, setGoniometerActive] = useState<boolean>(initialGoniometerActive);
   const [goniometerPoints, setGoniometerPoints] = useState<NormalizedPoint2D[]>([]);
   const draggingVertexIndexRef = useRef<number | null>(null);
 
@@ -512,6 +521,9 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
     }
     return computeJointAngleDeg(goniometerPoints[0], goniometerPoints[1], goniometerPoints[2]);
   }, [goniometerPoints]);
+
+  const effectiveGoniometerDisplayDeg =
+    angleDisplayOverride !== undefined ? angleDisplayOverride : goniometerAngleDeg;
 
   useEffect(() => {
     onAngleChange?.(goniometerAngleDeg, goniometerPoints);
@@ -584,7 +596,7 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
 
     drawStickmanLayer(ctx, stickmanLandmarks, stickmanEdges, letterboxRect);
     drawTelestratorLayer(ctx, telestratorStrokes, letterboxRect);
-    drawGoniometerLayer(ctx, goniometerPoints, goniometerAngleDeg, letterboxRect);
+    drawGoniometerLayer(ctx, goniometerPoints, effectiveGoniometerDisplayDeg, letterboxRect);
   }, [
     viewportSize.width,
     viewportSize.height,
@@ -593,7 +605,7 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
     stickmanEdges,
     telestratorStrokes,
     goniometerPoints,
-    goniometerAngleDeg,
+    effectiveGoniometerDisplayDeg,
     stepper.currentFrame
   ]);
 
@@ -605,11 +617,13 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
     if (!video) {
       return;
     }
-    setVideoDims({
+    const nextDims = {
       width: video.videoWidth || 0,
       height: video.videoHeight || 0
-    });
-  }, []);
+    };
+    setVideoDims(nextDims);
+    onMediaDimensionsChange?.(nextDims);
+  }, [onMediaDimensionsChange]);
 
   /**
    * Converte un evento Pointer sul viewport in coordinate locali del canvas.
@@ -1060,7 +1074,7 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
                 fontVariantNumeric: 'tabular-nums'
               }}
             >
-              {`ANGLE ${formatAngleReadout(goniometerAngleDeg)}`}
+              {`ANGLE ${formatAngleReadout(effectiveGoniometerDisplayDeg)}`}
             </span>
           ) : null}
         </div>

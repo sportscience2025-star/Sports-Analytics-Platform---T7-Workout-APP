@@ -482,7 +482,7 @@
 
 ## MACRO-SEZIONE 7: Data Analisi, Video Biomeccanica, VBT & Telemetria (Colonna 4 / Flow 4A, 4B, 4C)
 
-### [ ] TASK-024: Determinist Goniometer & Angle Extraction (FLOW-4A #04 - Tier 1)
+### [x] TASK-024: Determinist Goniometer & Angle Extraction (FLOW-4A #04 - Tier 1)
 - **Dipendenze:** Richiede: `TASK-002`, `TASK-009`, `TASK-010D`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione della revisione biomeccanica deterministica per atleti amatoriali:
   - Video player locale HTML5 e supporto immagini statiche (`.jpg`/`.png`) basati su `VideoTimelineCanvas` (`TASK-010D`) con stepping controllato via `requestVideoFrameCallback` e normalizzazione `PointerEvents` (`touch-action: none`, `devicePixelRatio`);
