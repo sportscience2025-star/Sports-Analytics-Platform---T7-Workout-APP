@@ -499,7 +499,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Nessuna chiamata a modelli neurali o API esterne. Nessun wearable collegabile. Cablaggio immediato in `AnalysisView.tsx` / `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Calcolo corretto dell'angolo tra vettori (`0°..180°`) senza `NaN` e stepping `requestVideoFrameCallback`. `py test_check.py` e `npm run typecheck` verificati con 0 errori.
 
-### [ ] TASK-025: AI 70% Real-Time Live Camera & T7 Wearable BLE (FLOW-4B #10 - Tier 2)
+### [x] TASK-025: AI 70% Real-Time Live Camera & T7 Wearable BLE (FLOW-4B #10 - Tier 2)
 - **Dipendenze:** Richiede: `TASK-006`, `TASK-024`, `TASK-010C`, `TASK-040`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione dell'analisi biomeccanica avanzata per professionisti:
   - Acquisizione live camera WebRTC (`30/60fps ideal`, mai `exact: 60`) con estrazione **on-device dei landmark 2D** via `@mediapipe/tasks-vision` in Web Worker (`OffscreenCanvas`, `ADR-04`), inviando al backend AI 70% solo payload JSON leggeri (~2 KB/frame, zero streaming raw 1080p60 a `< 45 ms`);

@@ -48,6 +48,10 @@ export const MIN_BATTERY_LEVEL_PCT = 0;
 export const MAX_BATTERY_LEVEL_PCT = 100;
 export const MIN_HEART_RATE_BPM = 30;
 export const MAX_HEART_RATE_BPM = 240;
+export const MIN_BLOOD_LACTATE_MMOLL = 0.3;
+export const MAX_BLOOD_LACTATE_MMOLL = 25.0;
+export const MIN_SAMPLE_TEMP_CELSIUS = 15.0;
+export const MAX_SAMPLE_TEMP_CELSIUS = 45.0;
 
 /**
  * Metadati identificativi e stato di connessione di un dispositivo BLE rilevato o associato.
@@ -177,6 +181,7 @@ export interface LinearTransducerRepetition {
 export interface LiveTelemetryState {
   vbtFrame: VbtTelemetryFrame | null;
   heartRateFrame: HeartRateTelemetryFrame | null;
+  lactateFrame?: LactateAnalyzerTelemetryFrame | null;
   latestRepetition: LinearTransducerRepetition | null;
   repetitionHistory: readonly LinearTransducerRepetition[];
   lastUpdatedMs: Milliseconds;

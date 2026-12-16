@@ -19,6 +19,7 @@ export * from './enterprise-onboarding-client';
 export * from './roster-emr-client';
 export * from './communications-client';
 export * from './pro-video-client';
+export * from './pro-analysis-client';
 export * from './elite-video-fea-client';
 export * from './elite-club-collab-client';
 export * from './anamnestic-periodization-client';

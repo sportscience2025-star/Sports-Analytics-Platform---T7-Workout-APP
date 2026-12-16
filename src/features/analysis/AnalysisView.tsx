@@ -15,11 +15,12 @@ import { ManualInputForm } from './ManualInputForm';
 import { VbtCharts } from './VbtCharts';
 import { BryanMannZonesTable } from './BryanMannZonesTable';
 import { DeterministGoniometerView } from './DeterministGoniometerView';
+import { LiveCameraCorrectionView } from './LiveCameraCorrectionView';
 import { PAPAnalysisView } from '../../components/pap/PAPAnalysisView';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { FeatureGate } from '../../components/common/FeatureGate';
 
-type AnalysisSubTab = 'goniometer' | 'vbt' | 'pap';
+type AnalysisSubTab = 'goniometer' | 'live_camera' | 'vbt' | 'pap';
 
 /**
  * View principale del modulo Data Analisi VBT, Biomeccanica e PAP.
@@ -160,6 +161,7 @@ export const AnalysisView: React.FC = () => {
               aria-label="Modalita analisi biomeccanica"
               style={{
                 display: 'inline-flex',
+                flexWrap: 'wrap',
                 gap: '0.4rem',
                 background: 'var(--bg-surface, #111827)',
                 border: '1px solid var(--border, #1f293d)',
@@ -185,6 +187,25 @@ export const AnalysisView: React.FC = () => {
                 }}
               >
                 Goniometro 2D
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSubTab === 'live_camera'}
+                onClick={() => setActiveSubTab('live_camera')}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.45rem 1rem',
+                  borderRadius: '0.45rem',
+                  border: 'none',
+                  background: activeSubTab === 'live_camera' ? '#38bdf8' : 'transparent',
+                  color: activeSubTab === 'live_camera' ? '#0b0e14' : '#cbd5e1',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Live Camera AI 70% &amp; T7 BLE
               </button>
               <button
                 type="button"
@@ -251,6 +272,8 @@ export const AnalysisView: React.FC = () => {
         >
           {activeSubTab === 'goniometer' ? (
             <DeterministGoniometerView />
+          ) : activeSubTab === 'live_camera' ? (
+            <LiveCameraCorrectionView />
           ) : activeSubTab === 'pap' ? (
             <PAPAnalysisView />
           ) : (

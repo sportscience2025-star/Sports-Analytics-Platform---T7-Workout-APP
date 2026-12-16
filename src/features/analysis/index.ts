@@ -11,3 +11,7 @@ export * from './useVbtAnalysis';
 export * from './TrigonometricAngleEngine';
 export * from './JointAngleReadoutCard';
 export * from './DeterministGoniometerView';
+export * from './LactateThresholdEstimator';
+export * from './OneToOneAnalysisShareModal';
+export * from './T7WearableSyncPanel';
+export * from './LiveCameraCorrectionView';

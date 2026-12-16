@@ -15,6 +15,7 @@ import {
   LinearTransducerRepetition,
   VbtTelemetryFrame,
   HeartRateTelemetryFrame,
+  LactateAnalyzerTelemetryFrame,
   TierLevel,
   GATT_HEART_RATE_SERVICE_UUID,
   GATT_CYCLING_POWER_SERVICE_UUID,
@@ -23,6 +24,10 @@ import {
   GATT_T7_LACTATE_SENSOR_SERVICE_UUID,
   MIN_HEART_RATE_BPM,
   MAX_HEART_RATE_BPM,
+  MIN_BLOOD_LACTATE_MMOLL,
+  MAX_BLOOD_LACTATE_MMOLL,
+  MIN_SAMPLE_TEMP_CELSIUS,
+  MAX_SAMPLE_TEMP_CELSIUS,
   MIN_ECCENTRIC_VELOCITY_MPS,
   MAX_VALID_VELOCITY_MPS,
   asMetersPerSecond,
@@ -60,6 +65,10 @@ const VBT_PACKET_MIN_BYTES = 12;
 const VBT_DISPLACEMENT_OFFSET_BYTES = 0;
 const VBT_VELOCITY_OFFSET_BYTES = 4;
 const VBT_FORCE_OFFSET_BYTES = 8;
+const LACTATE_PACKET_MIN_BYTES = 4;
+const LACTATE_PACKET_WITH_TEMP_BYTES = 8;
+const LACTATE_MMOLL_OFFSET_BYTES = 0;
+const LACTATE_TEMP_OFFSET_BYTES = 4;
 
 const MS_PER_MINUTE = 60000;
 const MS_PER_SECOND = 1000;
@@ -192,7 +201,7 @@ interface NativeSubscriptionEntry {
 interface GattCandidateDescriptor {
   readonly serviceUuid: string;
   readonly characteristicUuid: string;
-  readonly parserKind: 'heart_rate' | 'vbt';
+  readonly parserKind: 'heart_rate' | 'vbt' | 'lactate';
 }
 
 const GATT_SUBSCRIPTION_CANDIDATES: readonly GattCandidateDescriptor[] = Object.freeze([
@@ -219,7 +228,7 @@ const GATT_SUBSCRIPTION_CANDIDATES: readonly GattCandidateDescriptor[] = Object.
   {
     serviceUuid: GATT_T7_LACTATE_SENSOR_SERVICE_UUID,
     characteristicUuid: GATT_T7_LACTATE_TELEMETRY_CHAR_UUID,
-    parserKind: 'heart_rate'
+    parserKind: 'lactate'
   }
 ]);
 
@@ -299,6 +308,18 @@ export function isDeviceAllowedForTier(device: BleDeviceInfo, tier: TierLevel): 
     return device.isT7Proprietary === true;
   }
   return true;
+}
+
+/**
+ * Verifica in modo case-insensitive che un UUID di servizio GATT appartenga all'ecosistema proprietario T7.
+ * Previene il bypass di dispositivi terzi con solo prefisso nome "T7" in Tier 2.
+ *
+ * @param serviceUuid UUID 128-bit del servizio GATT esposto dal sensore
+ * @returns true se il servizio GATT corrisponde a un servizio proprietario T7 certificato
+ */
+export function isT7GattServiceUuid(serviceUuid: string): boolean {
+  const normalized = serviceUuid.trim().toLowerCase();
+  return T7_PROPRIETARY_SERVICES.some((uuid) => uuid.toLowerCase() === normalized);
 }
 
 /**
@@ -461,6 +482,57 @@ export function parseVbtTelemetryPacket(
     instantVelocityMps: velocity,
     instantForceN: force,
     instantPowerW: power
+  };
+}
+
+/**
+ * Decodifica un pacchetto binario GATT Lattato T7 (Float32 little-endian mmol/L + opzionale Float32 temperatura °C).
+ *
+ * @param dataView Buffer binario DataView ricevuto dalla caratteristica GATT Lattato T7
+ * @param deviceId Identificativo del dispositivo sorgente
+ * @param sequenceNumber Numero progressivo del pacchetto ricevuto
+ * @returns Frame LactateAnalyzerTelemetryFrame validato oppure null se il buffer e incompleto o non valido
+ */
+export function parseT7LactatePacket(
+  dataView: DataView,
+  deviceId: string,
+  sequenceNumber: number
+): LactateAnalyzerTelemetryFrame | null {
+  if (dataView.byteLength < LACTATE_PACKET_MIN_BYTES) {
+    return null;
+  }
+
+  const rawLactate = dataView.getFloat32(LACTATE_MMOLL_OFFSET_BYTES, true);
+  if (!Number.isFinite(rawLactate)) {
+    return null;
+  }
+
+  const bloodLactateMmolL = clampToRange(
+    rawLactate,
+    MIN_BLOOD_LACTATE_MMOLL,
+    MAX_BLOOD_LACTATE_MMOLL
+  );
+
+  let sampleTemperatureCelsius: number | undefined;
+  if (dataView.byteLength >= LACTATE_PACKET_WITH_TEMP_BYTES) {
+    const rawTemp = dataView.getFloat32(LACTATE_TEMP_OFFSET_BYTES, true);
+    if (Number.isFinite(rawTemp)) {
+      sampleTemperatureCelsius = clampToRange(
+        rawTemp,
+        MIN_SAMPLE_TEMP_CELSIUS,
+        MAX_SAMPLE_TEMP_CELSIUS
+      );
+    }
+  }
+
+  return {
+    deviceId,
+    deviceType: 'lactate_analyzer',
+    timestampMs: asMilliseconds(Date.now()),
+    sequenceNumber,
+    bloodLactateMmolL,
+    sampleTemperatureCelsius,
+    isT7Wearable: true
   };
 }
 
@@ -854,6 +926,9 @@ export const BleProvider: React.FC<BleProviderProps> = ({
           let subscribedHandler: ((event: Event) => void) | undefined;
 
           for (const candidate of GATT_SUBSCRIPTION_CANDIDATES) {
+            if (allowedTier === 'tier2' && !isT7GattServiceUuid(candidate.serviceUuid)) {
+              continue;
+            }
             try {
               const service = await server.getPrimaryService(candidate.serviceUuid);
               const characteristic = await service.getCharacteristic(candidate.characteristicUuid);
@@ -871,12 +946,25 @@ export const BleProvider: React.FC<BleProviderProps> = ({
                 gattSeqRef.current += 1;
                 const seq = gattSeqRef.current;
 
-                if (candidate.parserKind === 'heart_rate') {
+                if (candidate.parserKind === 'lactate') {
+                  const lactateFrame = parseT7LactatePacket(dataView, deviceId, seq);
+                  if (lactateFrame) {
+                    setLiveTelemetry((prev) => ({
+                      vbtFrame: prev?.vbtFrame ?? null,
+                      heartRateFrame: prev?.heartRateFrame ?? null,
+                      lactateFrame,
+                      latestRepetition: prev?.latestRepetition ?? null,
+                      repetitionHistory: prev?.repetitionHistory ?? [],
+                      lastUpdatedMs: lactateFrame.timestampMs
+                    }));
+                  }
+                } else if (candidate.parserKind === 'heart_rate') {
                   const hrFrame = parseHeartRateMeasurement(dataView, deviceId, seq);
                   if (hrFrame) {
                     setLiveTelemetry((prev) => ({
                       vbtFrame: prev?.vbtFrame ?? null,
                       heartRateFrame: hrFrame,
+                      lactateFrame: prev?.lactateFrame ?? null,
                       latestRepetition: prev?.latestRepetition ?? null,
                       repetitionHistory: prev?.repetitionHistory ?? [],
                       lastUpdatedMs: hrFrame.timestampMs
@@ -888,6 +976,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
                     setLiveTelemetry((prev) => ({
                       vbtFrame,
                       heartRateFrame: prev?.heartRateFrame ?? null,
+                      lactateFrame: prev?.lactateFrame ?? null,
                       latestRepetition: prev?.latestRepetition ?? null,
                       repetitionHistory: prev?.repetitionHistory ?? [],
                       lastUpdatedMs: vbtFrame.timestampMs
