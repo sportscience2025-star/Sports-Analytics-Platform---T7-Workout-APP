@@ -5,11 +5,119 @@
  */
 
 import type { ScientificSource } from '../types/rag';
-import type { CebmEvidenceLevel, SourceAccessTier } from '../types/sources';
+import type {
+  CebmEvidenceLevel,
+  ScientificSourceRecord,
+  SourceAccessTier,
+} from '../types/sources';
 
 const PUBMED_URL_PMID_PATTERN = /(?:pubmed\.ncbi\.nlm\.nih\.gov\/|ncbi\.nlm\.nih\.gov\/pubmed\/)(\d+)/i;
+const DOI_PREFIX_PATTERN = /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i;
 const OPEN_ACCESS_URL_PATTERN =
   /(?:ncbi\.nlm\.nih\.gov\/pmc\/articles\/|europepmc\.org|plos\.org|frontiersin\.org|mdpi\.com|peerj\.com)/i;
+
+interface MuscleTargetRule {
+  readonly target: string;
+  readonly keywords: readonly string[];
+}
+
+interface TrainingCategoryRule {
+  readonly category: string;
+  readonly keywords: readonly string[];
+}
+
+const DEFAULT_MUSCLE_TARGET = 'Full Body / Sistemico';
+const DEFAULT_TRAINING_CATEGORY = 'Biomeccanica & Tecnica';
+
+const MUSCLE_TARGET_RULES: readonly MuscleTargetRule[] = Object.freeze([
+  {
+    target: 'Quadricipiti',
+    keywords: ['quadricep', 'quadricipit', 'vmo', 'vastus', 'squat', 'leg extension', 'knee extensor', 'patellar', 'rotul'],
+  },
+  {
+    target: 'Ischiocrurali (Hamstrings)',
+    keywords: ['hamstring', 'ischiocrural', 'nordic', 'biceps femoris', 'bicipite femorale', 'semitendin'],
+  },
+  {
+    target: 'Glutei',
+    keywords: ['glute', 'hip thrust', 'hip extension', 'estensione anca', 'pelvic'],
+  },
+  {
+    target: "Polpacci / Tendine d'Achille",
+    keywords: ['achilles', 'achille', 'calf', 'polpacc', 'soleus', 'soleo', 'gastrocnem', 'ankle plantar'],
+  },
+  {
+    target: 'Core / Lombare',
+    keywords: ['core', 'lumbar', 'lombare', 'spine', 'rachide', 'low back', 'lombalgia', 'trunk', 'tronco'],
+  },
+  {
+    target: 'Spalla / Cuffia dei Rotatori',
+    keywords: ['shoulder', 'spalla', 'rotator cuff', 'cuffia', 'scapola', 'overhead', 'deltoid'],
+  },
+  {
+    target: 'Pettorali',
+    keywords: ['pectoral', 'pettor', 'bench press', 'panca', 'chest'],
+  },
+  {
+    target: 'Dorsali',
+    keywords: ['latissimus', 'dorsal', 'pull-up', 'row', 'rematore', 'trazioni', 'upper back'],
+  },
+  {
+    target: 'Adduttori / Inguine',
+    keywords: ['adductor', 'adduttor', 'groin', 'inguin', 'pubalgia', 'copenhagen'],
+  },
+  {
+    target: 'Ginocchio / LCA',
+    keywords: ['acl', 'lca', 'knee', 'ginocchio', 'menisc', 'valgus', 'valgo', 'hop test'],
+  },
+  {
+    target: 'Caviglia',
+    keywords: ['ankle', 'caviglia', 'instability', 'distorsion'],
+  },
+  {
+    target: 'Sistema Nervoso / Sistemico',
+    keywords: ['hrv', 'autonomic', 'cns', 'neural', 'neuromuscol', 'fatigue', 'fatica', 'sleep', 'sonno', 'vo2', 'lactate', 'lattato'],
+  },
+]);
+
+const TRAINING_CATEGORY_RULES: readonly TrainingCategoryRule[] = Object.freeze([
+  {
+    category: 'VBT & Profilo F-V',
+    keywords: ['velocity', 'velocita', 'vbt', 'force-velocity', 'forza-velocita', 'encoder', 'mvt', 'pmax', 'barbell'],
+  },
+  {
+    category: 'Velocita & Sprint',
+    keywords: ['sprint', 'acceleration', 'accelerazione', 'plyometric', 'pliometr', 'agility', 'cod', 'change of direction'],
+  },
+  {
+    category: 'Forza & Potenza',
+    keywords: ['strength', 'forza', 'power', 'potenza', '1rm', 'pap', 'eccentric', 'eccentric', 'rfd'],
+  },
+  {
+    category: 'Ipertrofia',
+    keywords: ['hypertrophy', 'ipertrofia', 'muscle volume', 'volume muscolare', 'cross-sectional area'],
+  },
+  {
+    category: 'Riabilitazione & RTP',
+    keywords: ['rehab', 'riabilitaz', 'return to play', 'rtp', 'post-op', 'clinico', 'reconstruct'],
+  },
+  {
+    category: 'Prevenzione Infortuni',
+    keywords: ['prevention', 'prevenzione', 'injury', 'infortun', 'acwr', 'load management', 'screening'],
+  },
+  {
+    category: 'Endurance & Metabolico',
+    keywords: ['endurance', 'resistenza', 'aerobic', 'vo2max', 'hiit', 'threshold', 'soglia', 'lattato', 'running'],
+  },
+  {
+    category: 'Nutrizione & Recupero',
+    keywords: ['nutrition', 'nutrizione', 'protein', 'creatine', 'creatina', 'carbohydrate', 'hydration', 'recovery', 'recupero'],
+  },
+  {
+    category: 'Psicologia & Motor Learning',
+    keywords: ['psychology', 'psicologia', 'cognitive', 'focus', 'motivation', 'motivazione', 'feedback', 'motor learning'],
+  },
+]);
 
 const GOLD_OPEN_ACCESS_JOURNALS: ReadonlySet<string> = new Set<string>([
   'bmj',
@@ -143,25 +251,94 @@ export function isOpenAccessPublication(journal: string, url: string): boolean {
 }
 
 /**
- * Arricchisce in modo deterministico un record ScientificSource con PMID, livello CEBM
- * e stato Open Access senza mai inventare codici DOI fittizi.
+ * Costruisce un URL DOI canonico a partire da un identificativo DOI gia verificato,
+ * senza mai inventare o sintetizzare codici DOI mancanti (Regola 04).
+ *
+ * @param doi - Identificativo DOI o URL `doi.org` opzionale
+ * @returns URL `https://doi.org/...` oppure `undefined` se il DOI non e presente
+ */
+export function buildDoiUrl(doi?: string): string | undefined {
+  if (!doi || typeof doi !== 'string') {
+    return undefined;
+  }
+  const cleaned = doi.trim().replace(DOI_PREFIX_PATTERN, '').trim();
+  if (!cleaned) {
+    return undefined;
+  }
+  return `https://doi.org/${cleaned}`;
+}
+
+/**
+ * Deriva deterministicamente i distretti muscolari e/o articolari target dello studio
+ * da titolo, abstract, area e regole clinico-sportive.
+ *
+ * @param source - Record della fonte scientifica
+ * @returns Elenco immutabile di target muscolari o articolari
+ */
+export function deriveMuscleTargets(source: ScientificSourceRecord): readonly string[] {
+  const injuriesText = source.rules?.injuries ? source.rules.injuries.join(' ') : '';
+  const goalsText = source.rules?.goals ? source.rules.goals.join(' ') : '';
+  const haystack = `${source.title} ${source.abstract} ${source.area} ${injuriesText} ${goalsText}`.toLowerCase();
+
+  const matched: string[] = [];
+  for (const rule of MUSCLE_TARGET_RULES) {
+    if (rule.keywords.some((kw) => haystack.includes(kw))) {
+      matched.push(rule.target);
+    }
+  }
+
+  return matched.length > 0 ? Object.freeze(matched) : Object.freeze([DEFAULT_MUSCLE_TARGET]);
+}
+
+/**
+ * Deriva deterministicamente la categoria di allenamento principale dallo studio.
+ *
+ * @param source - Record della fonte scientifica
+ * @returns Categoria canonica di allenamento o riabilitazione
+ */
+export function deriveTrainingCategory(source: ScientificSourceRecord): string {
+  const goalsText = source.rules?.goals ? source.rules.goals.join(' ') : '';
+  const haystack = `${goalsText} ${source.area} ${source.title}`.toLowerCase();
+
+  for (const rule of TRAINING_CATEGORY_RULES) {
+    if (rule.keywords.some((kw) => haystack.includes(kw))) {
+      return rule.category;
+    }
+  }
+
+  return DEFAULT_TRAINING_CATEGORY;
+}
+
+/**
+ * Arricchisce in modo deterministico un record `ScientificSourceRecord` con PMID, livello CEBM,
+ * stato Open Access, `muscleTargets` e `trainingCategory` senza mai inventare codici DOI fittizi.
  *
  * @param source - Record grezzo della pubblicazione scientifica
- * @returns Record arricchito e retrocompatibile con ScientificSource
+ * @returns Record unificato arricchito e retrocompatibile con `ScientificSource`
  */
-export function enrichScientificSource(source: ScientificSource): ScientificSource {
+export function enrichScientificSource(source: ScientificSource): ScientificSourceRecord {
   const extractedPmid = source.pmid ?? extractPmidFromUrl(source.url);
   const openAccess = source.isOpenAccess ?? isOpenAccessPublication(source.journal, source.url);
   const accessTier: SourceAccessTier =
     source.accessTier ?? (openAccess ? 'open_access' : 'premium_synthesis');
   const cebmLevel: CebmEvidenceLevel = source.cebmLevel ?? deriveCebmLevel(source.studyType);
   const verifiedDoi = source.doi && source.doi.trim().length > 0 ? source.doi.trim() : undefined;
+  const muscleTargets =
+    source.muscleTargets && source.muscleTargets.length > 0
+      ? source.muscleTargets
+      : deriveMuscleTargets(source);
+  const trainingCategory =
+    source.trainingCategory && source.trainingCategory.trim().length > 0
+      ? source.trainingCategory.trim()
+      : deriveTrainingCategory(source);
 
-  const enriched: ScientificSource = {
+  const enriched: ScientificSourceRecord = {
     ...source,
     isOpenAccess: openAccess,
     accessTier,
     cebmLevel,
+    muscleTargets,
+    trainingCategory,
   };
 
   if (extractedPmid !== undefined) {

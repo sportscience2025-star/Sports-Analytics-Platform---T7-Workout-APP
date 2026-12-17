@@ -35,7 +35,20 @@ export type CebmEvidenceLevel = '1a' | '1b' | '2a' | '2b' | '3a' | '3b' | '4' | 
  */
 export type JcrQuartile = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
-export interface ScientificPaper {
+/**
+ * Regole anamnestiche e contestuali associate allo studio per matching clinico-sportivo.
+ */
+export interface ScientificSourceRules {
+  patientTypes?: string[];
+  sports?: string[];
+  goals?: string[];
+  injuries?: string[];
+}
+
+/**
+ * Record canonico unificato per la Libreria Fonti Scientifiche (unifica `ScientificPaper` e `ScientificSource`).
+ */
+export interface ScientificSourceRecord {
   id: string;
   title: string;
   authors: string;
@@ -43,14 +56,20 @@ export interface ScientificPaper {
   year: number;
   area: string;
   abstract: string;
-  keyFindings: string[];
-  practicalTakeaways?: string[];
   url: string;
   pmid?: string;
   doi?: string;
   studyType?: string;
+  rules?: ScientificSourceRules;
+  muscleTargets?: readonly string[];
+  trainingCategory?: string;
+  keyFindings?: string[];
+  practicalTakeaways?: string[];
   isOpenAccess?: boolean;
   accessTier?: SourceAccessTier;
   cebmLevel?: CebmEvidenceLevel;
   jcrQuartile?: JcrQuartile;
 }
+
+/** Alias retrocompatibile per `ScientificSourceRecord` */
+export type ScientificPaper = ScientificSourceRecord;

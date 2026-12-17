@@ -4,4 +4,5 @@
  */
 
 export * from './SourcesView';
+export * from './SourcesFilterBar';
 export * from './PaperDetailModal';

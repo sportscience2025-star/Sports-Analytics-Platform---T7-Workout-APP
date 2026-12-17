@@ -591,7 +591,7 @@
 
 ## MACRO-SEZIONE 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)
 
-### [ ] TASK-030: Open Access Scientific Archive (FLOW-5A #05 - Tier 1)
+### [x] TASK-030: Open Access Scientific Archive (FLOW-5A #05 - Tier 1)
 - **Dipendenze:** Richiede: `TASK-009`, `TASK-010D`.
 - **Descrizione & Obiettivo Funzionale:** Estensione dell'archivio pubblico di letteratura scientifica (`SourcesView.tsx` esistente) per atleti amatoriali:
   - Consultazione dell'archivio dei 322 paper PubMed (`src/data/sources.ts`) arricchito con `pmid`, `doi?`, `isOpenAccess`, `muscleTargets`, `trainingCategory`, unificando `ScientificPaper`/`ScientificSource` in `ScientificSourceRecord`;

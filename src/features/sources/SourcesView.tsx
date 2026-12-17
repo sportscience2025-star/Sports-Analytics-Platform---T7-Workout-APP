@@ -14,29 +14,22 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { scientificSources } from '../../data/sources';
 import { useTier } from '../../hooks/useTier';
+import { FeatureGate } from '../../components/common/FeatureGate';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { TierUpgradeModal } from '../../components/layout/TierUpgradeModal';
 import type { CanonicalModuleItem } from '../../components/layout/navigation-config';
-import type { ScientificSource } from '../../types/rag';
+import type { ScientificSourceRecord } from '../../types/sources';
 import { PaperDetailModal } from './PaperDetailModal';
-
-const CATEGORIES: string[] = [
-  'Tutti',
-  'Biomeccanica',
-  'Fisiologia',
-  'VBT',
-  'Clinico',
-  'Atletica Leggera',
-  'Sollevamento Pesi',
-  'Sport di Squadra',
-  'Riabilitazione',
-  'Nutrizione Sportiva',
-  'Prevenzione Infortuni',
-  'Psicologia dello Sport',
-  'Sport Individuali',
-];
+import {
+  DEFAULT_SOURCES_FILTER_STATE,
+  SourcesFilterBar,
+  extractSourceFilterOptions,
+  filterScientificSources,
+  type SourcesFilterState,
+} from './SourcesFilterBar';
 
 const PAGE_SIZE = 18;
+const MAX_CARD_MUSCLE_CHIPS = 2;
 
 const SOURCES_PRO_UPGRADE_TARGET: CanonicalModuleItem = {
   id: 'sources',
@@ -59,37 +52,28 @@ const SOURCES_PRO_UPGRADE_TARGET: CanonicalModuleItem = {
  */
 export const SourcesView: React.FC = () => {
   const { isTier1 } = useTier();
-  const [selectedArea, setSelectedArea] = useState<string>('Tutti');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedSource, setSelectedSource] = useState<ScientificSource | null>(null);
+  const [filterState, setFilterState] = useState<SourcesFilterState>(DEFAULT_SOURCES_FILTER_STATE);
+  const [selectedSource, setSelectedSource] = useState<ScientificSourceRecord | null>(null);
   const [page, setPage] = useState<number>(1);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState<boolean>(false);
 
-  // In Tier 1 espone esclusivamente le fonti Open Access verificate; in Tier 2/3 l'intero catalogo
-  const tierScopedSources = useMemo<ScientificSource[]>(() => {
+  // In Tier 1 espone esclusivamente le fonti Open Access verificate in sola lettura (NO AI, NO RAG)
+  const tierScopedSources = useMemo<ScientificSourceRecord[]>(() => {
     if (isTier1) {
       return scientificSources.filter((src) => src.isOpenAccess === true);
     }
     return scientificSources;
   }, [isTier1]);
 
-  const filteredSources = useMemo<ScientificSource[]>(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return tierScopedSources.filter((src) => {
-      const matchArea = selectedArea === 'Tutti' || src.area === selectedArea;
-      if (!matchArea) return false;
+  const filterOptions = useMemo(
+    () => extractSourceFilterOptions(tierScopedSources),
+    [tierScopedSources]
+  );
 
-      if (!q) return true;
-      const matchTitle = src.title.toLowerCase().includes(q);
-      const matchAuthors = src.authors.toLowerCase().includes(q);
-      const matchJournal = src.journal.toLowerCase().includes(q);
-      const matchAbstract = src.abstract ? src.abstract.toLowerCase().includes(q) : false;
-      const matchYear = String(src.year).includes(q);
-      const matchPmid = src.pmid ? src.pmid.toLowerCase().includes(q) : false;
-
-      return matchTitle || matchAuthors || matchJournal || matchAbstract || matchYear || matchPmid;
-    });
-  }, [tierScopedSources, selectedArea, searchQuery]);
+  const filteredSources = useMemo<ScientificSourceRecord[]>(
+    () => filterScientificSources(tierScopedSources, filterState),
+    [tierScopedSources, filterState]
+  );
 
   const totalPages = Math.max(1, Math.ceil(filteredSources.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -98,19 +82,13 @@ export const SourcesView: React.FC = () => {
     return filteredSources.slice(start, start + PAGE_SIZE);
   }, [filteredSources, safePage]);
 
-  const handleAreaChange = useCallback((cat: string): void => {
-    setSelectedArea(cat);
-    setPage(1);
-  }, []);
-
-  const handleSearchChange = useCallback((val: string): void => {
-    setSearchQuery(val);
+  const handleFilterChange = useCallback((nextState: SourcesFilterState): void => {
+    setFilterState(nextState);
     setPage(1);
   }, []);
 
   const handleResetFilters = useCallback((): void => {
-    setSelectedArea('Tutti');
-    setSearchQuery('');
+    setFilterState(DEFAULT_SOURCES_FILTER_STATE);
     setPage(1);
   }, []);
 
@@ -171,127 +149,86 @@ export const SourcesView: React.FC = () => {
         </div>
       </section>
 
-      {/* Banner Tier 1 Open Access vs Archivio Completo Pro */}
-      {isTier1 && (
+      {/* FeatureGate esplicito per Schede di Sintesi Premium & Area Studio (Tier 2+) vs Solo Open Access Tier 1 */}
+      <FeatureGate
+        requiredTier="tier2"
+        title="Schede di Sintesi Premium & Area Studio Digitale (Tier 2+)"
+        description={`Accedi alle ${scientificSources.length} pubblicazioni complete con classificazione Oxford CEBM, PMID, Schede di Sintesi e Area Studio offline.`}
+        onUpgradeClick={() => setIsUpgradeModalOpen(true)}
+        fallback={
+          <section
+            role="region"
+            aria-label="Informazioni accesso fonti Tier 1"
+            style={{
+              background: 'rgba(56, 189, 248, 0.08)',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              borderRadius: '0.75rem',
+              padding: '0.95rem 1.25rem',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.85rem',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 280px' }}>
+              <strong style={{ fontSize: '0.85rem', color: '#38bdf8' }}>
+                Piano Tier 1 (Sola Lettura — NO AI, NO RAG): {tierScopedSources.length} studi Open Access gratuiti
+              </strong>
+              <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+                Consultazione pubblica in sola lettura: download, modifiche, Schede di Sintesi Premium e Area Studio sono disabilitati. Passa a Tier 2 Pro per sbloccare tutte le {scientificSources.length} fonti.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsUpgradeModalOpen(true)}
+              style={{
+                minHeight: '44px',
+                padding: '0.5rem 1rem',
+                borderRadius: '0.5rem',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#38bdf8',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Sblocca tutte le {scientificSources.length} fonti
+            </button>
+          </section>
+        }
+      >
         <section
           role="region"
-          aria-label="Informazioni accesso fonti Tier 1"
+          aria-label="Stato archivio completo Tier 2+"
           style={{
-            background: 'rgba(56, 189, 248, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.3)',
+            background: 'rgba(16, 185, 129, 0.08)',
+            border: '1px solid rgba(16, 185, 129, 0.28)',
             borderRadius: '0.75rem',
-            padding: '0.95rem 1.25rem',
+            padding: '0.8rem 1.15rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
-            gap: '0.85rem',
+            gap: '0.75rem',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-            <strong style={{ fontSize: '0.85rem', color: '#38bdf8' }}>
-              Piano Tier 1: Accesso alle {tierScopedSources.length} pubblicazioni Open Access verificate
-            </strong>
-            <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
-              Passa a Tier 2 Pro o Tier 3 Elite per sbloccare tutte le {scientificSources.length} sintesi peer-reviewed con classificazione CEBM e PMID.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsUpgradeModalOpen(true)}
-            style={{
-              minHeight: '44px',
-              padding: '0.5rem 1rem',
-              borderRadius: '0.5rem',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              background: 'rgba(56, 189, 248, 0.16)',
-              color: '#38bdf8',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Sblocca tutte le {scientificSources.length} fonti
-          </button>
-        </section>
-      )}
-
-      {/* Toolbar Ricerca & Filtri Categorie */}
-      <section
-        style={{
-          background: 'var(--bg-surface, #111827)',
-          border: '1px solid var(--border, #1f293d)',
-          borderRadius: '0.5rem',
-          padding: '1rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.875rem',
-        }}
-      >
-        {/* Campo Cerca */}
-        <div style={{ position: 'relative' }}>
-          <span
-            style={{
-              position: 'absolute',
-              left: '0.85rem',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: '#64748b',
-              display: 'flex',
-              alignItems: 'center',
-              pointerEvents: 'none',
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
+          <span style={{ fontSize: '0.82rem', color: '#34d399', fontWeight: 700 }}>
+            Archivio completo sbloccato: tutte le {scientificSources.length} fonti peer-reviewed con metadati CEBM, PMID e sintesi applicative attive.
           </span>
-          <input
-            type="text"
-            placeholder="Cerca per autore (Badillo, Suchomel, Rhea), titolo, rivista, PMID o anno..."
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.6rem 0.85rem 0.6rem 2.5rem',
-              background: 'var(--bg-body, #0b0e14)',
-              border: '1px solid var(--border, #1f293d)',
-              borderRadius: '0.375rem',
-              color: 'var(--text-primary, #f1f5f9)',
-              fontSize: '0.85rem',
-              outline: 'none',
-            }}
-          />
-        </div>
+        </section>
+      </FeatureGate>
 
-        {/* Chips Filtro Categorie Tematiche */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-          {CATEGORIES.map((cat) => {
-            const isActive = selectedArea === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => handleAreaChange(cat)}
-                style={{
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '0.25rem',
-                  border: isActive ? '1px solid #6366f1' : '1px solid var(--border, #1f293d)',
-                  background: isActive ? '#6366f1' : 'var(--bg-body, #0b0e14)',
-                  color: isActive ? '#ffffff' : '#94a3b8',
-                  fontSize: '0.8rem',
-                  fontWeight: isActive ? 700 : 500,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      {/* Toolbar Ricerca & Filtri Avanzati Multi-Criterio */}
+      <SourcesFilterBar
+        filterState={filterState}
+        options={filterOptions}
+        totalCount={tierScopedSources.length}
+        filteredCount={filteredSources.length}
+        onChange={handleFilterChange}
+        onReset={handleResetFilters}
+      />
 
       {/* Griglia Card Studi + Paginazione orchestrati da ViewStateContainer */}
       <ViewStateContainer
@@ -409,6 +346,12 @@ export const SourcesView: React.FC = () => {
                   {source.journal}
                 </div>
 
+                {source.trainingCategory && (
+                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#a5b4fc', marginBottom: '0.35rem' }}>
+                    {source.trainingCategory}
+                  </div>
+                )}
+
                 {source.abstract && (
                   <p
                     style={{
@@ -424,6 +367,26 @@ export const SourcesView: React.FC = () => {
                   >
                     {source.abstract}
                   </p>
+                )}
+
+                {source.muscleTargets && source.muscleTargets.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.55rem' }}>
+                    {source.muscleTargets.slice(0, MAX_CARD_MUSCLE_CHIPS).map((target) => (
+                      <span
+                        key={target}
+                        style={{
+                          fontSize: '0.68rem',
+                          padding: '0.12rem 0.45rem',
+                          borderRadius: '999px',
+                          background: 'rgba(255,255,255,0.04)',
+                          border: '1px solid rgba(255,255,255,0.08)',
+                          color: '#cbd5e1',
+                        }}
+                      >
+                        {target}
+                      </span>
+                    ))}
+                  </div>
                 )}
               </div>
 
@@ -523,6 +486,7 @@ export const SourcesView: React.FC = () => {
       <PaperDetailModal
         paper={selectedSource}
         isOpen={selectedSource !== null}
+        isTier1={isTier1}
         onClose={() => setSelectedSource(null)}
       />
 

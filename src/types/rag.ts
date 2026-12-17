@@ -4,35 +4,10 @@
  * Rispetta la Regola R1 (Divieto di any), Regola R2 (Interfacce condivise) e Regola 04.
  */
 
-import type { CebmEvidenceLevel, JcrQuartile, SourceAccessTier } from './sources';
+import type { ScientificSourceRecord } from './sources';
 
-export interface ScientificSourceRules {
-  patientTypes?: string[];
-  sports?: string[];
-  goals?: string[];
-  injuries?: string[];
-}
-
-export interface ScientificSource {
-  id: string;
-  title: string;
-  authors: string;
-  journal: string;
-  year: number;
-  area: string;
-  abstract: string;
-  url: string;
-  rules?: ScientificSourceRules;
-  studyType?: string;
-  pmid?: string;
-  doi?: string;
-  isOpenAccess?: boolean;
-  accessTier?: SourceAccessTier;
-  cebmLevel?: CebmEvidenceLevel;
-  jcrQuartile?: JcrQuartile;
-  keyFindings?: string[];
-  practicalTakeaways?: string[];
-}
+/** Alias canonico verso `ScientificSourceRecord` per compatibilita RAG/Knowledge Hub. */
+export type ScientificSource = ScientificSourceRecord;
 
 export interface DocumentChunk {
   id?: number | string;

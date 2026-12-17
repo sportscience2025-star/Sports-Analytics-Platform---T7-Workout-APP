@@ -9,13 +9,16 @@
  */
 
 import React from 'react';
-import type { ScientificSource } from '../../types/rag';
+import type { ScientificSourceRecord } from '../../types/sources';
+import { buildDoiUrl } from '../../data/sources';
 import { useModalDialog } from '../../hooks/useModalDialog';
 
 export interface PaperDetailModalProps {
-  paper: ScientificSource | null;
+  paper: ScientificSourceRecord | null;
   isOpen: boolean;
   onClose: () => void;
+  /** Flag Tier 1 per forzare sola lettura ed escludere schede sintesi premium / CEBM (default true). */
+  isTier1?: boolean;
 }
 
 const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
@@ -28,14 +31,25 @@ const MIN_TOUCH_TARGET_PX = 44;
  * @param props Dati studio scientifico, stato apertura e handler chiusura
  * @returns Dialog accessibile o null quando chiuso
  */
-export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({ paper, isOpen, onClose }) => {
+export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
+  paper,
+  isOpen,
+  onClose,
+  isTier1 = true,
+}) => {
   const isDialogActive = Boolean(isOpen && paper);
-  const { dialogRef, titleId } = useModalDialog({
+  const { dialogRef, titleId, descriptionId } = useModalDialog({
     isOpen: isDialogActive,
     onClose,
   });
 
   if (!isDialogActive || !paper) return null;
+
+  const doiHref = buildDoiUrl(paper.doi);
+  const hasMuscleTargets = Array.isArray(paper.muscleTargets) && paper.muscleTargets.length > 0;
+  const hasKeyFindings = !isTier1 && Array.isArray(paper.keyFindings) && paper.keyFindings.length > 0;
+  const hasPracticalTakeaways =
+    !isTier1 && Array.isArray(paper.practicalTakeaways) && paper.practicalTakeaways.length > 0;
 
   return (
     <div
@@ -64,6 +78,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({ paper, isOpe
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         tabIndex={-1}
         style={{
           background: 'var(--bg-surface, #111827)',
@@ -120,6 +135,65 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({ paper, isOpe
                   }}
                 >
                   {paper.studyType}
+                </span>
+              )}
+              {paper.isOpenAccess ? (
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '0.2rem 0.5rem',
+                    borderRadius: '4px',
+                    background: 'rgba(16, 185, 129, 0.16)',
+                    color: '#34d399',
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                  }}
+                >
+                  Open Access
+                </span>
+              ) : (
+                !isTier1 && (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      padding: '0.2rem 0.5rem',
+                      borderRadius: '4px',
+                      background: 'rgba(251, 191, 36, 0.14)',
+                      color: '#fbbf24',
+                      border: '1px solid rgba(251, 191, 36, 0.35)',
+                    }}
+                  >
+                    Sintesi Premium
+                  </span>
+                )
+              )}
+              {paper.trainingCategory && (
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    padding: '0.2rem 0.5rem',
+                    borderRadius: '4px',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#38bdf8',
+                  }}
+                >
+                  {paper.trainingCategory}
+                </span>
+              )}
+              {!isTier1 && paper.cebmLevel && (
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '0.2rem 0.5rem',
+                    borderRadius: '4px',
+                    background: 'rgba(99, 102, 241, 0.18)',
+                    color: '#a5b4fc',
+                    border: '1px solid rgba(99, 102, 241, 0.35)',
+                  }}
+                >
+                  CEBM {paper.cebmLevel}
                 </span>
               )}
             </div>
@@ -190,41 +264,103 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({ paper, isOpe
               <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#38bdf8', marginTop: '0.15rem', overflowWrap: 'anywhere' }}>
                 {paper.journal}
               </div>
+              {paper.pmid && (
+                <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+                  PMID: {paper.pmid}
+                </div>
+              )}
             </div>
 
-            {paper.url && (
-              <a
-                href={paper.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  background: '#6366f1',
-                  color: '#ffffff',
-                  padding: '0.55rem 0.95rem',
-                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                  borderRadius: '0.375rem',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.35rem',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <span>Consulta su PubMed / DOI</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                  <polyline points="15 3 21 3 21 9" />
-                  <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
-              </a>
-            )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+              {paper.url && (
+                <a
+                  href={paper.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    background: '#6366f1',
+                    color: '#ffffff',
+                    padding: '0.55rem 0.95rem',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    borderRadius: '0.375rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.35rem',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <span>Consulta su PubMed</span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    <polyline points="15 3 21 3 21 9" />
+                    <line x1="10" y1="14" x2="21" y2="3" />
+                  </svg>
+                </a>
+              )}
+
+              {doiHref && (
+                <a
+                  href={doiHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    color: '#38bdf8',
+                    padding: '0.55rem 0.95rem',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    borderRadius: '0.375rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.35rem',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <span>Apri DOI</span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    <polyline points="15 3 21 3 21 9" />
+                    <line x1="10" y1="14" x2="21" y2="3" />
+                  </svg>
+                </a>
+              )}
+            </div>
           </div>
 
+          {/* Distretti Muscolari Target */}
+          {hasMuscleTargets && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>
+                Distretti target:
+              </span>
+              {paper.muscleTargets?.map((target) => (
+                <span
+                  key={target}
+                  style={{
+                    fontSize: '0.72rem',
+                    padding: '0.2rem 0.55rem',
+                    borderRadius: '999px',
+                    background: '#1e293b',
+                    border: '1px solid #334155',
+                    color: '#cbd5e1',
+                  }}
+                >
+                  {target}
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* Abstract Completo */}
-          <div>
+          <div id={descriptionId}>
             <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#cbd5e1', margin: '0 0 0.5rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Abstract dello Studio
             </h4>
@@ -243,6 +379,51 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({ paper, isOpe
               {paper.abstract}
             </div>
           </div>
+
+          {/* Avviso Sola Lettura Tier 1 vs Sintesi Premium Tier 2+ */}
+          {isTier1 ? (
+            <div
+              role="note"
+              style={{
+                background: 'rgba(56, 189, 248, 0.08)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                borderRadius: '0.5rem',
+                padding: '0.85rem 1rem',
+                fontSize: '0.8rem',
+                color: '#cbd5e1',
+              }}
+            >
+              Modalita sola lettura (Tier 1) — Nessun download, modifica, scheda di sintesi premium o funzione AI/RAG.
+            </div>
+          ) : (
+            <>
+              {hasKeyFindings && (
+                <div>
+                  <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#38bdf8', margin: '0 0 0.45rem 0', textTransform: 'uppercase' }}>
+                    Risultati Chiave (Sintesi)
+                  </h4>
+                  <ul style={{ margin: 0, paddingLeft: '1.2rem', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.55 }}>
+                    {paper.keyFindings?.map((finding) => (
+                      <li key={finding}>{finding}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {hasPracticalTakeaways && (
+                <div>
+                  <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#34d399', margin: '0 0 0.45rem 0', textTransform: 'uppercase' }}>
+                    Applicazioni Pratiche
+                  </h4>
+                  <ul style={{ margin: 0, paddingLeft: '1.2rem', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.55 }}>
+                    {paper.practicalTakeaways?.map((takeaway) => (
+                      <li key={takeaway}>{takeaway}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>
