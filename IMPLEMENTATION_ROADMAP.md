@@ -554,7 +554,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Esclusiva Tier 3 (`silo2_club_bunker`). Zero emoji (solo icone SVG lineari). Unita SI obbligatorie (`ms`, `m`, `s`, `°`). Cablaggio immediato in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Stato `--` prima della calibrazione 4-punti; drag fluido split handle; snapshot con watermark forense. `py test_check.py` superato.
 
-### [ ] TASK-028: Team GPS/HRV Fusion, Dual-Role Weighting & Fallback Cold Start (FLOW-4C #16 - Tier 3)
+### [x] TASK-028: Team GPS/HRV Fusion, Dual-Role Weighting & Fallback Cold Start (FLOW-4C #16 - Tier 3)
 - **Dipendenze:** Richiede: `TASK-013`, `TASK-014`, `TASK-026` (rimossa falsa dipendenza da `TASK-027`).
 - **Descrizione & Obiettivo Funzionale:** Implementazione della dashboard di monitoraggio carico della rosa con elaborazione integrale server-side su Cloud Run `Engine 3` & `Engine 5` (`ADR-01` via `apiClient`):
   - *Fusione GPS/HRV Server-Side:* Coupling lagged (`24-72 h`) tra carico esterno GPS (distanza totale, HSR, accelerazioni da qualsiasi vendor) e carico interno `ln(rMSSD)` / Robust Z-Score (`POST /api/v1/team/z-score-microcycle`), senza mai scaricare serie storiche Art. 9 grezze dell'intera rosa nel browser;

@@ -16,4 +16,7 @@ export * from './LactateThresholdEstimator';
 export * from './OneToOneAnalysisShareModal';
 export * from './T7WearableSyncPanel';
 export * from './LiveCameraCorrectionView';
+export * from './ColdStartCohortBadge';
+export * from './DualRoleWeightingPanel';
+export * from './TeamLoadFusionView';
 export * from './video-biomechanics';

@@ -71,6 +71,7 @@ export interface UnifiedExportRequest {
   readonly userId?: string;
   readonly clubId?: string;
   readonly autoDownload?: boolean;
+  readonly preferCloudEngine5?: boolean;
 }
 
 /** Risultato normalizzato di una operazione di esportazione */
@@ -1195,6 +1196,9 @@ export class UnifiedExportService {
     const mimeType = EXPORT_MIME_TYPES[request.format];
 
     if (request.format === 'pdf') {
+      if (request.preferCloudEngine5) {
+        return this.exportCloudDossier(request, filename, mimeType);
+      }
       return this.exportStaticPdf(request, filename, mimeType);
     }
 

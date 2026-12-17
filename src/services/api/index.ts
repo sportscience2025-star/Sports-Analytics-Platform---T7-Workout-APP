@@ -25,4 +25,5 @@ export * from './video-biomechanics-client';
 export * from './elite-club-collab-client';
 export * from './anamnestic-periodization-client';
 export * from './team-microcycle-client';
+export * from './team-load-fusion-client';
 export * from './readiness-client';
