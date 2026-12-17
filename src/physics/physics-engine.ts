@@ -795,8 +795,8 @@ export function estimate1RM(
     STUDENT_T_TABLE_95[df] ?? (df > LARGE_DF_THRESHOLD ? Z_SCORE_95_LARGE_DF : 2.0 + 2.0 / df);
 
   const margin = Number.isFinite(tCrit * se1RM) ? tCrit * se1RM : 0;
-  const ci95Min = Math.max(0, est - margin);
-  const ci95Max = est + margin;
+  const ci95Min = Number.isFinite(est - margin) ? Math.max(0, est - margin) : est;
+  const ci95Max = Number.isFinite(est + margin) ? est + margin : est;
 
   return {
     value: est,
@@ -1185,14 +1185,17 @@ export function generateBryanMannVBTTable(
  */
 export interface AnalyzeLoadVelocityOptions {
   mvt?: number;
+  regressionModel?: 'auto_linear' | 'linear' | 'polynomial';
+  bodyMassKg?: number;
 }
 
 /**
- * Esegue in un'unica chiamata la selezione automatica della regressione e la stima del 1RM.
+ * Esegue in un'unica chiamata la selezione della regressione (auto, lineare o polinomiale),
+ * eventuale inclusione della massa corporea di sistema e la stima del 1RM.
  * Restituisce un oggetto VBTAnalysisResult unificato, conforme all'interfaccia condivisa.
  *
  * @param data - Array di punti { load, velocity }.
- * @param options - Opzioni di configurazione opzionali (mvt).
+ * @param options - Opzioni di configurazione opzionali (mvt, regressionModel, bodyMassKg).
  * @returns Risultato unificato VBTAnalysisResult o null se il test non è valido.
  */
 export function analyzeLoadVelocity(
@@ -1201,7 +1204,26 @@ export function analyzeLoadVelocity(
 ): VBTAnalysisResult | null {
   const mvt =
     typeof options.mvt === 'number' && Number.isFinite(options.mvt) ? options.mvt : DEFAULT_MVT;
-  const regression = autoSelectRegressionVBT(data);
+
+  const extraMassKg =
+    typeof options.bodyMassKg === 'number' && Number.isFinite(options.bodyMassKg) && options.bodyMassKg > 0
+      ? options.bodyMassKg
+      : 0;
+  const effectiveData =
+    extraMassKg > 0
+      ? data.map((pt) => ({ ...pt, load: pt.load + extraMassKg }))
+      : data;
+
+  let regression: HybridRegressionResult | null = null;
+  if (options.regressionModel === 'linear') {
+    regression = linearRegressionVBT(effectiveData);
+  } else if (options.regressionModel === 'polynomial') {
+    const quad = quadraticRegressionVBT(effectiveData);
+    regression = quad && quad.isPhysical ? quad : linearRegressionVBT(effectiveData);
+  } else {
+    regression = autoSelectRegressionVBT(effectiveData);
+  }
+
   if (!regression) return null;
 
   const rm1 = estimate1RM(regression, mvt);

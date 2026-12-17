@@ -35,7 +35,7 @@ export interface AggregatedLoadStep {
  */
 export function aggregateRepsByLoad(reps: RawRepetition[]): AggregatedLoadStep[] {
   const validReps = reps.filter(
-    (r) => !isNaN(r.load) && r.load > 0 && !isNaN(r.velocity) && r.velocity > 0
+    (r) => !isNaN(r.load) && r.load >= 0 && !isNaN(r.velocity) && r.velocity > 0
   );
 
   const groups = new Map<number, RawRepetition[]>();

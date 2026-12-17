@@ -517,7 +517,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Rifiuto sensori terzi in Tier 2 tramite handshake GATT server-side. Nessun salvataggio verso il Catalogo Esercizi. Cablaggio immediato in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Estrazione landmark in Worker, handshake T7 verificato, validazione payload lattato reale o warning esplicito HR proxy. `py test_check.py` superato.
 
-### [ ] TASK-026: Universal VBT & Profilo Forza-Velocità
+### [x] TASK-026: Universal VBT & Profilo Forza-Velocità
 - **Dipendenze:** Richiede: `TASK-002`, `TASK-010C`, `TASK-040` (rimossa falsa dipendenza da `TASK-025`).
 - **Descrizione & Obiettivo Funzionale:** Consolidamento del modulo VBT (Velocity Based Training) e PAP in Data Analisi conforme ad `ADR-01`:
   - *Parser Universale Disomogeneo:* Estensione e consolidamento di `src/parser/` (CSV/Excel `ArrayBuffer` via `exceljs` senza scartare `loadVal <= 0`): upload manuale CSV/XLSX ed encoder T7 in Tier 2; encoder terzi (Vitruve, GymAware, Beast, Speed4Lifts, pedane di forza) gated a **Tier 3**;

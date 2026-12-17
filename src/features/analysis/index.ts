@@ -6,6 +6,7 @@
 export * from './AnalysisView';
 export * from './ManualInputForm';
 export * from './VbtCharts';
+export * from './ForceVelocityProfiler';
 export * from './BryanMannZonesTable';
 export * from './useVbtAnalysis';
 export * from './TrigonometricAngleEngine';

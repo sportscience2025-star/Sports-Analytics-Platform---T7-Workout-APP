@@ -149,7 +149,11 @@ export class LocalSimulationAdapter implements T7EngineAdapter {
   ): Promise<EngineApiResponse<VbtAnalysisResponse>> {
     const startedAtMs = nowMs();
     const mutablePoints = [...request.points];
-    const result = analyzeLoadVelocity(mutablePoints, { mvt: request.mvt });
+    const result = analyzeLoadVelocity(mutablePoints, {
+      mvt: request.mvt,
+      regressionModel: request.regressionModel,
+      bodyMassKg: request.bodyMassKg,
+    });
 
     if (!result) {
       return buildLocalResponse<VbtAnalysisResponse>(

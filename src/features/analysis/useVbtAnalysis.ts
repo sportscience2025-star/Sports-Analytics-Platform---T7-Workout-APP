@@ -1,19 +1,23 @@
 /**
  * src/features/analysis/useVbtAnalysis.ts
- * Custom hook per il cruscotto VBT & Profilo F-V connesso ad API Gateway (`useEngineApi`),
- * `AthleteContext` e streaming telemetria BLE (`useBle`).
+ * Custom hook Thin-Client per il cruscotto VBT & Profilo F-V connesso ad API Gateway (`useEngineApi`),
+ * parser universale (`src/parser/`), `AthleteContext`, gating Tier 2 vs Tier 3 e telemetria BLE (`useBle`).
  *
  * Conforme ad ADR-01 (Thin Client), ADR-03 (Unita SI), Regola 01 (zero any, zero emoji),
  * Regola 02 (costanti in MAIUSCOLO, JSDoc) e Regola 03 (zero placeholder 'Mario Rossi').
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import ExcelJS from 'exceljs';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import { useBle } from '../../hooks/useBle';
 import { useEngineApi } from '../../services/api/useEngineApi';
-import { parseMeasurementFile } from '../../parser';
+import {
+  isThirdPartyEncoderSource,
+  parseMeasurementBuffer,
+  parseMeasurementFile,
+  type MeasurementFileResult,
+} from '../../parser';
 import type { EngineExecutionSource, VbtAnalysisResponse } from '../../services/api/contracts';
 import type { Athlete } from '../../types/athlete';
 import type {
@@ -23,19 +27,23 @@ import type {
   Watts,
 } from '../../types/physics';
 import type { LinearTransducerRepetition } from '../../types/device';
+import type { TierLevel } from '../../types/tier';
 
 // ============================================================================
-// COSTANTI BIOMECCANICHE E PRESET VBT (REGOLA 02)
+// COSTANTI BIOMECCANICHE, GATING & PRESET VBT (REGOLA 02)
 // ============================================================================
 
 export const GRAVITY_MPS2 = 9.81;
-export const DEFAULT_MVT_SQUAT = 0.30;
+export const DEFAULT_MVT_VELOCITY_MPS = 0.30;
+export const IQR_MULTIPLIER = 1.5;
+export const DEFAULT_MVT_SQUAT = DEFAULT_MVT_VELOCITY_MPS;
 export const DEFAULT_MVT_BENCH = 0.15;
 export const MIN_POINTS_OLS = 2;
 export const CONFIDENCE_T_95 = 2.447;
+export const ERR_THIRD_PARTY_ENCODER_TIER3_ONLY = 'ERR_THIRD_PARTY_ENCODER_TIER3_ONLY';
 
 const DEFAULT_FALLBACK_ATHLETE_NAME = 'Atleta Attivo';
-const MIN_LOAD_KG = 1;
+const MIN_LOAD_KG = 0;
 const MAX_LOAD_KG = 500;
 const MIN_VELOCITY_MPS = 0.05;
 const MAX_VELOCITY_MPS = 3.5;
@@ -48,54 +56,30 @@ const GENERIC_PARSER_ATHLETE = 'Atleta';
 const UNKNOWN_PARSER_LABEL = 'Sconosciuto';
 
 /**
- * Estrae una rappresentazione testuale pulita da una cella ExcelJS senza usare `any`.
+ * Verifica se il file/strumento rilevato e autorizzato per il piano attivo:
+ * - Tier 1: bloccato
+ * - Tier 2: ammessi solo caricamenti manuali generici CSV/XLSX ed encoder proprietari T7
+ * - Tier 3: accesso universale (Vitruve, GymAware, Beast, Speed4Lifts, pedane di forza, ecc.)
  *
- * @param cellValue - Valore tipizzato della cella ExcelJS
- * @returns Stringa pronta per serializzazione tabellare
+ * @param tier - Livello di abbonamento attivo
+ * @param fileName - Nome del file importato
+ * @param instrumentLabel - Etichetta dello strumento rilevato
+ * @param headers - Intestazioni del dataset importato
+ * @returns true se l'ingestione e consentita nel piano attivo
  */
-function formatExcelCellValue(cellValue: ExcelJS.CellValue): string {
-  if (cellValue === null || cellValue === undefined) {
-    return '';
+export function isThirdPartyEncoderAllowed(
+  tier: TierLevel,
+  fileName: string,
+  instrumentLabel: string,
+  headers: readonly string[] = []
+): boolean {
+  if (tier === 'tier1') {
+    return false;
   }
-  if (typeof cellValue === 'number' || typeof cellValue === 'string' || typeof cellValue === 'boolean') {
-    return String(cellValue).trim();
+  if (tier === 'tier3') {
+    return true;
   }
-  if (cellValue instanceof Date) {
-    return cellValue.toISOString();
-  }
-  if (typeof cellValue === 'object') {
-    if ('result' in cellValue && cellValue.result !== undefined && cellValue.result !== null) {
-      return String(cellValue.result).trim();
-    }
-    if ('richText' in cellValue && Array.isArray(cellValue.richText)) {
-      return cellValue.richText.map((part) => part.text).join('').trim();
-    }
-    if ('text' in cellValue && typeof cellValue.text === 'string') {
-      return cellValue.text.trim();
-    }
-  }
-  return '';
-}
-
-/**
- * Serializza un foglio ExcelJS in stringa TSV compatibile con `parseMeasurementFile`.
- *
- * @param worksheet - Primo foglio di lavoro Excel carico in memoria
- * @returns Testo delimitato da tabulazioni (TSV)
- */
-function serializeWorksheetToTsv(worksheet: ExcelJS.Worksheet): string {
-  const lines: string[] = [];
-  worksheet.eachRow((row) => {
-    const cells: string[] = [];
-    const colCount = row.cellCount;
-    for (let colIdx = 1; colIdx <= colCount; colIdx++) {
-      cells.push(formatExcelCellValue(row.getCell(colIdx).value).replace(/[\t\r\n]+/g, ' '));
-    }
-    if (cells.some((c) => c.length > 0)) {
-      lines.push(cells.join('\t'));
-    }
-  });
-  return lines.join('\n');
+  return !isThirdPartyEncoderSource(fileName, instrumentLabel, headers);
 }
 
 /**
@@ -103,7 +87,7 @@ function serializeWorksheetToTsv(worksheet: ExcelJS.Worksheet): string {
  * leggendo le prime due colonne come Carico (kg) e Velocita (m/s).
  *
  * @param text - Testo delimitato CSV/TSV grezzo
- * @returns Lista di punti Carico-Velocita entro i limiti fisiologici VBT
+ * @returns Lista di punti Carico-Velocita entro i limiti fisiologici VBT (include load >= 0)
  */
 function parseHeaderlessLoadVelocityFallback(text: string): LoadVelocityPoint[] {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
@@ -123,7 +107,7 @@ function parseHeaderlessLoadVelocityFallback(text: string): LoadVelocityPoint[] 
     if (
       !Number.isNaN(loadVal) &&
       !Number.isNaN(velocityVal) &&
-      loadVal > 0 &&
+      loadVal >= MIN_LOAD_KG &&
       loadVal <= MAX_LOAD_KG &&
       velocityVal > MIN_VELOCITY_MPS &&
       velocityVal <= MAX_VELOCITY_MPS
@@ -140,7 +124,7 @@ export interface VbtExercisePreset {
 }
 
 export const EXERCISE_PRESETS: VbtExercisePreset[] = [
-  { name: 'Squat', defaultMvt: 0.30 },
+  { name: 'Squat', defaultMvt: DEFAULT_MVT_VELOCITY_MPS },
   { name: 'Panca Piana', defaultMvt: 0.15 },
   { name: 'Stacco da Terra', defaultMvt: 0.15 },
   { name: 'Hip Thrust', defaultMvt: 0.25 },
@@ -156,6 +140,13 @@ export const DEMO_VBT_POINTS: LoadVelocityPoint[] = [
 ];
 
 export interface VbtCalculatedResults {
+  modelType: 'linear' | 'quadratic';
+  coefficients?: {
+    c2: number;
+    c1: number;
+    c0: number;
+  };
+  outlierCount: number;
   oneRM: {
     value: number;
     ci95Min: number;
@@ -195,6 +186,9 @@ export interface UseVbtAnalysisReturn {
   stepMvt: (delta: number) => void;
   regressionModel: 'auto_linear' | 'linear' | 'polynomial';
   setRegressionModel: (model: 'auto_linear' | 'linear' | 'polynomial') => void;
+  includeBodyMass: boolean;
+  setIncludeBodyMass: (val: boolean) => void;
+  detectedInstrumentLabel: string | null;
   points: LoadVelocityPoint[];
   addPoint: (point: LoadVelocityPoint) => void;
   updatePoint: (index: number, field: 'load' | 'velocity', value: number) => void;
@@ -233,7 +227,7 @@ function roundWithFactor(value: number, factor: number): number {
 
 /**
  * Converte la risposta `VbtAnalysisResponse` del gateway API nel modello `VbtCalculatedResults`
- * consumato dai componenti grafici `VbtCharts` e `BryanMannZonesTable`.
+ * consumato dai componenti grafici `ForceVelocityProfiler` e `BryanMannZonesTable`.
  *
  * @param response - Risposta normalizzata restituita da `useEngineApi().analyzeVbt`
  * @returns Oggetto `VbtCalculatedResults` oppure null se punti insufficienti
@@ -252,6 +246,9 @@ function mapApiResponseToVbtResults(
   const sfvPercent = Math.round(res.regression.sfvp ?? 0);
 
   return {
+    modelType: res.modelType,
+    coefficients: res.regression.coefficients,
+    outlierCount: res.outlierCount ?? res.regression.outlierCount ?? 0,
     oneRM: {
       value: oneRMVal,
       ci95Min: roundWithFactor(res.rm1.ci95Min, DECIMAL_1_FACTOR),
@@ -285,14 +282,14 @@ function mapApiResponseToVbtResults(
 }
 
 /**
- * Custom Hook per la modellazione VBT e curva Carico-Velocita via API Gateway,
- * con sincronizzazione su `AthleteContext` e sottoscrizione live alla telemetria BLE.
+ * Custom Hook Thin-Client per la modellazione VBT e curva Carico-Velocita via API Gateway,
+ * con sincronizzazione su `AthleteContext`, gating encoder Tier 2/3 e telemetria BLE live.
  *
  * @returns Stato completo VBT, telemetria BLE live e azioni CRUD sui punti sperimentali
  */
 export function useVbtAnalysis(): UseVbtAnalysisReturn {
   const { selectedAthlete, athleteFullName } = useAthleteContext();
-  const { dataSilo } = useTier();
+  const { tier, dataSilo } = useTier();
   const {
     isVbtConnected,
     isSimulatorActive,
@@ -308,10 +305,12 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
 
   const [athleteName, setAthleteName] = useState<string>(resolvedAthleteName);
   const [exerciseName, setExerciseNameState] = useState<string>('Squat');
-  const [mvt, setMvt] = useState<number>(DEFAULT_MVT_SQUAT);
+  const [mvt, setMvt] = useState<number>(DEFAULT_MVT_VELOCITY_MPS);
   const [regressionModel, setRegressionModel] = useState<'auto_linear' | 'linear' | 'polynomial'>(
     'auto_linear'
   );
+  const [includeBodyMass, setIncludeBodyMass] = useState<boolean>(false);
+  const [detectedInstrumentLabel, setDetectedInstrumentLabel] = useState<string | null>(null);
   const [points, setPoints] = useState<LoadVelocityPoint[]>(DEMO_VBT_POINTS);
   const [results, setResults] = useState<VbtCalculatedResults | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
@@ -388,7 +387,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
 
   // Esegue la modellazione biomeccanica esclusivamente attraverso l'API Gateway (ADR-01)
   useEffect(() => {
-    const valid = points.filter((p) => p.load > 0 && p.velocity > 0);
+    const valid = points.filter((p) => Number.isFinite(p.load) && p.load >= MIN_LOAD_KG && p.velocity > 0);
     if (valid.length < MIN_POINTS_OLS) {
       setResults(null);
       setAnalysisError(null);
@@ -400,12 +399,22 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     setIsAnalyzing(true);
     setAnalysisError(null);
 
+    const effectiveBodyMassKg =
+      includeBodyMass &&
+      typeof selectedAthlete?.currentWeightKg === 'number' &&
+      Number.isFinite(selectedAthlete.currentWeightKg) &&
+      selectedAthlete.currentWeightKg > 0
+        ? selectedAthlete.currentWeightKg
+        : undefined;
+
     const runAnalysis = async (): Promise<void> => {
       try {
         const response = await analyzeVbt({
           athleteId: selectedAthlete?.id,
           exerciseName,
           mvt,
+          regressionModel,
+          bodyMassKg: effectiveBodyMassKg,
           points: valid,
           siloPartition: dataSilo,
         });
@@ -431,7 +440,17 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     return () => {
       cancelled = true;
     };
-  }, [points, mvt, exerciseName, selectedAthlete?.id, dataSilo, analyzeVbt]);
+  }, [
+    points,
+    mvt,
+    regressionModel,
+    includeBodyMass,
+    selectedAthlete?.currentWeightKg,
+    exerciseName,
+    selectedAthlete?.id,
+    dataSilo,
+    analyzeVbt,
+  ]);
 
   const setExerciseName = useCallback((newEx: string) => {
     setExerciseNameState(newEx);
@@ -449,7 +468,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
   }, []);
 
   const addPoint = useCallback((point: LoadVelocityPoint) => {
-    if (point.load > 0 && point.velocity > 0) {
+    if (Number.isFinite(point.load) && point.load >= MIN_LOAD_KG && point.velocity > 0) {
       setPoints((prev) => [...prev, point]);
     }
   }, []);
@@ -477,7 +496,8 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
   }, []);
 
   /**
-   * Effettua l'ingestione e il parsing di file Excel (.xlsx/.xls) o CSV/TSV/TXT da encoder/pedane.
+   * Effettua l'ingestione e il parsing unificato di file Excel (.xlsx/.xls) o CSV/TSV/TXT
+   * delegando interamente a `src/parser/` e applicando il gating encoder Tier 2 vs Tier 3.
    *
    * @param file - File caricato dall'utente
    * @returns Oggetto con esito e messaggio di notifica
@@ -486,39 +506,47 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     async (file: File): Promise<{ success: boolean; message: string; count?: number }> => {
       try {
         const fileNameLower = file.name.toLowerCase();
-        let delimitedText = '';
+        let parsedResult: MeasurementFileResult;
+        let fallbackRawText = '';
 
         if (fileNameLower.endsWith('.xlsx') || fileNameLower.endsWith('.xls')) {
           const buffer = await file.arrayBuffer();
-          const workbook = new ExcelJS.Workbook();
-          await workbook.xlsx.load(buffer);
-          const worksheet = workbook.worksheets[0];
-          if (!worksheet) {
-            return { success: false, message: 'Nessun foglio di lavoro trovato nel file Excel.' };
-          }
-          delimitedText = serializeWorksheetToTsv(worksheet);
+          parsedResult = await parseMeasurementBuffer(buffer, file.name);
         } else {
-          delimitedText = await file.text();
+          fallbackRawText = await file.text();
+          if (!fallbackRawText.trim()) {
+            return { success: false, message: 'File vuoto o privo di righe dati.' };
+          }
+          parsedResult = parseMeasurementFile(fallbackRawText, file.name);
         }
 
-        if (!delimitedText.trim()) {
-          return { success: false, message: 'File vuoto o privo di righe dati.' };
+        if (
+          !isThirdPartyEncoderAllowed(
+            tier,
+            file.name,
+            parsedResult.instrument.label,
+            parsedResult.headers
+          )
+        ) {
+          return {
+            success: false,
+            message: `${ERR_THIRD_PARTY_ENCODER_TIER3_ONLY}: in Tier 2 Pro sono consentiti solo upload manuali CSV/XLSX ed encoder proprietari T7. L'importazione diretta da "${parsedResult.instrument.label}" richiede Tier 3 Elite.`,
+          };
         }
 
-        const parsedResult = parseMeasurementFile(delimitedText, file.name);
         let extractedPoints = parsedResult.points.filter(
           (pt) =>
             Number.isFinite(pt.load) &&
             Number.isFinite(pt.velocity) &&
-            pt.load > 0 &&
+            pt.load >= MIN_LOAD_KG &&
             pt.load <= MAX_LOAD_KG &&
             pt.velocity > MIN_VELOCITY_MPS &&
             pt.velocity <= MAX_VELOCITY_MPS
         );
 
-        // Ripiega sul parser senza intestazione per file a 2 colonne numeriche pure
-        if (extractedPoints.length < MIN_POINTS_OLS) {
-          extractedPoints = parseHeaderlessLoadVelocityFallback(delimitedText);
+        // Ripiega sul parser senza intestazione per file testuali a 2 colonne numeriche pure
+        if (extractedPoints.length < MIN_POINTS_OLS && fallbackRawText.trim()) {
+          extractedPoints = parseHeaderlessLoadVelocityFallback(fallbackRawText);
         }
 
         if (extractedPoints.length < MIN_POINTS_OLS) {
@@ -530,6 +558,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
         }
 
         extractedPoints.sort((a, b) => a.load - b.load);
+        setDetectedInstrumentLabel(parsedResult.instrument.label);
         setPoints(extractedPoints);
 
         const resolvedExLower = parsedResult.exerciseName.toLowerCase();
@@ -564,7 +593,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
 
         return {
           success: true,
-          message: `Acquisiti con successo ${extractedPoints.length} punti Carico-Velocita da "${file.name}".`,
+          message: `Acquisiti con successo ${extractedPoints.length} punti Carico-Velocita da "${file.name}" (${parsedResult.instrument.label}).`,
           count: extractedPoints.length,
         };
       } catch (err) {
@@ -574,7 +603,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
         };
       }
     },
-    [setExerciseName]
+    [setExerciseName, tier]
   );
 
   return {
@@ -588,6 +617,9 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     stepMvt,
     regressionModel,
     setRegressionModel,
+    includeBodyMass,
+    setIncludeBodyMass,
+    detectedInstrumentLabel,
     points,
     addPoint,
     updatePoint,

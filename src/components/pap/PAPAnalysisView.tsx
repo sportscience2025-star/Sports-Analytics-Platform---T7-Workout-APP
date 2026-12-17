@@ -40,6 +40,11 @@ export const PAPAnalysisView: React.FC = () => {
 
     potentiationResult,
     twoSampleTTest,
+    pairedTTest,
+    singleJumpMdc,
+    testMode,
+    setTestMode,
+    canUsePairedTest,
 
     loadPresetResponder,
     loadPresetFatigue
@@ -561,17 +566,89 @@ export const PAPAnalysisView: React.FC = () => {
               {potentiationResult.cohenD !== undefined && (
                 <div>
                   <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Cohen&apos;s d:</span>
-                  <strong style={{ display: 'block', fontSize: '0.85rem', color: '#a78bfa' }}>
+                  <strong style={{ display: 'block', fontSize: '0.85rem', color: '#a78bfa', fontVariantNumeric: 'tabular-nums' }}>
                     {potentiationResult.cohenD.toFixed(2)} ({potentiationResult.effectSize})
                   </strong>
                 </div>
               )}
+              <div>
+                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Soglia MDC 95%:</span>
+                <strong style={{ display: 'block', fontSize: '0.85rem', color: singleJumpMdc.isRealChange ? '#34d399' : '#fbbf24', fontVariantNumeric: 'tabular-nums' }}>
+                  {singleJumpMdc.mdcPercent.toFixed(1)}% · {singleJumpMdc.classification}
+                </strong>
+              </div>
             </div>
 
-            <div style={{ fontSize: '0.75rem', color: '#cbd5e1', marginTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '0.4rem' }}>
-              Significativita t-test: p = {twoSampleTTest.pValue.toFixed(4)}{' '}
-              {twoSampleTTest.isSignificant ? '(Significativo p < 0.05)' : '(Non significativo)'}
+            {/* Selettore Modalita t-Student Appaiato vs Due Campioni */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                marginTop: '0.6rem',
+                borderTop: '1px solid rgba(255,255,255,0.1)',
+                paddingTop: '0.5rem',
+              }}
+            >
+              <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={!canUsePairedTest}
+                  onClick={() => setTestMode('paired')}
+                  style={{
+                    minHeight: '32px',
+                    padding: '0.2rem 0.6rem',
+                    borderRadius: '0.35rem',
+                    border: '1px solid rgba(255,255,255,0.14)',
+                    background: testMode === 'paired' && canUsePairedTest ? '#6366f1' : '#0f172a',
+                    color: !canUsePairedTest ? '#64748b' : '#f8fafc',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    cursor: canUsePairedTest ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  t-Student Appaiato
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTestMode('two_sample')}
+                  style={{
+                    minHeight: '32px',
+                    padding: '0.2rem 0.6rem',
+                    borderRadius: '0.35rem',
+                    border: '1px solid rgba(255,255,255,0.14)',
+                    background: testMode === 'two_sample' || !canUsePairedTest ? '#6366f1' : '#0f172a',
+                    color: '#f8fafc',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  t-Student Due Campioni
+                </button>
+              </div>
+
+              <div style={{ fontSize: '0.75rem', color: '#cbd5e1', fontVariantNumeric: 'tabular-nums' }}>
+                {testMode === 'paired' && canUsePairedTest ? (
+                  <>
+                    t-test appaiato: p = {Number.isFinite(pairedTTest.pValue) ? pairedTTest.pValue.toFixed(4) : '1.0000'}{' '}
+                    {pairedTTest.isSignificant ? '(Significativo p < 0.05)' : '(Non significativo)'}
+                  </>
+                ) : (
+                  <>
+                    t-test 2 campioni: p = {Number.isFinite(twoSampleTTest.pValue) ? twoSampleTTest.pValue.toFixed(4) : '1.0000'}{' '}
+                    {twoSampleTTest.isSignificant ? '(Significativo p < 0.05)' : '(Non significativo)'}
+                  </>
+                )}
+              </div>
             </div>
+            {!canUsePairedTest ? (
+              <p style={{ margin: '0.35rem 0 0', fontSize: '0.7rem', color: '#94a3b8' }}>
+                Nota: il t-test appaiato richiede lo stesso numero di salti Baseline e Post (almeno 2 coppie).
+              </p>
+            ) : null}
           </div>
         </section>
       </div>

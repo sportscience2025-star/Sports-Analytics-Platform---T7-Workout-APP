@@ -11,6 +11,61 @@ import { normalizeExercise } from './exercise-dict';
 import { resolveAthleteName } from './athlete-resolver';
 import { type RawRepetition } from './load-aggregator';
 
+const FORMULA_INJECTION_REGEX = /^(?:[=@]|[+-](?!\s*\d+(?:[.,]\d+)?$))/;
+const EXCEL_SAFE_ESCAPE_PREFIX = "'";
+
+/**
+ * Neutralizza possibili formule malevole (CSV/Excel Formula Injection) su celle non numeriche.
+ * Preserva numeri firmati standard (es. `-10`, `+12.5`) per il successivo filtraggio metrologico.
+ *
+ * @param raw - Valore testuale grezzo della cella
+ * @returns Testo sanitizzato sicuro contro esecuzione di formule
+ */
+export function sanitizeSpreadsheetCell(raw: string): string {
+  const cleaned = raw.replace(/[\t\r\n]+/g, ' ').trim();
+  if (!cleaned) {
+    return '';
+  }
+  if (FORMULA_INJECTION_REGEX.test(cleaned)) {
+    return `${EXCEL_SAFE_ESCAPE_PREFIX}${cleaned}`;
+  }
+  return cleaned;
+}
+
+/**
+ * Estrae una rappresentazione testuale pulita da una cella ExcelJS senza usare `any`.
+ *
+ * @param cellValue - Valore tipizzato della cella ExcelJS
+ * @returns Stringa sanitizzata pronta per serializzazione tabellare
+ */
+function formatExcelCellValue(cellValue: unknown): string {
+  if (cellValue === null || cellValue === undefined) {
+    return '';
+  }
+  if (typeof cellValue === 'number' || typeof cellValue === 'string' || typeof cellValue === 'boolean') {
+    return sanitizeSpreadsheetCell(String(cellValue));
+  }
+  if (cellValue instanceof Date) {
+    return cellValue.toISOString();
+  }
+  if (typeof cellValue === 'object') {
+    const obj = cellValue as Record<string, unknown>;
+    if ('result' in obj && obj.result !== undefined && obj.result !== null) {
+      return sanitizeSpreadsheetCell(String(obj.result));
+    }
+    if ('richText' in obj && Array.isArray(obj.richText)) {
+      const joined = obj.richText
+        .map((part) => (part && typeof part === 'object' && 'text' in part ? String((part as { text?: unknown }).text ?? '') : ''))
+        .join('');
+      return sanitizeSpreadsheetCell(joined);
+    }
+    if ('text' in obj && typeof obj.text === 'string') {
+      return sanitizeSpreadsheetCell(obj.text);
+    }
+  }
+  return '';
+}
+
 export interface ParsedFileDataset {
   athleteName: string;
   exerciseName: string;
@@ -159,7 +214,7 @@ export function readDelimitedText(content: string, fileName: string = ''): Parse
     const loadVal = parseFloat(loadStr.replace(',', '.'));
     const velVal = parseFloat(velStr.replace(',', '.'));
 
-    if (!isNaN(loadVal) && loadVal > 0 && !isNaN(velVal) && velVal > 0) {
+    if (!isNaN(loadVal) && loadVal >= 0 && !isNaN(velVal) && velVal > 0) {
       const peakVelStr = headerMap.peakVelocityIndex >= 0 ? row[headerMap.peakVelocityIndex] : '';
       const powerStr = headerMap.powerIndex >= 0 ? row[headerMap.powerIndex] : '';
       const setStr = headerMap.setsIndex >= 0 ? row[headerMap.setsIndex] : '';
@@ -191,4 +246,41 @@ export function readDelimitedText(content: string, fileName: string = ''): Parse
     records,
     rawRowsCount: lines.length,
   };
+}
+
+/**
+ * Legge un file binario Excel (.xlsx/.xls) tramite import dinamico di `exceljs`
+ * (mantenendo leggero il bundle iniziale Thin Client) e restituisce un `ParsedFileDataset`.
+ *
+ * @param buffer - Buffer binario ArrayBuffer del foglio Excel
+ * @param fileName - Nome file originale per deduzione esercizio/atleta
+ * @returns Promise risolta con `ParsedFileDataset`
+ */
+export async function readExcelWorkbookBuffer(
+  buffer: ArrayBuffer,
+  fileName: string = ''
+): Promise<ParsedFileDataset> {
+  const ExcelJSModule = await import('exceljs');
+  const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) {
+    return readDelimitedText('', fileName);
+  }
+
+  const lines: string[] = [];
+  worksheet.eachRow((row) => {
+    const cells: string[] = [];
+    const colCount = row.cellCount;
+    for (let colIdx = 1; colIdx <= colCount; colIdx += 1) {
+      cells.push(formatExcelCellValue(row.getCell(colIdx).value));
+    }
+    if (cells.some((c) => c.length > 0)) {
+      lines.push(cells.join('\t'));
+    }
+  });
+
+  return readDelimitedText(lines.join('\n'), fileName);
 }

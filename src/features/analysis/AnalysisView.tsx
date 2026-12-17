@@ -12,7 +12,7 @@ import React, { useState } from 'react';
 import { useVbtAnalysis } from './useVbtAnalysis';
 import { useTier } from '../../hooks/useTier';
 import { ManualInputForm } from './ManualInputForm';
-import { VbtCharts } from './VbtCharts';
+import { ForceVelocityProfiler } from './ForceVelocityProfiler';
 import { BryanMannZonesTable } from './BryanMannZonesTable';
 import { DeterministGoniometerView } from './DeterministGoniometerView';
 import { LiveCameraCorrectionView } from './LiveCameraCorrectionView';
@@ -40,6 +40,9 @@ export const AnalysisView: React.FC = () => {
     setMvt,
     regressionModel,
     setRegressionModel,
+    includeBodyMass,
+    setIncludeBodyMass,
+    detectedInstrumentLabel,
     points,
     addPoint,
     removePoint,
@@ -50,6 +53,7 @@ export const AnalysisView: React.FC = () => {
     isValid,
     isAnalyzing,
     analysisError,
+    executionSource,
     bleConnected,
     bleSimulatorActive,
     bleStatusLabel,
@@ -382,7 +386,45 @@ export const AnalysisView: React.FC = () => {
                         {points.length} punti sperimentali
                       </p>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                      {detectedInstrumentLabel ? (
+                        <span
+                          style={{
+                            background: 'rgba(56, 189, 248, 0.12)',
+                            color: '#38bdf8',
+                            border: '1px solid rgba(56, 189, 248, 0.3)',
+                            padding: '0.25rem 0.65rem',
+                            borderRadius: '999px',
+                            fontSize: '0.73rem',
+                            fontWeight: 600,
+                          }}
+                        >
+                          {detectedInstrumentLabel}
+                        </span>
+                      ) : null}
+                      <label
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.4rem',
+                          fontSize: '0.76rem',
+                          color: '#cbd5e1',
+                          background: 'rgba(255, 255, 255, 0.04)',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          borderRadius: '999px',
+                          padding: '0.25rem 0.65rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={includeBodyMass}
+                          onChange={(event) => setIncludeBodyMass(event.target.checked)}
+                        />
+                        <span>
+                          {`Massa corporea (${selectedAthlete?.currentWeightKg ?? '--'} kg)`}
+                        </span>
+                      </label>
                       <span
                         style={{
                           background: 'rgba(99, 102, 241, 0.15)',
@@ -490,8 +532,13 @@ export const AnalysisView: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Grafici Interattivi Chart.js */}
-                      <VbtCharts points={points} results={results} mvt={mvt} />
+                      {/* Grafici Interattivi Chart.js (Lineare OLS / Polinomiale 2° Grado) */}
+                      <ForceVelocityProfiler
+                        points={points}
+                        results={results}
+                        mvt={mvt}
+                        executionSource={executionSource}
+                      />
 
                       {/* Tabella Bryan Mann & Slider Sbilanciamento */}
                       <BryanMannZonesTable results={results} />

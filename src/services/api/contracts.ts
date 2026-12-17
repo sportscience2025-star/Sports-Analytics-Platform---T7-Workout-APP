@@ -106,6 +106,8 @@ export interface VbtAnalysisRequest {
   readonly exerciseId?: string;
   readonly exerciseName?: string;
   readonly mvt?: number;
+  readonly regressionModel?: 'auto_linear' | 'linear' | 'polynomial';
+  readonly bodyMassKg?: number;
   readonly points: readonly LoadVelocityPoint[];
   readonly progressionWeeks?: number;
   readonly siloPartition?: DataSiloPartition;

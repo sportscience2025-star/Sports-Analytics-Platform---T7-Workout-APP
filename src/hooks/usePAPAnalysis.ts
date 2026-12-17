@@ -12,17 +12,25 @@ import { useState, useMemo, useCallback } from 'react';
 import { CM_PER_METER, MS_PER_SECOND } from '../types/physics';
 import type {
   NeuromuscularProfileResult,
+  PairedTTestResult,
   PotentiationResponse,
+  SingleJumpEvaluation,
   TwoSampleTTestResult
 } from '../types/pap';
 import {
   computeNeuromuscularProfile,
   computeRelativePowerWkg,
   calculatePotentiationResponse,
+  calculatePairedTTest,
   calculateTwoSampleTTest,
-  calculateHedgesG
+  calculateHedgesG,
+  evaluateSingleJumpMDC
 } from '../physics/pap-stats-engine';
 import { calculateRSISi } from '../physics/physics-engine';
+
+const MIN_PAIRED_SAMPLES = 2;
+
+export type PapTTestMode = 'two_sample' | 'paired';
 
 export interface UsePAPAnalysisReturn {
   // Input profilazione basale
@@ -53,6 +61,11 @@ export interface UsePAPAnalysisReturn {
 
   potentiationResult: PotentiationResponse;
   twoSampleTTest: TwoSampleTTestResult;
+  pairedTTest: PairedTTestResult;
+  singleJumpMdc: SingleJumpEvaluation;
+  testMode: PapTTestMode;
+  setTestMode: (mode: PapTTestMode) => void;
+  canUsePairedTest: boolean;
 
   // Preset rapidi
   loadPresetResponder: () => void;
@@ -72,9 +85,10 @@ export function usePAPAnalysis(): UsePAPAnalysisReturn {
   const [bodyMassKg, setBodyMassKg] = useState<number>(75.0);
   const [contactTimeMs, setContactTimeMs] = useState<number>(210);
 
-  // Misure serie PAP pre/post
+  // Misure serie PAP pre/post e modalita test inferenziale
   const [baselineJumps, setBaselineJumps] = useState<number[]>([38.5, 39.0, 38.7]);
   const [postJumps, setPostJumps] = useState<number[]>([41.5, 42.0, 41.8]);
+  const [testMode, setTestMode] = useState<PapTTestMode>('paired');
 
   // Calcolo Profilo Neuromuscolare (EUR, deficit, transfer braccia)
   const neuromuscularProfile = useMemo<NeuromuscularProfileResult>(() => {
@@ -121,10 +135,24 @@ export function usePAPAnalysis(): UsePAPAnalysisReturn {
     });
   }, [meanBaseline, meanPost, baselineJumps, postJumps]);
 
-  // Statistica inferenziale t-test
+  const canUsePairedTest = useMemo<boolean>(() => {
+    const validPre = baselineJumps.filter((v) => Number.isFinite(v) && v > 0);
+    const validPost = postJumps.filter((v) => Number.isFinite(v) && v > 0);
+    return validPre.length >= MIN_PAIRED_SAMPLES && validPre.length === validPost.length;
+  }, [baselineJumps, postJumps]);
+
+  // Statistica inferenziale t-test (due campioni indipendenti e appaiato) + MDC 95%
   const twoSampleTTest = useMemo<TwoSampleTTestResult>(() => {
     return calculateTwoSampleTTest(baselineJumps, postJumps);
   }, [baselineJumps, postJumps]);
+
+  const pairedTTest = useMemo<PairedTTestResult>(() => {
+    return calculatePairedTTest(baselineJumps, postJumps);
+  }, [baselineJumps, postJumps]);
+
+  const singleJumpMdc = useMemo<SingleJumpEvaluation>(() => {
+    return evaluateSingleJumpMDC('CMJ', meanBaseline, meanPost);
+  }, [meanBaseline, meanPost]);
 
   // Operazioni su vettori PAP
   const addBaselineJump = useCallback((h: number) => {
@@ -195,6 +223,11 @@ export function usePAPAnalysis(): UsePAPAnalysisReturn {
 
     potentiationResult,
     twoSampleTTest,
+    pairedTTest,
+    singleJumpMdc,
+    testMode,
+    setTestMode,
+    canUsePairedTest,
 
     loadPresetResponder,
     loadPresetFatigue
