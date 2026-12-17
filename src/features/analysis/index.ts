@@ -19,4 +19,8 @@ export * from './LiveCameraCorrectionView';
 export * from './ColdStartCohortBadge';
 export * from './DualRoleWeightingPanel';
 export * from './TeamLoadFusionView';
+export * from './CrossModuleBaselineBridge';
+export * from './ClubVaultExerciseSaver';
+export * from './ConflictAlertBanner';
+export * from './RoleBasedRagProxyPanel';
 export * from './video-biomechanics';

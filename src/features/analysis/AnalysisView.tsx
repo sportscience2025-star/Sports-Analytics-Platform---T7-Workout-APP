@@ -17,12 +17,20 @@ import { BryanMannZonesTable } from './BryanMannZonesTable';
 import { DeterministGoniometerView } from './DeterministGoniometerView';
 import { LiveCameraCorrectionView } from './LiveCameraCorrectionView';
 import { TeamLoadFusionView } from './TeamLoadFusionView';
+import { RoleBasedRagProxyPanel } from './RoleBasedRagProxyPanel';
 import { SprintGaitCockpitView } from './video-biomechanics';
 import { PAPAnalysisView } from '../../components/pap/PAPAnalysisView';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { FeatureGate } from '../../components/common/FeatureGate';
 
-type AnalysisSubTab = 'goniometer' | 'live_camera' | 'kinepose' | 'team_fusion' | 'vbt' | 'pap';
+type AnalysisSubTab =
+  | 'goniometer'
+  | 'live_camera'
+  | 'kinepose'
+  | 'team_fusion'
+  | 'rag_enclave'
+  | 'vbt'
+  | 'pap';
 
 /**
  * View principale del modulo Data Analisi VBT, Biomeccanica e PAP.
@@ -254,6 +262,25 @@ export const AnalysisView: React.FC = () => {
               <button
                 type="button"
                 role="tab"
+                aria-selected={activeSubTab === 'rag_enclave'}
+                onClick={() => setActiveSubTab('rag_enclave')}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.45rem 1rem',
+                  borderRadius: '0.45rem',
+                  border: 'none',
+                  background: activeSubTab === 'rag_enclave' ? '#38bdf8' : 'transparent',
+                  color: activeSubTab === 'rag_enclave' ? '#0b0e14' : '#cbd5e1',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                RAG Privato &amp; Bridge (Tier 3)
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={activeSubTab === 'vbt'}
                 onClick={() => setActiveSubTab('vbt')}
                 style={{
@@ -322,6 +349,8 @@ export const AnalysisView: React.FC = () => {
             <SprintGaitCockpitView />
           ) : activeSubTab === 'team_fusion' ? (
             <TeamLoadFusionView />
+          ) : activeSubTab === 'rag_enclave' ? (
+            <RoleBasedRagProxyPanel />
           ) : activeSubTab === 'pap' ? (
             <PAPAnalysisView />
           ) : (

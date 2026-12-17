@@ -26,4 +26,5 @@ export * from './elite-club-collab-client';
 export * from './anamnestic-periodization-client';
 export * from './team-microcycle-client';
 export * from './team-load-fusion-client';
+export * from './role-based-rag-client';
 export * from './readiness-client';

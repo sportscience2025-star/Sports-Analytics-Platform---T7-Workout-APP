@@ -571,7 +571,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Salvataggio su `silo2_club_bunker`. Calcoli e aggregati rosa protetti server-side (`ADR-01` / GDPR Art. 9). Nessun `.pptx` generato in RAM browser iOS. Cablaggio immediato in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Verifica somma pesi `= 1.0` senza `NaN`, fallback 3 livelli ed export `.xlsx` sbloccato. `py test_check.py` superato.
 
-### [ ] TASK-029: Cross-Module Baseline Bridge & Private Role-Based RAG (FLOW-4C #16 - Tier 3)
+### [x] TASK-029: Cross-Module Baseline Bridge & Private Role-Based RAG (FLOW-4C #16 - Tier 3)
 - **Dipendenze:** Richiede: `TASK-023`, `TASK-028`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione del ponte bidirezionale che collega Data Analisi, Programmazione (#15) e Catalogo (#14) con architettura server-side `RLS-Before-LLM`:
   - *Cross-Module Baseline Bridge:* Aggiornamento controllato della baseline stagionale server-side (separato dalla readiness acuta, filtrato da outlier MAD/IQR);
