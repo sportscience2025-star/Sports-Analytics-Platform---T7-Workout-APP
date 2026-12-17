@@ -21,6 +21,7 @@ export * from './communications-client';
 export * from './pro-video-client';
 export * from './pro-analysis-client';
 export * from './elite-video-fea-client';
+export * from './video-biomechanics-client';
 export * from './elite-club-collab-client';
 export * from './anamnestic-periodization-client';
 export * from './team-microcycle-client';

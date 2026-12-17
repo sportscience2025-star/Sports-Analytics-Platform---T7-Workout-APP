@@ -16,11 +16,12 @@ import { ForceVelocityProfiler } from './ForceVelocityProfiler';
 import { BryanMannZonesTable } from './BryanMannZonesTable';
 import { DeterministGoniometerView } from './DeterministGoniometerView';
 import { LiveCameraCorrectionView } from './LiveCameraCorrectionView';
+import { SprintGaitCockpitView } from './video-biomechanics';
 import { PAPAnalysisView } from '../../components/pap/PAPAnalysisView';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { FeatureGate } from '../../components/common/FeatureGate';
 
-type AnalysisSubTab = 'goniometer' | 'live_camera' | 'vbt' | 'pap';
+type AnalysisSubTab = 'goniometer' | 'live_camera' | 'kinepose' | 'vbt' | 'pap';
 
 /**
  * View principale del modulo Data Analisi VBT, Biomeccanica e PAP.
@@ -214,6 +215,25 @@ export const AnalysisView: React.FC = () => {
               <button
                 type="button"
                 role="tab"
+                aria-selected={activeSubTab === 'kinepose'}
+                onClick={() => setActiveSubTab('kinepose')}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.45rem 1rem',
+                  borderRadius: '0.45rem',
+                  border: 'none',
+                  background: activeSubTab === 'kinepose' ? '#fbbf24' : 'transparent',
+                  color: activeSubTab === 'kinepose' ? '#0b0e14' : '#cbd5e1',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Kinepose Gait (Tier 3)
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={activeSubTab === 'vbt'}
                 onClick={() => setActiveSubTab('vbt')}
                 style={{
@@ -278,6 +298,8 @@ export const AnalysisView: React.FC = () => {
             <DeterministGoniometerView />
           ) : activeSubTab === 'live_camera' ? (
             <LiveCameraCorrectionView />
+          ) : activeSubTab === 'kinepose' ? (
+            <SprintGaitCockpitView />
           ) : activeSubTab === 'pap' ? (
             <PAPAnalysisView />
           ) : (

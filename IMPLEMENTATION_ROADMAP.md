@@ -533,7 +533,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Calcoli OLS, Samozino F-V e 1RM protetti al 100% server-side (`ADR-01` / `depcruise` `0` violazioni). Cablaggio immediato in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Rispetto test case matematici in `api-contracts-spec.json`; zero `NaN` con `n = 3`; gating encoder Tier 2/3 verificato. `py test_check.py` superato.
 
-### [ ] TASK-027: Kinepose Kinematic Viewport & Sprint Gait Cockpit (FLOW-4C #16 - Tier 3)
+### [x] TASK-027: Kinepose Kinematic Viewport & Sprint Gait Cockpit (FLOW-4C #16 - Tier 3)
 - **Dipendenze:** Richiede: `TASK-024`, `TASK-010D`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione della suite cinematica Kinepose-grade completa per club d'élite:
   - **Split-Screen Kinematic Viewport (`VIDEO | STICKMAN`):** basato su `VideoTimelineCanvas` (`TASK-010D`), layout 16:9 GPU-composited (`clip-path: inset`) con handle centrale dorato draggabile (`#fbbf24`), sincronizzato via `requestVideoFrameCallback` in slow-motion `0.25x/0.5x` con il gemello cinematico vettoriale da payload server GPU;
