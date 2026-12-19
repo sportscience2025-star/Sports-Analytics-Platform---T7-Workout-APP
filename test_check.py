@@ -10,9 +10,10 @@ Verifica conformita al 100% React 18 + TypeScript Strict:
 6. Configurazione tsconfig.test.json (extends ./tsconfig.json, include src/**/* e tests/**/*.ts)
 7. Integrita index.html (mount puro React #root, zero script tag legacy js/)
 8. Configurazione Service Worker sw.js (cache versioning t7-workout-v...)
-9. Controllo tipi applicativo: npm run typecheck (tsc --noEmit)
-10. Controllo tipi test suite: npm run typecheck:tests (tsc -p tsconfig.test.json --noEmit)
-11..N. Esecuzione dinamica di tutti i test in tests/*.test.ts tramite tsx locale (npx --no-install tsx)
+9. Conformita testi e linguaggio UI (Regola 11) su src/**/*.tsx
+10. Controllo tipi applicativo: npm run typecheck (tsc --noEmit)
+11. Controllo tipi test suite: npm run typecheck:tests (tsc -p tsconfig.test.json --noEmit)
+12..N. Esecuzione dinamica di tutti i test in tests/*.test.ts tramite tsx locale (npx --no-install tsx)
 """
 
 import glob
@@ -22,6 +23,7 @@ import re
 import subprocess
 import sys
 from typing import Optional
+from urllib.parse import unquote
 
 # ============================================================================
 # COSTANTI DI CONFIGURAZIONE E SOGLIE DI INTEGRITA DATI
@@ -34,7 +36,96 @@ TARGET_CLINICAL_KNEE_EXERCISES = 32
 TARGET_TOTAL_EXERCISES = 328
 TARGET_CLINICAL_CONDITIONS = 119
 TARGET_SCIENTIFIC_SOURCES = 322
-STATIC_VALIDATION_STEPS = 10
+STATIC_VALIDATION_STEPS = 11
+
+STRICT_RULE_11_ALL_FILES = True
+STRICT_RULE_11_PREFIXES = ("src/features/readiness/",)
+RULE_11_DIAGNOSTIC_SAMPLE_LIMIT = 20
+RULE_11_SNIPPET_MAX_LEN = 100
+
+RULE_11_UI_ATTRIBUTES = frozenset({
+    "title",
+    "placeholder",
+    "aria-label",
+    "label",
+    "shortLabel",
+    "description",
+    "actionLabel",
+})
+
+JSX_PRECEDING_KEYWORDS = frozenset({
+    "return",
+    "yield",
+    "await",
+    "throw",
+    "case",
+    "default",
+    "else",
+    "do",
+    "in",
+    "of",
+    "typeof",
+    "void",
+    "delete",
+    "new",
+    "export",
+})
+
+RULE_11_PROHIBITED_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    (
+        "internal_architecture",
+        "Termini architetturali interni",
+        re.compile(
+            r"(?i:\b(?:silo[123]_[a-z0-9_]*|Silo\s*[123]|Partizion[ei]|TASK-\d+|ADR-\d+|FLOW-[A-Z0-9-]+|tier[123]|"
+            r"Bunker|KMS|Vault|Engine\s*[1-6]|Tier\s+[123]|pgvector|RLS-Before(?:-LLM)?|"
+            r"ASR\s*Whisper|Cloud\s+Run|RBAC|FIDO2|WORM|Regola\s*\d+)\b|VECTOR\(\d+\))",
+        ),
+    ),
+    (
+        "ai_jargon_names",
+        "Nomi vietati 'da AI'",
+        re.compile(
+            r"\b(?:Workout\s+Cockpit|Cockpit|Control\s+Room|Command\s+Center)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "placeholders",
+        "Segnaposto provvisori",
+        re.compile(
+            r"(?i:\b(?:in\s+arrivo|Atleta\s+Esempio|Lorem\s+ipsum)\b)|\b(?:TODO|FIXME|TBD)\b",
+        ),
+    ),
+    (
+        "unaccented_italian",
+        "Parole italiane senza accento",
+        re.compile(
+            r"\b(?:Velocita|Modalita|Qualita|Attivita|Funzionalita|Intensita|Disponibilita|Conformita|"
+            r"Responsabilita|Identita|Priorita|Operativita|Integrita|Perche|Piu|"
+            r"Stabilita|Mobilita|Affidabilita|Validita|Confidenzialita|Capacita|Elasticita|Rigidita|"
+            r"Flessibilita|Quantita|Realta|Societa|Unita|Verita|Espanol|Francais|"
+            r"non\s+e|e\s+vincolat[ao]|e\s+disponibil[ei]|e\s+riservat[ao]|e\s+espost[ao])\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "dropped_apostrophe",
+        "Apostrofo mancante in italiano",
+        re.compile(
+            r"\b(?:[lLdD]\s+(?:enclave|upload|interrogazione|esito|atleta|analisi|accoppiamento|errore|esercizio|allenamento)|"
+            r"dell\s+(?:LLM|atleta|app|analisi|utente))\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "raw_technical_ids",
+        "ID tecnici grezzi o UUID esposti",
+        re.compile(
+            r"\b(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ath_\d+|ex_\d+|sess_[a-z0-9_]+)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
 
 BASE_EXERCISE_CATEGORY_FILES = (
     "chest.ts",
@@ -540,6 +631,1076 @@ def run_checked_command(cmd: list[str], env: dict[str, str], failure_message: st
         fail(failure_message)
 
 
+def _read_quoted_literal(content: str, start_idx: int, start_line: int) -> tuple[str, int, int]:
+    """
+    Legge una stringa letterale delimitata da apici singoli o doppi a partire da start_idx.
+    Input: content (testo sorgente), start_idx (indice dell'apice di apertura), start_line (riga corrente).
+    Output: tupla (valore decodificato, indice successivo alla chiusura, riga aggiornata).
+    """
+    quote_char = content[start_idx]
+    length = len(content)
+    cursor = start_idx + 1
+    cur_line = start_line
+    chars: list[str] = []
+
+    while cursor < length:
+        ch = content[cursor]
+        if ch == "\\":
+            if cursor + 1 < length:
+                nxt = content[cursor + 1]
+                if nxt == "\n":
+                    cur_line += 1
+                chars.append(nxt)
+                cursor += 2
+                continue
+            break
+        if ch == "\n":
+            cur_line += 1
+        if ch == quote_char:
+            return "".join(chars), cursor + 1, cur_line
+        chars.append(ch)
+        cursor += 1
+
+    return "".join(chars), cursor, cur_line
+
+
+def _read_static_template_literal(
+    content: str,
+    start_idx: int,
+    start_line: int,
+) -> tuple[Optional[str], int, int]:
+    """
+    Legge un template literal statico (privo di interpolazioni '${...}') a partire da start_idx.
+    Input: content (testo sorgente), start_idx (indice del backtick iniziale), start_line (riga corrente).
+    Output: tupla (testo oppure None se dinamico, indice successivo, riga aggiornata).
+    """
+    length = len(content)
+    cursor = start_idx + 1
+    cur_line = start_line
+    chars: list[str] = []
+
+    while cursor < length:
+        ch = content[cursor]
+        if ch == "\\":
+            if cursor + 1 < length:
+                nxt = content[cursor + 1]
+                if nxt == "\n":
+                    cur_line += 1
+                chars.append(nxt)
+                cursor += 2
+                continue
+            break
+        if ch == "\n":
+            cur_line += 1
+        if ch == "$" and cursor + 1 < length and content[cursor + 1] == "{":
+            return None, start_idx + 1, start_line
+        if ch == "`":
+            return "".join(chars), cursor + 1, cur_line
+        chars.append(ch)
+        cursor += 1
+
+    return None, start_idx + 1, start_line
+
+
+def _find_matching_brace_end(content: str, open_brace_idx: int, start_line: int) -> tuple[int, int]:
+    """
+    Individua l'indice della parentesi graffa '}' corrispondente a quella aperta in open_brace_idx,
+    ignorando commenti, stringhe, template literal (${...}) e regex literal.
+    Input: content (testo sorgente), open_brace_idx (indice '{'), start_line (riga di apertura).
+    Output: tupla (indice della '}' di chiusura o len(content), riga corrispondente).
+    """
+    length = len(content)
+    cursor = open_brace_idx + 1
+    cur_line = start_line
+    state = "CODE"
+    stack: list[str] = ["{"]
+    last_token = "START"
+    last_word = ""
+    in_regex_class = False
+
+    while cursor < length:
+        ch = content[cursor]
+
+        if state == "LINE_COMMENT":
+            if ch == "\n":
+                cur_line += 1
+                state = "CODE"
+            cursor += 1
+            continue
+
+        if state == "BLOCK_COMMENT":
+            if ch == "\n":
+                cur_line += 1
+                cursor += 1
+                continue
+            if ch == "*" and cursor + 1 < length and content[cursor + 1] == "/":
+                state = "CODE"
+                cursor += 2
+                continue
+            cursor += 1
+            continue
+
+        if state in ("SINGLE_QUOTE", "DOUBLE_QUOTE"):
+            quote_char = "'" if state == "SINGLE_QUOTE" else '"'
+            if ch == "\\":
+                if cursor + 1 < length and content[cursor + 1] == "\n":
+                    cur_line += 1
+                cursor += 2
+                continue
+            if ch == "\n":
+                cur_line += 1
+            if ch == quote_char:
+                state = "CODE"
+                last_token = "VALUE"
+                last_word = ""
+            cursor += 1
+            continue
+
+        if state == "TEMPLATE":
+            if ch == "\\":
+                if cursor + 1 < length and content[cursor + 1] == "\n":
+                    cur_line += 1
+                cursor += 2
+                continue
+            if ch == "\n":
+                cur_line += 1
+                cursor += 1
+                continue
+            if ch == "$" and cursor + 1 < length and content[cursor + 1] == "{":
+                stack.append("${")
+                state = "CODE"
+                last_token = "REGEX_OP"
+                last_word = ""
+                cursor += 2
+                continue
+            if ch == "`":
+                if stack and stack[-1] == "`":
+                    stack.pop()
+                state = "CODE"
+                last_token = "VALUE"
+                last_word = ""
+                cursor += 1
+                continue
+            cursor += 1
+            continue
+
+        if state == "REGEX":
+            if ch == "\\":
+                cursor += 2
+                continue
+            if ch in ("\n", "\r"):
+                state = "CODE"
+                continue
+            if ch == "[" and not in_regex_class:
+                in_regex_class = True
+            elif ch == "]" and in_regex_class:
+                in_regex_class = False
+            elif ch == "/" and not in_regex_class:
+                cursor += 1
+                while cursor < length and content[cursor].isalpha():
+                    cursor += 1
+                state = "CODE"
+                last_token = "VALUE"
+                last_word = ""
+                continue
+            cursor += 1
+            continue
+
+        if ch == "\n":
+            cur_line += 1
+            cursor += 1
+            continue
+        if ch.isspace():
+            cursor += 1
+            continue
+        if ch == "/" and cursor + 1 < length and content[cursor + 1] == "/":
+            state = "LINE_COMMENT"
+            cursor += 2
+            continue
+        if ch == "/" and cursor + 1 < length and content[cursor + 1] == "*":
+            state = "BLOCK_COMMENT"
+            cursor += 2
+            continue
+        if ch == "/":
+            can_regex = (
+                last_token in ("START", "REGEX_OP")
+                or (last_token == "WORD" and last_word in JS_REGEX_PRECEDING_KEYWORDS)
+            )
+            if can_regex and has_closing_regex_slash_on_line(content, cursor):
+                state = "REGEX"
+                in_regex_class = False
+                cursor += 1
+                continue
+            last_token = "DIV_OP"
+            last_word = ""
+            cursor += 1
+            continue
+        if ch in ("'", '"'):
+            state = "SINGLE_QUOTE" if ch == "'" else "DOUBLE_QUOTE"
+            cursor += 1
+            continue
+        if ch == "`":
+            stack.append("`")
+            state = "TEMPLATE"
+            cursor += 1
+            continue
+        if ch == "{":
+            stack.append("{")
+            last_token = "REGEX_OP"
+            last_word = ""
+            cursor += 1
+            continue
+        if ch == "}":
+            if stack:
+                top_tok = stack.pop()
+                if not stack:
+                    return cursor, cur_line
+                if top_tok == "${":
+                    state = "TEMPLATE"
+                    last_token = "VALUE"
+                    last_word = ""
+                    cursor += 1
+                    continue
+            last_token = "CLOSE_BRACE"
+            last_word = ""
+            cursor += 1
+            continue
+        if ch.isalnum() or ch in ("_", "$"):
+            w_start = cursor
+            while cursor < length and (content[cursor].isalnum() or content[cursor] in ("_", "$")):
+                cursor += 1
+            word = content[w_start:cursor]
+            if last_token == "DOT":
+                last_token = "VALUE"
+                last_word = ""
+            elif word[0].isalpha() or word[0] in ("_", "$"):
+                last_token = "WORD"
+                last_word = word
+            else:
+                last_token = "VALUE"
+                last_word = ""
+            continue
+        if ch == ".":
+            last_token = "DOT"
+            last_word = ""
+            cursor += 1
+            continue
+        if ch in REGEX_PRECEDING_OPERATOR_CHARS or ch == "!":
+            last_token = "REGEX_OP"
+        elif ch in (")", "]"):
+            last_token = "CLOSE_DELIM"
+        else:
+            last_token = "OTHER_OP"
+        last_word = ""
+        cursor += 1
+
+    return length, cur_line
+
+
+def _looks_like_jsx_open_tag(content: str, lt_idx: int) -> bool:
+    """
+    Verifica euristicamente se '<' in posizione lt_idx apre un tag/fragment JSX anziche un generic TS.
+    Input: content (testo sorgente), lt_idx (indice del carattere '<').
+    Output: True se sintatticamente compatibile con un tag JSX di apertura, False altrimenti.
+    """
+    length = len(content)
+    if lt_idx + 1 >= length:
+        return False
+    nxt = content[lt_idx + 1]
+    if nxt == ">":
+        return True
+    if not (nxt.isalpha() or nxt in ("_", "$")):
+        return False
+
+    cursor = lt_idx + 1
+    while cursor < length and (content[cursor].isalnum() or content[cursor] in ("_", "$", ".")):
+        cursor += 1
+
+    ws_cur = cursor
+    while ws_cur < length and content[ws_cur].isspace():
+        ws_cur += 1
+    if ws_cur >= length:
+        return False
+
+    # Esclude parametri generici TS come <T,>, <T = Default> o <T extends Base>
+    if content[ws_cur] in (",", "="):
+        return False
+    if content.startswith("extends", ws_cur) and (
+        ws_cur + 7 >= length or not (content[ws_cur + 7].isalnum() or content[ws_cur + 7] == "_")
+    ):
+        return False
+    return True
+
+
+SVG_TEXT_TAG_RE = re.compile(r"<text\b[^>]*>([^<]+)</text>", re.IGNORECASE)
+SVG_DATA_URL_PREFIX_RE = re.compile(r"data:image/svg\+xml[^,]*,(.*)$", re.IGNORECASE | re.DOTALL)
+
+
+def extract_svg_poster_texts(content: str) -> list[tuple[int, str, str]]:
+    """
+    Estrae i testi visibili dentro tag SVG `<text>...</text>` presenti in letterali stringa
+    o template literal statici (inclusi data URL `data:image/svg+xml` URL-encoded), ignorando commenti.
+    Input: content (sorgente .tsx completo).
+    Output: lista di tuple (riga, tipo_origine, testo).
+    """
+    results: list[tuple[int, str, str]] = []
+    length = len(content)
+    idx = 0
+    line = 1
+    last_token = "START"
+    last_word = ""
+
+    def inspect_literal(val: str, lit_line: int) -> None:
+        lower_val = val.lower()
+        if "data:image/svg+xml" in lower_val:
+            data_match = SVG_DATA_URL_PREFIX_RE.search(val)
+            if data_match is not None:
+                decoded = unquote(data_match.group(1))
+                for t_match in SVG_TEXT_TAG_RE.finditer(decoded):
+                    inner = t_match.group(1).strip()
+                    if inner:
+                        results.append((lit_line, "svg_poster_text", inner))
+            return
+        if "<text" in lower_val and "</text>" in lower_val:
+            for t_match in SVG_TEXT_TAG_RE.finditer(val):
+                inner = t_match.group(1).strip()
+                if inner:
+                    exact_line = lit_line + val[:t_match.start()].count("\n")
+                    results.append((exact_line, "svg_poster_text", inner))
+
+    while idx < length:
+        ch = content[idx]
+        if ch == "\n":
+            line += 1
+            idx += 1
+            continue
+        if ch.isspace():
+            idx += 1
+            continue
+        if ch == "/" and idx + 1 < length and content[idx + 1] == "/":
+            while idx < length and content[idx] != "\n":
+                idx += 1
+            continue
+        if ch == "/" and idx + 1 < length and content[idx + 1] == "*":
+            idx += 2
+            while idx < length and not (
+                content[idx] == "*" and idx + 1 < length and content[idx + 1] == "/"
+            ):
+                if content[idx] == "\n":
+                    line += 1
+                idx += 1
+            idx = min(idx + 2, length)
+            continue
+        if ch == "/":
+            can_regex = (
+                last_token in ("START", "REGEX_OP")
+                or (last_token == "WORD" and last_word in JS_REGEX_PRECEDING_KEYWORDS)
+            )
+            if can_regex and has_closing_regex_slash_on_line(content, idx):
+                idx += 1
+                in_cc = False
+                while idx < length:
+                    c2 = content[idx]
+                    if c2 in ("\n", "\r"):
+                        break
+                    if c2 == "\\":
+                        idx += 2
+                        continue
+                    if c2 == "[" and not in_cc:
+                        in_cc = True
+                    elif c2 == "]" and in_cc:
+                        in_cc = False
+                    elif c2 == "/" and not in_cc:
+                        idx += 1
+                        while idx < length and content[idx].isalpha():
+                            idx += 1
+                        break
+                    idx += 1
+                last_token = "VALUE"
+                last_word = ""
+                continue
+            last_token = "DIV_OP"
+            last_word = ""
+            idx += 1
+            continue
+        if ch in ("'", '"'):
+            val, next_idx, next_line = _read_quoted_literal(content, idx, line)
+            inspect_literal(val, line)
+            idx, line = next_idx, next_line
+            last_token = "VALUE"
+            last_word = ""
+            continue
+        if ch == "`":
+            val, next_idx, next_line = _read_static_template_literal(content, idx, line)
+            if val is not None:
+                inspect_literal(val, line)
+                idx, line = next_idx, next_line
+                last_token = "VALUE"
+                last_word = ""
+                continue
+            idx += 1
+            last_token = "REGEX_OP"
+            last_word = ""
+            continue
+        if ch.isalpha() or ch in ("_", "$"):
+            w_start = idx
+            while idx < length and (content[idx].isalnum() or content[idx] in ("_", "$")):
+                idx += 1
+            word = content[w_start:idx]
+            if last_token == "DOT":
+                last_token = "VALUE"
+                last_word = ""
+            else:
+                last_token = "WORD"
+                last_word = word
+            continue
+        if ch == ".":
+            last_token = "DOT"
+            last_word = ""
+            idx += 1
+            continue
+        if ch in REGEX_PRECEDING_OPERATOR_CHARS or ch == "!":
+            last_token = "REGEX_OP"
+        else:
+            last_token = "OTHER_OP"
+        last_word = ""
+        idx += 1
+
+    return results
+
+
+def extract_tsx_ui_texts(
+    content: str,
+    start_mode: str = "CODE",
+) -> list[tuple[int, str, str]]:
+    """
+    Estrae da un file .tsx esclusivamente testi visibili all'utente:
+    1) nodi testo JSX (>testo<) fuori da commenti (//, /*...*/, {/*...*/}) e blocchi <style>;
+    2) stringhe letterali statiche in attributi/proprieta UI (RULE_11_UI_ATTRIBUTES);
+    3) rami testuali statici di operatori ternari JSX ({cond ? '...' : '...'}).
+    Input: content (contenuto testuale del file .tsx), start_mode ('CODE' oppure 'JSX_EXPR').
+    Output: lista di tuple (numero_riga_iniziale, tipo_origine, testo).
+    """
+    results: list[tuple[int, str, str]] = []
+    length = len(content)
+    idx = 0
+    line = 1
+    mode_stack: list[dict[str, object]] = [
+        {
+            "type": start_mode,
+            "braces": 0,
+            "ternary_depth": 0,
+            "last_token": "START",
+            "last_word": "",
+        }
+    ]
+
+    def try_extract_object_prop(prop_name: str, colon_search_idx: int, cur_line: int) -> Optional[tuple[int, int]]:
+        if prop_name not in RULE_11_UI_ATTRIBUTES:
+            return None
+        ws = colon_search_idx
+        ws_line = cur_line
+        while ws < length and content[ws].isspace():
+            if content[ws] == "\n":
+                ws_line += 1
+            ws += 1
+        if ws >= length or content[ws] != ":":
+            return None
+
+        ws2 = ws + 1
+        ws2_line = ws_line
+        while ws2 < length and content[ws2].isspace():
+            if content[ws2] == "\n":
+                ws2_line += 1
+            ws2 += 1
+        if ws2 >= length:
+            return None
+
+        if content[ws2] in ("'", '"'):
+            val, after_s, after_l = _read_quoted_literal(content, ws2, ws2_line)
+            if val.strip():
+                results.append((ws2_line, f"prop:{prop_name}", val))
+            return after_s, after_l
+        if content[ws2] == "`":
+            val, after_t, after_l = _read_static_template_literal(content, ws2, ws2_line)
+            if val is not None and val.strip():
+                results.append((ws2_line, f"prop:{prop_name}", val))
+                return after_t, after_l
+        return None
+
+    def parse_jsx_open_tag(lt_idx: int, lt_line: int) -> bool:
+        nonlocal idx, line
+        cursor = lt_idx + 1
+        cur_line = lt_line
+
+        if cursor < length and content[cursor] == ">":
+            idx = cursor + 1
+            line = cur_line
+            mode_stack.append({"type": "JSX_TEXT", "tag": ""})
+            return True
+
+        tag_start = cursor
+        while cursor < length and (content[cursor].isalnum() or content[cursor] in ("_", "$", ".")):
+            cursor += 1
+        tag_name = content[tag_start:cursor]
+
+        while cursor < length:
+            ch = content[cursor]
+            if ch == "\n":
+                cur_line += 1
+                cursor += 1
+                continue
+            if ch.isspace():
+                cursor += 1
+                continue
+            if ch == "/" and cursor + 1 < length and content[cursor + 1] == "/":
+                while cursor < length and content[cursor] != "\n":
+                    cursor += 1
+                continue
+            if ch == "/" and cursor + 1 < length and content[cursor + 1] == "*":
+                cursor += 2
+                while cursor < length and not (
+                    content[cursor] == "*" and cursor + 1 < length and content[cursor + 1] == "/"
+                ):
+                    if content[cursor] == "\n":
+                        cur_line += 1
+                    cursor += 1
+                cursor = min(cursor + 2, length)
+                continue
+            if ch == "/" and cursor + 1 < length and content[cursor + 1] == ">":
+                idx = cursor + 2
+                line = cur_line
+                return True
+            if ch == ">":
+                idx = cursor + 1
+                line = cur_line
+                if tag_name.lower() == "style":
+                    end_style = re.search(r"</style\s*>", content[idx:], re.IGNORECASE)
+                    if end_style is not None:
+                        skipped = content[idx:idx + end_style.end()]
+                        line += skipped.count("\n")
+                        idx += end_style.end()
+                    return True
+                mode_stack.append({"type": "JSX_TEXT", "tag": tag_name})
+                return True
+
+            if ch.isalpha() or ch in ("_", "$"):
+                attr_start = cursor
+                while cursor < length and (content[cursor].isalnum() or content[cursor] in ("_", "-", "$")):
+                    cursor += 1
+                attr_name = content[attr_start:cursor]
+                while cursor < length and content[cursor].isspace():
+                    if content[cursor] == "\n":
+                        cur_line += 1
+                    cursor += 1
+
+                if cursor < length and content[cursor] == "=":
+                    cursor += 1
+                    while cursor < length and content[cursor].isspace():
+                        if content[cursor] == "\n":
+                            cur_line += 1
+                        cursor += 1
+
+                    if cursor < length and content[cursor] in ("'", '"'):
+                        val_line = cur_line
+                        val, cursor, cur_line = _read_quoted_literal(content, cursor, cur_line)
+                        if attr_name in RULE_11_UI_ATTRIBUTES and val.strip():
+                            results.append((val_line, f"attr:{attr_name}", val))
+                        continue
+
+                    if cursor < length and content[cursor] == "{":
+                        inner = cursor + 1
+                        inner_line = cur_line
+                        while inner < length and content[inner].isspace():
+                            if content[inner] == "\n":
+                                inner_line += 1
+                            inner += 1
+
+                        extracted_static = False
+                        if inner < length and content[inner] in ("'", '"'):
+                            val_line = inner_line
+                            val, after_str, after_line = _read_quoted_literal(content, inner, inner_line)
+                            ws, ws_line = after_str, after_line
+                            while ws < length and content[ws].isspace():
+                                if content[ws] == "\n":
+                                    ws_line += 1
+                                ws += 1
+                            if ws < length and content[ws] == "}":
+                                if attr_name in RULE_11_UI_ATTRIBUTES and val.strip():
+                                    results.append((val_line, f"attr:{attr_name}", val))
+                                cursor = ws + 1
+                                cur_line = ws_line
+                                extracted_static = True
+                        elif inner < length and content[inner] == "`":
+                            val_line = inner_line
+                            val, after_tpl, after_line = _read_static_template_literal(content, inner, inner_line)
+                            if val is not None:
+                                ws, ws_line = after_tpl, after_line
+                                while ws < length and content[ws].isspace():
+                                    if content[ws] == "\n":
+                                        ws_line += 1
+                                    ws += 1
+                                if ws < length and content[ws] == "}":
+                                    if attr_name in RULE_11_UI_ATTRIBUTES and val.strip():
+                                        results.append((val_line, f"attr:{attr_name}", val))
+                                    cursor = ws + 1
+                                    cur_line = ws_line
+                                    extracted_static = True
+
+                        if not extracted_static:
+                            sub_start = cursor + 1
+                            sub_start_line = cur_line
+                            end_brace, end_line = _find_matching_brace_end(content, cursor, cur_line)
+                            sub_mode = "JSX_EXPR" if attr_name in RULE_11_UI_ATTRIBUTES else "CODE"
+                            for r_line, r_kind, r_txt in extract_tsx_ui_texts(
+                                content[sub_start:end_brace],
+                                start_mode=sub_mode,
+                            ):
+                                results.append((sub_start_line + r_line - 1, r_kind, r_txt))
+                            cursor = min(end_brace + 1, length)
+                            cur_line = end_line
+                        continue
+                continue
+
+            if ch == "{":
+                sub_start = cursor + 1
+                sub_start_line = cur_line
+                end_brace, end_line = _find_matching_brace_end(content, cursor, cur_line)
+                for r_line, r_kind, r_txt in extract_tsx_ui_texts(content[sub_start:end_brace]):
+                    results.append((sub_start_line + r_line - 1, r_kind, r_txt))
+                cursor = min(end_brace + 1, length)
+                cur_line = end_line
+                continue
+
+            return False
+
+        return False
+
+    while idx < length:
+        top = mode_stack[-1]
+        if top["type"] == "JSX_TEXT":
+            text_start = idx
+            text_line = line
+            while idx < length and content[idx] not in ("<", "{"):
+                if content[idx] == "\n":
+                    line += 1
+                idx += 1
+            chunk = content[text_start:idx]
+            if chunk.strip():
+                results.append((text_line, "jsx_text", chunk))
+            if idx >= length:
+                break
+
+            ch = content[idx]
+            if ch == "{":
+                if content.startswith("{/*", idx):
+                    end_comment = content.find("*/}", idx + 3)
+                    if end_comment == -1:
+                        line += content[idx:].count("\n")
+                        idx = length
+                    else:
+                        line += content[idx:end_comment + 3].count("\n")
+                        idx = end_comment + 3
+                    continue
+                mode_stack.append(
+                    {
+                        "type": "JSX_EXPR",
+                        "braces": 0,
+                        "ternary_depth": 0,
+                        "last_token": "START",
+                        "last_word": "",
+                    }
+                )
+                idx += 1
+                continue
+
+            if ch == "<":
+                if idx + 1 < length and content[idx + 1] == "/":
+                    end_gt = content.find(">", idx + 2)
+                    if end_gt == -1:
+                        break
+                    line += content[idx:end_gt + 1].count("\n")
+                    idx = end_gt + 1
+                    mode_stack.pop()
+                    continue
+                if not parse_jsx_open_tag(idx, line):
+                    idx += 1
+                continue
+
+        else:
+            ch = content[idx]
+            if ch == "\n":
+                line += 1
+                idx += 1
+                continue
+            if ch.isspace():
+                idx += 1
+                continue
+            if ch == "/" and idx + 1 < length and content[idx + 1] == "/":
+                while idx < length and content[idx] != "\n":
+                    idx += 1
+                continue
+            if ch == "/" and idx + 1 < length and content[idx + 1] == "*":
+                idx += 2
+                while idx < length and not (
+                    content[idx] == "*" and idx + 1 < length and content[idx + 1] == "/"
+                ):
+                    if content[idx] == "\n":
+                        line += 1
+                    idx += 1
+                idx = min(idx + 2, length)
+                continue
+            if ch == "/":
+                can_regex = (
+                    top["last_token"] in ("START", "REGEX_OP")
+                    or (top["last_token"] == "WORD" and top["last_word"] in JS_REGEX_PRECEDING_KEYWORDS)
+                )
+                if can_regex and has_closing_regex_slash_on_line(content, idx):
+                    idx += 1
+                    in_cc = False
+                    while idx < length:
+                        c2 = content[idx]
+                        if c2 in ("\n", "\r"):
+                            break
+                        if c2 == "\\":
+                            idx += 2
+                            continue
+                        if c2 == "[" and not in_cc:
+                            in_cc = True
+                        elif c2 == "]" and in_cc:
+                            in_cc = False
+                        elif c2 == "/" and not in_cc:
+                            idx += 1
+                            while idx < length and content[idx].isalpha():
+                                idx += 1
+                            break
+                        idx += 1
+                    top["last_token"] = "VALUE"
+                    top["last_word"] = ""
+                    continue
+                top["last_token"] = "DIV_OP"
+                top["last_word"] = ""
+                idx += 1
+                continue
+
+            if ch in ("'", '"'):
+                s_line = line
+                s_val, after_s, after_l = _read_quoted_literal(content, idx, line)
+                if top["last_token"] != "DOT":
+                    prop_match = try_extract_object_prop(s_val, after_s, after_l)
+                    if prop_match is not None:
+                        idx, line = prop_match
+                        top["last_token"] = "VALUE"
+                        top["last_word"] = ""
+                        continue
+                if (
+                    top["type"] == "JSX_EXPR"
+                    and int(top["braces"]) == 0
+                    and top["last_token"] == "TERNARY_OP"
+                    and s_val.strip()
+                ):
+                    results.append((s_line, "jsx_ternary", s_val))
+                idx, line = after_s, after_l
+                top["last_token"] = "VALUE"
+                top["last_word"] = ""
+                continue
+
+            if ch == "`":
+                if (
+                    top["type"] == "JSX_EXPR"
+                    and int(top["braces"]) == 0
+                    and top["last_token"] == "TERNARY_OP"
+                ):
+                    t_line = line
+                    t_val, after_t, after_l = _read_static_template_literal(content, idx, line)
+                    if t_val is not None:
+                        if t_val.strip():
+                            results.append((t_line, "jsx_ternary", t_val))
+                        idx, line = after_t, after_l
+                        top["last_token"] = "VALUE"
+                        top["last_word"] = ""
+                        continue
+                idx += 1
+                while idx < length:
+                    c2 = content[idx]
+                    if c2 == "\\":
+                        if idx + 1 < length and content[idx + 1] == "\n":
+                            line += 1
+                        idx += 2
+                        continue
+                    if c2 == "\n":
+                        line += 1
+                        idx += 1
+                        continue
+                    if c2 == "$" and idx + 1 < length and content[idx + 1] == "{":
+                        mode_stack.append(
+                            {
+                                "type": "TEMPLATE_EXPR",
+                                "braces": 0,
+                                "ternary_depth": 0,
+                                "last_token": "START",
+                                "last_word": "",
+                            }
+                        )
+                        idx += 2
+                        break
+                    if c2 == "`":
+                        idx += 1
+                        top["last_token"] = "VALUE"
+                        top["last_word"] = ""
+                        break
+                    idx += 1
+                continue
+
+            if ch == "<":
+                can_jsx = (
+                    top["last_token"] in ("START", "REGEX_OP")
+                    or (top["last_token"] == "WORD" and top["last_word"] in JSX_PRECEDING_KEYWORDS)
+                )
+                if can_jsx and _looks_like_jsx_open_tag(content, idx):
+                    if parse_jsx_open_tag(idx, line):
+                        top["last_token"] = "VALUE"
+                        top["last_word"] = ""
+                        continue
+                top["last_token"] = "OTHER_OP"
+                top["last_word"] = ""
+                idx += 1
+                continue
+
+            if ch.isalpha() or ch in ("_", "$"):
+                w_start = idx
+                while idx < length and (content[idx].isalnum() or content[idx] in ("_", "$")):
+                    idx += 1
+                word = content[w_start:idx]
+                if top["last_token"] != "DOT":
+                    prop_match = try_extract_object_prop(word, idx, line)
+                    if prop_match is not None:
+                        idx, line = prop_match
+                        top["last_token"] = "VALUE"
+                        top["last_word"] = ""
+                        continue
+                if top["last_token"] == "DOT":
+                    top["last_token"] = "VALUE"
+                    top["last_word"] = ""
+                else:
+                    top["last_token"] = "WORD"
+                    top["last_word"] = word
+                continue
+
+            if ch.isdigit():
+                while idx < length and (content[idx].isalnum() or content[idx] in (".", "_")):
+                    idx += 1
+                top["last_token"] = "VALUE"
+                top["last_word"] = ""
+                continue
+
+            if ch == "{":
+                top["braces"] = int(top["braces"]) + 1
+                top["last_token"] = "REGEX_OP"
+                top["last_word"] = ""
+                idx += 1
+                continue
+
+            if ch == "}":
+                if int(top["braces"]) > 0:
+                    top["braces"] = int(top["braces"]) - 1
+                    top["last_token"] = "CLOSE_BRACE"
+                    top["last_word"] = ""
+                    idx += 1
+                    continue
+                if len(mode_stack) > 1:
+                    popped = mode_stack.pop()
+                    if popped["type"] == "TEMPLATE_EXPR":
+                        idx += 1
+                        while idx < length:
+                            c2 = content[idx]
+                            if c2 == "\\":
+                                if idx + 1 < length and content[idx + 1] == "\n":
+                                    line += 1
+                                idx += 2
+                                continue
+                            if c2 == "\n":
+                                line += 1
+                                idx += 1
+                                continue
+                            if c2 == "$" and idx + 1 < length and content[idx + 1] == "{":
+                                mode_stack.append(
+                                    {"type": "TEMPLATE_EXPR", "braces": 0, "last_token": "START", "last_word": ""}
+                                )
+                                idx += 2
+                                break
+                            if c2 == "`":
+                                idx += 1
+                                mode_stack[-1]["last_token"] = "VALUE"
+                                mode_stack[-1]["last_word"] = ""
+                                break
+                            idx += 1
+                        continue
+                    idx += 1
+                    continue
+                idx += 1
+                continue
+
+            if ch in ("(", "["):
+                top["last_token"] = "REGEX_OP"
+                top["last_word"] = ""
+                idx += 1
+                continue
+            if ch in (")", "]"):
+                top["last_token"] = "CLOSE_DELIM"
+                top["last_word"] = ""
+                idx += 1
+                continue
+            if ch == "=" and idx + 1 < length and content[idx + 1] == ">":
+                top["last_token"] = "REGEX_OP"
+                top["last_word"] = ""
+                idx += 2
+                continue
+            if ch == ".":
+                top["last_token"] = "DOT"
+                top["last_word"] = ""
+                idx += 1
+                continue
+            if ch == "?":
+                if idx + 1 < length and content[idx + 1] == ".":
+                    top["last_token"] = "DOT"
+                    top["last_word"] = ""
+                    idx += 2
+                    continue
+                if idx + 1 < length and content[idx + 1] == "?":
+                    top["last_token"] = "REGEX_OP"
+                    top["last_word"] = ""
+                    idx += 2
+                    continue
+                if top["type"] == "JSX_EXPR" and int(top["braces"]) == 0:
+                    top["ternary_depth"] = int(top["ternary_depth"]) + 1
+                    top["last_token"] = "TERNARY_OP"
+                else:
+                    top["last_token"] = "REGEX_OP"
+                top["last_word"] = ""
+                idx += 1
+                continue
+            if ch == ":":
+                if (
+                    top["type"] == "JSX_EXPR"
+                    and int(top["braces"]) == 0
+                    and int(top["ternary_depth"]) > 0
+                ):
+                    top["ternary_depth"] = int(top["ternary_depth"]) - 1
+                    top["last_token"] = "TERNARY_OP"
+                else:
+                    top["last_token"] = "REGEX_OP"
+                top["last_word"] = ""
+                idx += 1
+                continue
+            if ch in REGEX_PRECEDING_OPERATOR_CHARS or ch == "!":
+                top["last_token"] = "REGEX_OP"
+            else:
+                top["last_token"] = "OTHER_OP"
+            top["last_word"] = ""
+            idx += 1
+
+    return results
+
+
+def _format_rule_11_snippet(raw_text: str, match_start: int) -> str:
+    """
+    Formatta una riga pulita e troncata attorno al match rilevato per i report diagnostici.
+    Input: raw_text (testo estratto), match_start (offset del match).
+    Output: snippet normalizzato su una sola riga.
+    """
+    line_start = raw_text.rfind("\n", 0, match_start) + 1
+    line_end = raw_text.find("\n", match_start)
+    if line_end == -1:
+        line_end = len(raw_text)
+    normalized = " ".join(raw_text[line_start:line_end].split())
+    if len(normalized) > RULE_11_SNIPPET_MAX_LEN:
+        return normalized[:RULE_11_SNIPPET_MAX_LEN - 3] + "..."
+    return normalized
+
+
+def validate_ui_copy_rule_11() -> None:
+    """
+    Step statico Regola 11: scansiona tutti i file .tsx in src/ estraendo esclusivamente
+    nodi testo JSX e attributi/proprieta UI statiche, verificando i divieti di copy e linguaggio.
+    Modalita Opzione A: bloccante su STRICT_RULE_11_PREFIXES (o su tutto se STRICT_RULE_11_ALL_FILES=True),
+    diagnostico senza blocco sui restanti file .tsx.
+    Input: nessuno.
+    Output: nessuno (invoca fail() in caso di violazioni in perimetro strict).
+    """
+    print_step_header("Validating UI Copy & Language (Rule 11 across src/**/*.tsx)...")
+
+    tsx_files = sorted(glob.glob(os.path.join("src", "**", "*.tsx"), recursive=True))
+    if not tsx_files:
+        fail("No .tsx files found in src/ for Rule 11 UI copy validation")
+
+    strict_violations: list[tuple[str, str, int, str, str]] = []
+    diagnostic_violations: list[tuple[str, str, int, str, str]] = []
+    diag_counts: dict[str, int] = {cat: 0 for cat, _, _ in RULE_11_PROHIBITED_PATTERNS}
+    strict_counts: dict[str, int] = {cat: 0 for cat, _, _ in RULE_11_PROHIBITED_PATTERNS}
+    diag_files: set[str] = set()
+    strict_files_checked = 0
+
+    for sf in tsx_files:
+        rel_path = os.path.relpath(sf, REPO_ROOT).replace("\\", "/")
+        is_strict_file = STRICT_RULE_11_ALL_FILES or any(
+            rel_path.startswith(prefix) for prefix in STRICT_RULE_11_PREFIXES
+        )
+        if is_strict_file:
+            strict_files_checked += 1
+
+        with open(sf, "r", encoding="utf-8") as fh:
+            content = fh.read()
+
+        extracted_texts = extract_tsx_ui_texts(content) + extract_svg_poster_texts(content)
+        for base_line, _origin, ui_text in extracted_texts:
+            for category, _cat_label, pattern in RULE_11_PROHIBITED_PATTERNS:
+                for match in pattern.finditer(ui_text):
+                    exact_line = base_line + ui_text[:match.start()].count("\n")
+                    snippet = _format_rule_11_snippet(ui_text, match.start())
+                    entry = (category, rel_path, exact_line, match.group(0), snippet)
+                    if is_strict_file:
+                        strict_violations.append(entry)
+                        strict_counts[category] += 1
+                    else:
+                        diagnostic_violations.append(entry)
+                        diag_counts[category] += 1
+                        diag_files.add(rel_path)
+
+    print(
+        f"[Rule 11 Diagnostic] Scanned {len(tsx_files)} .tsx files "
+        f"(strict_scope_files={strict_files_checked}, STRICT_RULE_11_ALL_FILES={STRICT_RULE_11_ALL_FILES})."
+    )
+    if diagnostic_violations:
+        counts_summary = ", ".join(f"{cat}={diag_counts[cat]}" for cat, _, _ in RULE_11_PROHIBITED_PATTERNS)
+        print(
+            f"[Rule 11 Diagnostic] Found {len(diagnostic_violations)} diagnostic findings "
+            f"across {len(diag_files)} non-strict files -> {counts_summary}"
+        )
+        for cat, fpath, ln, token, snippet in diagnostic_violations[:RULE_11_DIAGNOSTIC_SAMPLE_LIMIT]:
+            print(f"[Rule 11 Diagnostic] {fpath}:{ln} -> [{cat}: '{token}'] {snippet}")
+        remaining = len(diagnostic_violations) - RULE_11_DIAGNOSTIC_SAMPLE_LIMIT
+        if remaining > 0:
+            print(f"[Rule 11 Diagnostic] ... and {remaining} more diagnostic finding(s).")
+    else:
+        print("[Rule 11 Diagnostic] 0 findings in non-strict .tsx files.")
+
+    if strict_violations:
+        strict_summary = ", ".join(f"{cat}={strict_counts[cat]}" for cat, _, _ in RULE_11_PROHIBITED_PATTERNS)
+        print(f"-> Strict Rule 11 check FAILED ({len(strict_violations)} violation(s): {strict_summary}):")
+        for cat, fpath, ln, token, snippet in strict_violations:
+            print(f"   {fpath}:{ln} -> [{cat}: '{token}'] {snippet}")
+        fail(
+            f"Rule 11 UI copy violation(s) detected in strict scope "
+            f"(STRICT_RULE_11_PREFIXES={STRICT_RULE_11_PREFIXES}, count={len(strict_violations)})"
+        )
+
+    print(
+        f"-> Rule 11 strict validation passed "
+        f"(0 violations across {strict_files_checked} strict file(s), prefixes={STRICT_RULE_11_PREFIXES})."
+    )
+
+
 # ============================================================================
 # ESECUZIONE PIPELINE DI VALIDAZIONE CON NUMERAZIONE DINAMICA [step/total]
 # ============================================================================
@@ -785,7 +1946,12 @@ if re.search(r"['\"]\./js/", sw_content):
 print("-> sw.js validated (active cache versioning, clean asset manifest).")
 
 # -------------------------------------------------------------
-# 9. Controllo Tipi Applicazione (npm run typecheck)
+# 9. Validazione Testi e Linguaggio Interfaccia (Regola 11)
+# -------------------------------------------------------------
+validate_ui_copy_rule_11()
+
+# -------------------------------------------------------------
+# 10. Controllo Tipi Applicazione (npm run typecheck)
 # -------------------------------------------------------------
 print_step_header("Running application strict typecheck (npm run typecheck)...")
 run_checked_command(
@@ -796,7 +1962,7 @@ run_checked_command(
 print("-> Application TypeScript check passed (tsc --noEmit exit code 0).")
 
 # -------------------------------------------------------------
-# 10. Controllo Tipi Test Suite (npm run typecheck:tests)
+# 11. Controllo Tipi Test Suite (npm run typecheck:tests)
 # -------------------------------------------------------------
 print_step_header("Running test suite strict typecheck (npm run typecheck:tests)...")
 run_checked_command(
@@ -807,7 +1973,7 @@ run_checked_command(
 print("-> Test suite TypeScript check passed (tsc -p tsconfig.test.json --noEmit exit code 0).")
 
 # -------------------------------------------------------------
-# 11..N. Esecuzione Dinamica Suite di Test (tests/*.test.ts)
+# 12..N. Esecuzione Dinamica Suite di Test (tests/*.test.ts)
 # -------------------------------------------------------------
 for test_file in discovered_test_files:
     normalized_display_path = test_file.replace("\\", "/")

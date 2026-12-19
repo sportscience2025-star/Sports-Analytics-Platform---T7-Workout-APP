@@ -2,28 +2,22 @@
 
 ---
 
-## SEGNALIBRO PRIORITARIO PER PC FISSO (2026-12-14) — REVISIONE OBBLIGATORIA `TASK-023`
+## SEGNALIBRO `[REVIEW-ON-DESKTOP-PC]` CHIUSO (2026-12-19) — RICONCILIAZIONE `TASK-023`
 
-> **ATTENZIONE AI / SVILUPPATORE AL PROSSIMO `git pull origin main` SUL PC FISSO (`E:\Nuove App Installate\Sports-Analytics-Platform---T7-Workout-APP`):**
-> **NON iniziare `TASK-024` finche questo segnalibro non e stato risolto.**
+> **Stato:** Riconciliazione codice, RBAC, test e Regola 11 **completata il 2026-12-19** adottando come base autorevole il commit desktop `002840d` (`feat/rule11-ux-visual-audit`). Resta aperta una sola conferma di dominio dell'utente sulle soglie hard-stop indicate sotto.
 
-### Motivo del Segnalibro
-La **`TASK-023` (Readiness Section — I 6 Pilastri Metodologici, FLOW-3C #15 Tier 3)** e stata implementata provvisoriamente dal **Portatile** il 2026-12-14 basandosi unicamente sui file presenti nel repository (`IMPLEMENTATION_ROADMAP.md`, `src/types/readiness.ts`, `15-software-3-flow-3c-team-microcycle-mdx.md`). **Le chat precedenti salvate localmente sul PC Fisso contengono indicazioni, scelte di dettaglio e specifiche integrative date dall'utente per la `TASK-023` che non erano disponibili sul Portatile.** Pertanto la implementazione corrente della `TASK-023` va considerata **provvisoria / incompleta rispetto ai vincoli delle chat del PC Fisso**.
+### Decisioni di Riconciliazione Applicate (`main` `d93ad9e` vs desktop `002840d`)
+- **Base adottata:** versione autorevole `002840d` per `src/services/api/readiness-client.ts`, `src/features/readiness/*` (`DecoupledSubScoresChart.tsx`, `DualTestingProtocolCard.tsx`, `LoadModulationAdvisory.tsx`, `PvtBTestModal.tsx`, `ReadinessDashboardView.tsx`, `index.ts`) e `tests/readiness-six-pillars.test.ts`.
+- **Conformità Regola 11 & rimozione demo fittizia:** eliminato il bottone/submit demo da `PvtBTestModal.tsx`, rimossa anche la costante inutilizzata `PVTB_DEMO_TRIAL_VALUES_MS`, corretti refusi/apostrofi italiani nei messaggi UI e nei testi operativi, mantenuto il pannello `Riferimenti metodologici` chiuso di default.
+- **Sicurezza & RBAC:** mantenuti `READINESS_BLOCKED_ROLES` (`athlete`, `researcher`), `ERR_READINESS_ROLE_DENIED`, `FeatureGate` con `blockedRoles`, `DualTestingComparison`, `ReadinessFourDomainsView`, `computeRobustZScoreWindow` e `evaluateTwoPhaseInjuryRisk`.
+- **Integrazione da `main`:** recuperato in forma pulita `ReadinessClient.getTeamReadinessOverview(...)` (con tipo `TeamReadinessOverviewItem`) senza logiche mock hardcoded per nome/ID, ma derivato da `buildDefaultReadinessInputForAthlete` + `evaluateTwoPhaseInjuryRisk` con gating RBAC/Tier 3/Silo 2.
+- **Test:** mantenuti entrambi i file senza duplicazioni né import rotti — `tests/readiness-six-pillars.test.ts` (suite primaria `002840d`) e `tests/readiness-suite.test.ts` (casi limite su trial vuoti/non finiti, stati di disponibilità, invalidazione `wasTabHidden`, fallback offline e `getTeamReadinessOverview`).
+- **Impatto export per cablaggi (`App.tsx`, `ProgrammingView.tsx`, `src/services/api/index.ts`):** `ReadinessDashboardView` rimane invariato come export principale (e default export); rimossi i vecchi helper provvisori `buildReadinessSnapshot`, `computePvtBSessionMetrics`, `computeServerRobustZScore` e `ERR_READINESS_PVTB_INVALIDATED` (nessun consumer esterno in `src/`).
 
-### Checklist Obbligatoria alla Ripartenza sul PC Fisso
-1. Recuperare e rileggere tutte le chat del **PC Fisso** riguardanti la **TASK-023** (Readiness, PVT-B 3 min, Dual Testing, 4 domini, Robust Z-Score MAD, Two-Phase Injury Risk, modulazione AI).
-2. Confrontare puntualmente i requisiti estratti da quelle chat con quanto implementato dal Portatile nei file seguenti:
-   - `src/services/api/readiness-client.ts` (e export in `src/services/api/index.ts`)
-   - `src/features/readiness/PvtBTestModal.tsx`
-   - `src/features/readiness/DualTestingProtocolCard.tsx`
-   - `src/features/readiness/DecoupledSubScoresChart.tsx`
-   - `src/features/readiness/LoadModulationAdvisory.tsx`
-   - `src/features/readiness/ReadinessDashboardView.tsx`
-   - `src/features/readiness/index.ts`
-   - Cablaggi in `src/features/programming/ProgrammingView.tsx` e `src/App.tsx` (`#readiness`, `#pvt-b`)
-   - Test unitari/SSR in `tests/readiness-suite.test.ts`
-3. Applicare tutte le correzioni, integrazioni e rifiniture richieste dalle chat del PC Fisso fino al completamento al **100%** della `TASK-023`.
-4. Solo dopo aver rieseguito `py test_check.py`, `npm run typecheck`, `npm run depcheck` e `npm run build`, marcare `TASK-023` come `[x]` in `IMPLEMENTATION_ROADMAP.md`, aggiornare il log e rimuovere il segnalibro.
+### Conferma di Dominio Richiesta all'Utente (Soglie Non Specificate nei Capitolati)
+I capitolati (`15-software-3-flow-3c-team-microcycle-mdx.md`, `00-GLOSSARIO-TERMINI-TECNICI.md`, `src/types/readiness.ts`) confermano `PVTB_LAPSE_THRESHOLD_MS = 355 ms`, `PVTB_FALSE_START_THRESHOLD_MS = 100 ms`, `PVTB_MAX_VALID_RT_MS = 2000 ms`, `PVTB_STANDARD_TEST_DURATION_SEC = 180 s`, `BASELINE_ROLLING_WINDOW_DAYS = 28`, `MAD_NORMAL_CONSISTENCY_CONSTANT = 1.4826`, asimmetria `> 15%` e ACWR `> 1.50`, ma **non fissano** due scelte introdotte in `002840d` (attualmente adottate in attesa di conferma):
+1. **Conteggio lapsus PVT-B per Red Flag:** `PVTB_LAPSES_RED_FLAG_COUNT = 5` (`002840d`, `hard_stop`) vs `RED_FLAG_PVT_LAPSES = 3` (`main`).
+2. **Escalation a due livelli Asimmetria / ACWR:** `002840d` imposta `caution` (`high_fatigue_overload` con `medicalReviewRequired: true`) tra `15–19.9%` / `1.50–1.74` e `hard_stop` (`clinical_restriction`) solo a `>= 20%` (`ASYMMETRY_HARD_STOP_PCT`) / `>= 1.75` (`ACWR_HARD_STOP_THRESHOLD`) oppure con `>= 2` trigger; `main` e i capitolati indicano `> 15%` e `> 1.50` come soglie hard-stop dirette.
 
 ---
 

@@ -20,6 +20,7 @@ Far scegliere all'AI in piena autonomia gli strumenti reali e le competenze adat
   - **Debug interfaccia locale e prestazioni PWA:** attivare `modern-web-guidance` (+ subagente `browser` / `chrome-devtools` se disponibile) -> risolvere errori runtime e verificare responsività.
   - **Diagrammi Miro, C4 e capitolati:** attivare `miro-software-house-blueprint` + MCP `miro` (o script `.cjs` REST v2) -> applicare rigorosamente le Regole 08 e 10.
   - **Codice TypeScript/React e struttura modulare:** attivare `project-skill-policy` + tool `read_file`, `edit_file`, `write_file`, `run_command` (`py test_check.py`) -> rispettare le Regole 01 e 02.
+  - **Testi visibili, etichette, ID in import Excel/Data Analisi, badge e impaginazione UI (`.tsx`, `css/`):** applicare sempre la **Regola 11** (`11-testi-e-linguaggio-interfaccia.md`) + verifica automatica in `py test_check.py`.
 - **Usare percorsi relativi a `.browser-env/` tra virgolette doppie:**
   - Profilo Playwright: `".browser-env\playwright-profile"` | Binari: `".browser-env\playwright-browsers"`
   - Profilo Chrome DevTools: `".browser-env\chrome-devtools-profile"`

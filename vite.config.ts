@@ -77,6 +77,9 @@ export default defineConfig({
   },
   server: {
     port: DEV_SERVER_PORT,
-    open: true
+    open: true,
+    watch: {
+      ignored: ['**/.browser-env/**']
+    }
   }
 });
