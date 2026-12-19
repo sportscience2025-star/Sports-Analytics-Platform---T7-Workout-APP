@@ -1,11 +1,42 @@
 /**
  * src/features/readiness/index.ts
- * Barrel file ordinato per la sezione Readiness (TASK-023 — FLOW-3C #15 Tier 3).
- * Espone esclusivamente i componenti UI Thin-Client; nessun motore predittivo/Z-Score nel client (ADR-01).
+ * Barrel export ordinato per il modulo Readiness Section (I 6 Pilastri Metodologici).
+ * Conforme a Regola 01 (strict TS, zero any, zero emoji) e Regola 02 (file index.ts).
  */
 
-export * from './PvtBTestModal';
-export * from './DualTestingProtocolCard';
-export * from './DecoupledSubScoresChart';
-export * from './LoadModulationAdvisory';
-export * from './ReadinessDashboardView';
+export {
+  ReadinessDashboardView,
+  READINESS_VIEW_TITLE,
+  READINESS_VIEW_SUBTITLE,
+  READINESS_GATE_TITLE,
+  READINESS_GATE_DESCRIPTION,
+  type ReadinessDashboardViewProps,
+} from './ReadinessDashboardView';
+
+export {
+  PvtBTestModal,
+  PVTB_MODAL_MAX_WIDTH_PX,
+  PVTB_MODAL_Z_INDEX,
+  PVTB_MODAL_RADIUS_PX,
+  type PvtBTestModalProps,
+} from './PvtBTestModal';
+
+export {
+  DualTestingProtocolCard,
+  DUAL_CARD_RADIUS_PX,
+  type DualTestingProtocolCardProps,
+} from './DualTestingProtocolCard';
+
+export {
+  DecoupledSubScoresChart,
+  DECOUPLED_CARD_RADIUS_PX,
+  DOMAIN_OPTIMAL_SCORE,
+  DOMAIN_WARNING_SCORE,
+  type DecoupledSubScoresChartProps,
+} from './DecoupledSubScoresChart';
+
+export {
+  LoadModulationAdvisory,
+  ADVISORY_CARD_RADIUS_PX,
+  type LoadModulationAdvisoryProps,
+} from './LoadModulationAdvisory';

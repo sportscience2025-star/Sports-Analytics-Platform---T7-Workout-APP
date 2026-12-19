@@ -1,293 +1,241 @@
 /**
  * tests/readiness-suite.test.ts
- * Suite di test unitari ed SSR per TASK-023 (Readiness Section — 6 Pilastri Metodologici):
- * 1. Verifica costanti validate PVT-B (`PVTB_LAPSE_THRESHOLD_MS = 355`, `< 100 ms` false start, `180 s`)
- * 2. Calcolo `computePvtBSessionMetrics` + invalidazione automatica `visibilitychange`
- * 3. Normalizzazione `computeServerRobustZScore` (`CALIBRATING_BASELINE` < 7, MAD > 0, singolarita MAD === 0 -> MeanAD -> 0)
- * 4. Architettura `evaluateTwoPhaseInjuryRisk` (Fase 1 Red Flags >15% / >1.50 ACWR / lapsus + Fase 2 modulazione carico)
- * 5. Gating rigoroso Tier 3 + `silo2_club_bunker` su `ReadinessClient`
- * 6. Rendering SSR `ReadinessDashboardView` (Tier 3 vs Tier 2 FeatureGate, 4 domini, ClinicalRedFlagAlert, zero emoji / undefined / NaN).
+ * Test complementari sui casi limite e di integrazione BFF per TASK-023 (Readiness Section).
+ * Nota: la suite primaria sui 6 pilastri, RBAC, SSR e Regola 11 risiede in `tests/readiness-six-pillars.test.ts`.
+ *
+ * Copertura non ridondante:
+ * 1. Sanitizzazione trial PVT-B vuoti/non finiti e risposta `submitPvtBTest` con `wasTabHidden: true`
+ * 2. Profili `buildDefaultReadinessInputForAthlete` su tutti gli stati di disponibilità (`fit`, `caution`, `rehab`, `injured`)
+ * 3. `evaluateReadiness` offline fallback verso esecuzione locale
+ * 4. `getTeamReadinessOverview` con gating RBAC/Tier 3/Silo 2 e mappatura basata sullo stato reale atleta
  */
 
 import assert from 'node:assert';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import type { Athlete } from '../src/types/athlete.ts';
+import { asKilograms } from '../src/types/physics.ts';
 import {
-  BASELINE_ROLLING_WINDOW_DAYS,
-  MAD_NORMAL_CONSISTENCY_CONSTANT,
-  PVTB_FALSE_START_THRESHOLD_MS,
-  PVTB_LAPSE_THRESHOLD_MS,
-  PVTB_STANDARD_TEST_DURATION_SEC,
-} from '../src/types/readiness.ts';
-import {
-  ERR_READINESS_PVTB_INVALIDATED,
+  ERR_READINESS_ROLE_DENIED,
   ERR_READINESS_SILO2_REQUIRED,
   ERR_READINESS_TIER3_ONLY,
-  MEAN_AD_NORMAL_CONSISTENCY,
-  MIN_BASELINE_SAMPLES,
-  READINESS_DOMAINS_COUNT,
-  buildReadinessSnapshot,
-  computePvtBSessionMetrics,
-  computeServerRobustZScore,
+  PVTB_LAPSES_RED_FLAG_COUNT,
+  buildDefaultReadinessInputForAthlete,
+  computePvtBMetricsFromTrials,
   createReadinessClient,
   evaluateTwoPhaseInjuryRisk,
 } from '../src/services/api/readiness-client.ts';
+import { EXECUTION_SOURCE_LOCAL, isApiGatewayError } from '../src/services/api/contracts.ts';
 import {
   SILO1_PRO,
   SILO2_CLUB_BUNKER,
   TIER_LEVEL_ELITE,
   TIER_LEVEL_PRO,
 } from '../src/types/tier.ts';
-import { TierProvider } from '../src/context/TierContext.tsx';
-import { AthleteProvider } from '../src/context/AthleteContext.tsx';
-import { BleProvider } from '../src/context/BleContext.tsx';
-import { ReadinessDashboardView } from '../src/features/readiness/ReadinessDashboardView.tsx';
-
-const EXPECTED_PVTB_LAPSE_MS = 355;
-const EXPECTED_PVTB_FALSE_START_MS = 100;
-const EXPECTED_PVTB_DURATION_SEC = 180;
-const EXPECTED_MIN_BASELINE = 7;
-const EXPECTED_DOMAINS_COUNT = 4;
-const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+import { InMemoryStorageEngine } from '../src/services/storage/in-memory-storage.ts';
+import { SyncQueueService } from '../src/services/storage/sync-queue.ts';
 
 /**
- * Testa le costanti canoniche e il calcolo PVT-B compresa l'invalidazione per perdita di visibilita.
+ * Crea un profilo atleta tipizzato per i test sui casi limite di disponibilità.
+ *
+ * @param id - Identificativo interno atleta
+ * @param name - Nome atleta
+ * @param surname - Cognome atleta
+ * @param availabilityStatus - Stato di disponibilità sportiva
+ * @returns Oggetto `Athlete` conforme al contratto di dominio
  */
-function testPvtBCalculationAndVisibilityInvalidation(): void {
-  console.log('[1/5] Testing PVT-B thresholds, 1/RT, lapses (>355ms) and visibilitychange invalidation...');
-  assert.strictEqual(Number(PVTB_LAPSE_THRESHOLD_MS), EXPECTED_PVTB_LAPSE_MS);
-  assert.strictEqual(Number(PVTB_FALSE_START_THRESHOLD_MS), EXPECTED_PVTB_FALSE_START_MS);
-  assert.strictEqual(Number(PVTB_STANDARD_TEST_DURATION_SEC), EXPECTED_PVTB_DURATION_SEC);
-  assert.strictEqual(MIN_BASELINE_SAMPLES, EXPECTED_MIN_BASELINE);
-  assert.strictEqual(BASELINE_ROLLING_WINDOW_DAYS, 28);
-  assert.strictEqual(MAD_NORMAL_CONSISTENCY_CONSTANT, 1.4826);
-  assert.strictEqual(MEAN_AD_NORMAL_CONSISTENCY, 1.2533);
+function buildMockAthlete(
+  id: string,
+  name: string,
+  surname: string,
+  availabilityStatus: Athlete['availabilityStatus']
+): Athlete {
+  return {
+    id,
+    name,
+    surname,
+    tier: TIER_LEVEL_ELITE,
+    siloPartition: SILO2_CLUB_BUNKER,
+    sensitivityClass: 'CLINICAL_GDPR_ART9',
+    tacticalRole: 'central_midfielder',
+    availabilityStatus,
+    currentWeightKg: asKilograms(75),
+    optInResearchWarehouse: false,
+  };
+}
 
-  const validSession = computePvtBSessionMetrics(
-    [80, 210, 220, 240, 380, 410],
-    'morning_fasted',
+/**
+ * Verifica che i trial PVT-B vuoti o non finiti non producano `NaN` o divisioni per zero.
+ */
+function testEmptyAndNonFiniteTrials(): void {
+  const emptyResult = computePvtBMetricsFromTrials([], 'morning_fasted', false);
+  assert.strictEqual(emptyResult.validResponsesCount, 0);
+  assert.strictEqual(emptyResult.totalStimuliCount, 0);
+  assert.strictEqual(emptyResult.isTestValid, false);
+  assert.strictEqual(Number.isFinite(Number(emptyResult.medianRtMs)), true);
+  assert.strictEqual(Number.isFinite(emptyResult.meanSpeedInvRt), true);
+
+  const nonFiniteResult = computePvtBMetricsFromTrials(
+    [Number.NaN, Number.POSITIVE_INFINITY, -10, 220],
+    'pre_session_acute',
     false
   );
-  assert.strictEqual(validSession.isTestValid, true);
-  assert.strictEqual(validSession.falseStartsCount, 1);
-  assert.strictEqual(validSession.lapsesCount, 2);
-  assert.strictEqual(Number(validSession.medianRtMs), 240);
-  assert.ok(validSession.meanSpeedInvRt > 0 && Number.isFinite(validSession.meanSpeedInvRt));
-
-  const interruptedSession = computePvtBSessionMetrics(
-    [210, 220, 230, 240],
-    'pre_session_acute',
-    true
-  );
-  assert.strictEqual(
-    interruptedSession.isTestValid,
-    false,
-    'Il cambio visibilita deve invalidare automaticamente il test PVT-B'
-  );
+  assert.strictEqual(nonFiniteResult.validResponsesCount, 1);
+  assert.strictEqual(nonFiniteResult.isTestValid, true);
+  assert.strictEqual(Number(nonFiniteResult.medianRtMs), 220);
 }
 
 /**
- * Testa la normalizzazione Robust Z-Score (MAD) e il fallback per MAD === 0 e < 7 campioni.
+ * Verifica il comportamento di `buildDefaultReadinessInputForAthlete` sui quattro stati
+ * di disponibilità e il trigger di lapsus PVT-B su soglia canonica (`PVTB_LAPSES_RED_FLAG_COUNT`).
  */
-function testRobustZScoreCalibrationAndSingularity(): void {
-  console.log('[2/5] Testing Robust Z-Score MAD calibration (<7 samples) and MAD=0 singularity fallback...');
+function testAvailabilityProfilesAndLapseThreshold(): void {
+  const fitAthlete = buildMockAthlete('a1', 'Luca', 'Bianchi', 'fit');
+  const cautionAthlete = buildMockAthlete('a2', 'Paolo', 'Verdi', 'caution');
+  const rehabAthlete = buildMockAthlete('a3', 'Giulia', 'Neri', 'rehab');
+  const injuredAthlete = buildMockAthlete('a4', 'Matteo', 'Conti', 'injured');
 
-  const calibrating = computeServerRobustZScore('HRV', 65, [62, 64, 65, 66]);
-  assert.strictEqual(calibrating.status, 'CALIBRATING_BASELINE');
-  assert.strictEqual(calibrating.robustZScore, 0);
+  const fitEval = evaluateTwoPhaseInjuryRisk(
+    buildDefaultReadinessInputForAthlete(fitAthlete, 'sc_coach', TIER_LEVEL_ELITE, SILO2_CLUB_BUNKER)
+  );
+  assert.strictEqual(fitEval.riskEvaluation.hasRedFlags, false);
+  assert.strictEqual(fitEval.riskEvaluation.alertLevel, 'optimal');
 
-  const standard = computeServerRobustZScore('HRV', 72, [60, 62, 64, 65, 66, 67, 68, 70]);
-  assert.strictEqual(standard.status, 'CALIBRATED');
-  assert.strictEqual(standard.usedMeanAdFallback, false);
-  assert.ok(standard.robustZScore > 1.0 && Number.isFinite(standard.robustZScore));
+  const cautionEval = evaluateTwoPhaseInjuryRisk(
+    buildDefaultReadinessInputForAthlete(cautionAthlete, 'sc_coach', TIER_LEVEL_ELITE, SILO2_CLUB_BUNKER)
+  );
+  // Il profilo `caution` registra un calo acuto della velocità reattiva PVT-B rispetto alla baseline -> `high_fatigue_overload`
+  assert.strictEqual(cautionEval.riskEvaluation.alertLevel, 'high_fatigue_overload');
+  assert.ok(cautionEval.redFlagTriggers.some((t) => t.code === 'NEURAL_PVT_DEFICIT'));
 
-  // Serie con molti valori uguali alla mediana => MAD = 0, ma presenza di scarto => fallback MeanAD
-  const zeroMadNonZeroMeanAd = computeServerRobustZScore('CMJ', 44, [40, 40, 40, 40, 40, 42, 43]);
-  assert.strictEqual(zeroMadNonZeroMeanAd.status, 'CALIBRATED');
-  assert.strictEqual(zeroMadNonZeroMeanAd.mad, 0);
-  assert.strictEqual(zeroMadNonZeroMeanAd.usedMeanAdFallback, true);
-  assert.ok(Number.isFinite(zeroMadNonZeroMeanAd.robustZScore) && zeroMadNonZeroMeanAd.robustZScore > 0);
+  const rehabEval = evaluateTwoPhaseInjuryRisk(
+    buildDefaultReadinessInputForAthlete(rehabAthlete, 'physiotherapist', TIER_LEVEL_ELITE, SILO2_CLUB_BUNKER)
+  );
+  assert.strictEqual(rehabEval.riskEvaluation.hasRedFlags, true);
+  assert.strictEqual(rehabEval.baselineStatus, 'CALIBRATING_BASELINE');
 
-  // Serie costante => MAD = 0 e MeanAD = 0 => 0 sicuro senza NaN/Infinity
-  const completelyConstant = computeServerRobustZScore('CMJ', 40, [40, 40, 40, 40, 40, 40, 40]);
-  assert.strictEqual(completelyConstant.status, 'CALIBRATED');
-  assert.strictEqual(completelyConstant.robustZScore, 0);
-}
+  const injuredEval = evaluateTwoPhaseInjuryRisk(
+    buildDefaultReadinessInputForAthlete(injuredAthlete, 'team_doctor', TIER_LEVEL_ELITE, SILO2_CLUB_BUNKER)
+  );
+  assert.strictEqual(injuredEval.riskEvaluation.alertLevel, 'clinical_restriction');
+  assert.strictEqual(injuredEval.riskEvaluation.medicalReviewRequired, true);
 
-/**
- * Testa l'architettura Two-Phase Injury Risk e le prescrizioni selettive di modulazione carico.
- */
-function testTwoPhaseInjuryRiskAndModulation(): void {
-  console.log('[3/5] Testing Two-Phase Injury Risk (Red Flags & selective prescriptions)...');
-
-  const highRisk = evaluateTwoPhaseInjuryRisk({
-    athleteId: 'ath_test_01',
-    athleteName: 'Alessandro Esposito',
-    evaluationDate: '2026-12-14',
-    asymmetryPct: 16.5,
-    acwrEwma: 1.56,
-    pvtMetrics: computePvtBSessionMetrics([250, 380, 400, 420, 290], 'morning_fasted', false),
+  // Verifica soglia esatta di hard-stop sui lapsus PVT-B (costante canonica 002840d)
+  const excessLapseTrials = Array.from({ length: PVTB_LAPSES_RED_FLAG_COUNT }, () => 400);
+  const lapsePvt = computePvtBMetricsFromTrials(excessLapseTrials, 'pre_session_acute', false);
+  const lapseEval = evaluateTwoPhaseInjuryRisk({
+    tier: TIER_LEVEL_ELITE,
+    siloPartition: SILO2_CLUB_BUNKER,
+    role: 'head_coach',
+    athleteId: 'a5',
+    athleteName: 'Test Lapsus',
     subScores: {
-      sleepScore: 55,
-      hrvRmssdScore: 48,
-      neuromuscularScore: 49,
-      workloadBalanceScore: 45,
-      subjectiveWellnessScore: 52,
+      sleepScore: 85,
+      hrvRmssdScore: 85,
+      neuromuscularScore: 85,
+      workloadBalanceScore: 85,
+      subjectiveWellnessScore: 85,
     },
-    zScores: [],
+    pvtPreSession: lapsePvt,
   });
-
-  assert.strictEqual(highRisk.evaluation.hasRedFlags, true);
-  assert.strictEqual(highRisk.evaluation.alertLevel, 'clinical_restriction');
-  assert.strictEqual(highRisk.evaluation.medicalReviewRequired, true);
-  assert.ok(highRisk.phase1TriggeredFlags.length === 3);
-  assert.ok(highRisk.prescriptions.some((p) => p.target === 'HSR_SPRINT_COGNITIVE_CUT'));
-  assert.ok(highRisk.prescriptions.some((p) => p.target === 'VOLUME_DENSITY_CUT'));
-  assert.ok(highRisk.prescriptions.some((p) => p.target === 'PLYO_ECCENTRIC_STOP'));
-  assert.ok(highRisk.clinicalRedFlagPayload !== null);
+  const neuralTrigger = lapseEval.redFlagTriggers.find((t) => t.code === 'NEURAL_PVT_DEFICIT');
+  assert.ok(neuralTrigger !== undefined);
+  assert.strictEqual(neuralTrigger.severity, 'hard_stop');
 }
 
 /**
- * Testa il gating rigoroso Tier 3 + silo2_club_bunker e la persistenza offline PVT-B sul client.
+ * Verifica fallback offline di `evaluateReadiness`, invalidazione `submitPvtBTest` su tab nascosta
+ * e gating RBAC/Tier 3/Silo 2 su `getTeamReadinessOverview`.
  */
-async function testReadinessClientGating(): Promise<void> {
-  console.log('[4/5] Testing ReadinessClient Tier 3 + Silo 2 Bunker gating...');
-  const client = createReadinessClient({ cloudEnabled: false });
+async function testClientOfflineAndTeamOverview(): Promise<void> {
+  const storage = new InMemoryStorageEngine();
+  const syncQueue = new SyncQueueService(storage);
+  const client = createReadinessClient({ cloudEnabled: false, syncQueue });
 
-  await assert.rejects(
-    async () =>
-      client.getAthleteReadinessSnapshot({
-        tier: TIER_LEVEL_PRO,
-        siloPartition: SILO2_CLUB_BUNKER,
-        clubId: 'CLUB-01',
-        athleteId: 'ath_01',
-        athleteName: 'Atleta Test',
-      }),
-    new RegExp(ERR_READINESS_TIER3_ONLY)
-  );
+  const fitAthlete = buildMockAthlete('a1', 'Luca', 'Bianchi', 'fit');
+  const rehabAthlete = buildMockAthlete('a3', 'Giulia', 'Neri', 'rehab');
 
-  await assert.rejects(
-    async () =>
-      client.getAthleteReadinessSnapshot({
-        tier: TIER_LEVEL_ELITE,
-        siloPartition: SILO1_PRO,
-        clubId: 'CLUB-01',
-        athleteId: 'ath_01',
-        athleteName: 'Atleta Test',
-      }),
-    new RegExp(ERR_READINESS_SILO2_REQUIRED)
-  );
-
-  await assert.rejects(
-    async () =>
-      client.submitPvtBSession({
-        tier: TIER_LEVEL_ELITE,
-        siloPartition: SILO2_CLUB_BUNKER,
-        clubId: 'CLUB-01',
-        athleteId: 'ath_01',
-        athleteName: 'Atleta Test',
-        context: 'morning_fasted',
-        reactionTimesMs: [215, 225, 230],
-        wasInterruptedByVisibility: true,
-        simulateOffline: true,
-      }),
-    new RegExp(ERR_READINESS_PVTB_INVALIDATED)
-  );
-
-  const snapshotRes = await client.getAthleteReadinessSnapshot({
+  const hiddenSubmit = await client.submitPvtBTest({
     tier: TIER_LEVEL_ELITE,
     siloPartition: SILO2_CLUB_BUNKER,
-    clubId: 'CLUB-01',
-    athleteId: 'ath_01',
-    athleteName: 'Atleta Test',
+    role: 'sc_coach',
+    athleteId: fitAthlete.id,
+    context: 'morning_fasted',
+    trials: [220, 235, 240],
+    wasTabHidden: true,
+    simulateOffline: true,
   });
-  assert.strictEqual(snapshotRes.data.domains.length, EXPECTED_DOMAINS_COUNT);
-  assert.strictEqual(READINESS_DOMAINS_COUNT, EXPECTED_DOMAINS_COUNT);
+  assert.strictEqual(hiddenSubmit.data.acceptedForBaseline, false);
+  assert.strictEqual(hiddenSubmit.data.metrics.isTestValid, false);
+  assert.strictEqual(hiddenSubmit.executionSource, EXECUTION_SOURCE_LOCAL);
 
-  const built = buildReadinessSnapshot({
-    tier: TIER_LEVEL_ELITE,
-    siloPartition: SILO2_CLUB_BUNKER,
-    clubId: 'CLUB-01',
-    athleteId: 'ath_02',
-    athleteName: 'Alessandro Esposito',
+  const evalInput = buildDefaultReadinessInputForAthlete(
+    fitAthlete,
+    'head_coach',
+    TIER_LEVEL_ELITE,
+    SILO2_CLUB_BUNKER
+  );
+  const offlineEval = await client.evaluateReadiness({
+    ...evalInput,
+    simulateOffline: true,
   });
-  assert.strictEqual(built.riskEvaluation.evaluation.hasRedFlags, true);
-}
+  assert.strictEqual(offlineEval.executionSource, EXECUTION_SOURCE_LOCAL);
+  assert.strictEqual(offlineEval.data.fourDomains.neurocognitiveScore >= 0, true);
 
-/**
- * Testa il rendering SSR della Dashboard Readiness in Tier 3 vs Tier 2 (`FeatureGate`).
- */
-function testSsrReadinessDashboardRendering(): void {
-  console.log('[5/5] Testing SSR rendering of ReadinessDashboardView (Tier 3 vs Tier 2 gate)...');
-
-  const tier3Html = renderToStaticMarkup(
-    React.createElement(
-      TierProvider,
-      {
-        defaultTier: TIER_LEVEL_ELITE,
-        defaultRole: 'sc_coach',
-        defaultClinicalLicense: true,
-        persistState: false,
-        simulatorEnabled: true,
-      },
-      React.createElement(
-        AthleteProvider,
-        null,
-        React.createElement(
-          BleProvider,
-          null,
-          React.createElement(ReadinessDashboardView)
-        )
-      )
-    )
+  // Team overview valido per staff Tier 3 + Silo 2
+  const overview = client.getTeamReadinessOverview(
+    TIER_LEVEL_ELITE,
+    SILO2_CLUB_BUNKER,
+    'head_coach',
+    [fitAthlete, rehabAthlete]
   );
+  assert.strictEqual(overview.length, 2);
+  assert.strictEqual(overview[0].hasRedFlags, false);
+  assert.strictEqual(overview[1].hasRedFlags, true);
+  assert.strictEqual(overview[1].baselineStatus, 'CALIBRATING_BASELINE');
 
-  assert.ok(tier3Html.includes('Readiness Section (6 Pilastri)'));
-  assert.ok(tier3Html.includes('Dominio Fisiologico'));
-  assert.ok(tier3Html.includes('Dominio Neurocognitivo'));
-  assert.ok(tier3Html.includes('Dominio Neuromuscolare'));
-  assert.ok(tier3Html.includes('Tolleranza al Carico'));
-  assert.ok(tier3Html.includes('Dual Testing Protocol'));
-  assert.strictEqual(EMOJI_PATTERN.test(tier3Html), false, 'SSR HTML must contain zero emojis');
-  assert.strictEqual(/\bundefined\b|\bNaN\b/.test(tier3Html), false, 'SSR HTML must contain zero undefined or NaN');
-
-  const tier2Html = renderToStaticMarkup(
-    React.createElement(
-      TierProvider,
-      {
-        defaultTier: TIER_LEVEL_PRO,
-        defaultRole: 'sc_coach',
-        persistState: false,
-        simulatorEnabled: true,
-      },
-      React.createElement(
-        AthleteProvider,
-        null,
-        React.createElement(
-          BleProvider,
-          null,
-          React.createElement(ReadinessDashboardView)
-        )
-      )
-    )
+  // Gating negativo su getTeamReadinessOverview
+  assert.throws(
+    () =>
+      client.getTeamReadinessOverview(
+        TIER_LEVEL_PRO,
+        SILO2_CLUB_BUNKER,
+        'head_coach',
+        [fitAthlete]
+      ),
+    (err: unknown) =>
+      isApiGatewayError(err) && err.details?.errorCode === ERR_READINESS_TIER3_ONLY
   );
-
-  assert.ok(tier2Html.includes('Esclusiva Tier 3 Elite'));
-  assert.strictEqual(tier2Html.includes('Dominio Fisiologico'), false);
-  assert.strictEqual(tier2Html.includes('Esegui Test PVT-B'), false);
+  assert.throws(
+    () =>
+      client.getTeamReadinessOverview(
+        TIER_LEVEL_ELITE,
+        SILO1_PRO,
+        'head_coach',
+        [fitAthlete]
+      ),
+    (err: unknown) =>
+      isApiGatewayError(err) && err.details?.errorCode === ERR_READINESS_SILO2_REQUIRED
+  );
+  assert.throws(
+    () =>
+      client.getTeamReadinessOverview(
+        TIER_LEVEL_ELITE,
+        SILO2_CLUB_BUNKER,
+        'athlete',
+        [fitAthlete]
+      ),
+    (err: unknown) =>
+      isApiGatewayError(err) && err.details?.errorCode === ERR_READINESS_ROLE_DENIED
+  );
 }
 
 async function main(): Promise<void> {
-  console.log('=== RUNNING TASK-023 READINESS 6-PILLAR TEST SUITE ===');
-  testPvtBCalculationAndVisibilityInvalidation();
-  testRobustZScoreCalibrationAndSingularity();
-  testTwoPhaseInjuryRiskAndModulation();
-  await testReadinessClientGating();
-  testSsrReadinessDashboardRendering();
-  console.log('ALL TASK-023 READINESS TESTS PASSED.');
+  testEmptyAndNonFiniteTrials();
+  testAvailabilityProfilesAndLapseThreshold();
+  await testClientOfflineAndTeamOverview();
+  console.log('[TASK-023] Suite edge-case & TeamOverview Readiness superata con successo.');
 }
 
 main().catch((err: unknown) => {
-  console.error('TASK-023 TEST SUITE FAILED:', err);
+  console.error(err);
   process.exit(1);
 });

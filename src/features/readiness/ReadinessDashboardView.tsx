@@ -1,341 +1,618 @@
 /**
  * src/features/readiness/ReadinessDashboardView.tsx
- * Dashboard Master della Readiness Section a 6 Pilastri (FLOW-3C #15 — Tier 3 ONLY).
- * Integra: PVT-B 3-min, Dual Testing Protocol, 4 Domini Disaccoppiati, Robust Z-Score MAD,
- * Architettura Rischio Infortuni a Due Fasi server-side e Modulazione Carico selettiva.
+ * Vista principale Readiness — I 6 Pilastri Metodologici (esclusiva Elite Club).
+ * - Protetta da `FeatureGate` con blocco esplicito dei ruoli `'athlete'` e `'researcher'`
+ * - Orchestrata tramite `ViewStateContainer` (loading, error, empty, populated)
+ * - Integra contesto atleta attivo (`useAthleteContext`), RBAC (`useTier`), modale PVT-B 3 minuti,
+ *   comparatore Dual-Testing, 4 Domini Disaccoppiati + Z-Score MAD e Modulazione Selettiva dei Carichi
+ * - Conforme a Regola 11 (nessun termine architetturale interno, nessuna citazione nell'intestazione,
+ *   pannello espandibile dedicato `Riferimenti metodologici`, italiano con accenti, target >= 44px).
  *
- * Conforme ad ADR-01 (Thin Client — zero motori statistici o predittivi nel client),
- * ADR-02 (Tier 3 + `silo2_club_bunker`), Regola 01 (zero emoji, strict TS) e Regola 02.
+ * Conforme ad ADR-01 (Thin-Client), Regola 01 (strict TS, zero any, zero emoji) e Regola 02 (costanti MAIUSCOLE, JSDoc).
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Athlete, AthleticAvailabilityStatus } from '../../types/athlete';
+import type { PvtBMetrics, TestingContext } from '../../types/readiness';
+import { TIER_LEVEL_ELITE } from '../../types/tier';
 import { FeatureGate } from '../../components/common/FeatureGate';
-import { ViewStateContainer } from '../../components/common/ViewStateContainer';
+import {
+  ViewStateContainer,
+  type ViewStateStatus,
+} from '../../components/common/ViewStateContainer';
 import {
   ACCENT_CYAN,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
   MIN_TOUCH_TARGET_PX,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
+  SURFACE_DARK_BG,
   SURFACE_SUBTLE_BG,
   TEXT_MUTED_SAFE,
   TEXT_PRIMARY_CONTRAST,
   TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
+  extractSafeErrorMessage,
+  getCommonFocusStyle,
+  sanitizeDisplayText,
 } from '../../components/common/ui-state-utils';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
-import { useBle } from '../../hooks/useBle';
 import { useTier } from '../../hooks/useTier';
+import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
+import { readApiEnvironment } from '../../services/api/api-client';
 import {
-  buildReadinessSnapshot,
+  READINESS_BLOCKED_ROLES,
+  buildDefaultReadinessInputForAthlete,
+  evaluateTwoPhaseInjuryRisk,
   readinessClient,
-  type ReadinessSnapshotResponse,
-  type TeamReadinessOverviewItem,
-} from '../../services/api';
-import type { PvtBMetrics } from '../../types/readiness';
-import { SILO2_CLUB_BUNKER } from '../../types/tier';
+  type PvtBTrialInput,
+  type ReadinessEvaluationInput,
+  type ReadinessEvaluationResponse,
+} from '../../services/api/readiness-client';
 import { DecoupledSubScoresChart } from './DecoupledSubScoresChart';
 import { DualTestingProtocolCard } from './DualTestingProtocolCard';
 import { LoadModulationAdvisory } from './LoadModulationAdvisory';
 import { PvtBTestModal } from './PvtBTestModal';
 
-const DEFAULT_CLUB_ID = 'T7-CLUB-BUNKER';
-const DEFAULT_FALLBACK_ATHLETE_ID = 'ath_elite_01';
-const DEFAULT_FALLBACK_ATHLETE_NAME = 'Atleta Attivo';
+// ============================================================================
+// COSTANTI DI CONFIGURAZIONE VIEW READINESS (REGOLA 02 & REGOLA 11)
+// ============================================================================
+
+export const READINESS_VIEW_TITLE = 'Valutazione Readiness & Rischio Infortuni';
+export const READINESS_VIEW_SUBTITLE =
+  'Monitoraggio integrato della disponibilità psicofisica, vigilanza neurocognitiva e prevenzione infortuni.';
+export const READINESS_GATE_TITLE = 'Valutazione Readiness & Rischio Infortuni';
+export const READINESS_GATE_DESCRIPTION =
+  'La valutazione dei 6 pilastri metodologici, il protocollo PVT-B e la modulazione selettiva dei carichi sono riservati allo staff tecnico e sanitario del piano Elite Club.';
+
+export const READINESS_CONTAINER_RADIUS_PX = 16;
+export const READINESS_MAX_WIDTH_PX = 1360;
+
+const AVAILABILITY_LABELS: Readonly<Record<AthleticAvailabilityStatus, string>> =
+  Object.freeze({
+    fit: 'Idoneo',
+    caution: 'Gestione Cautelativa',
+    rehab: 'Riatletizzazione',
+    injured: 'Indisponibile',
+  });
+
+const SCIENTIFIC_REFERENCES: ReadonlyArray<{
+  readonly title: string;
+  readonly summary: string;
+}> = Object.freeze([
+  {
+    title: 'Basner & Dinges (2011) — Test PVT-B a 3 minuti',
+    summary:
+      'Validazione della versione breve da 180 secondi con soglia lapsus a 355 ms, risposte valide tra 100 e 2000 ms e metrica di velocità reciproca (1/RT).',
+  },
+  {
+    title: 'Rousseeuw & Croux (1993) — Statistica Robusta MAD',
+    summary:
+      'Normalizzazione intra-individuale su Mediana e deviazione mediana assoluta (costante 1.4826) con soglia minima di 7 campioni e compensazione su deviazione media (1.2533).',
+  },
+  {
+    title: 'Architettura Predittiva a Due Fasi & Carichi Selettivi',
+    summary:
+      'Escalation a due livelli: cautela con revisione medica (asimmetria > 15% o ACWR > 1.50), blocco immediato (asimmetria >= 20%, ACWR >= 1.75, >= 5 lapsus PVT-B o >= 2 trigger attivi) e modulazione selettiva per singolo dominio.',
+  },
+]);
+
+export interface ReadinessDashboardViewProps {
+  /** Override opzionale dello stato vista per test e diagnostica. */
+  readonly initialStateOverride?: ViewStateStatus;
+}
 
 /**
- * Vista principale dei 6 Pilastri Readiness per club Tier 3 Elite.
+ * Workspace interno della vista Readiness renderizzato esclusivamente dietro `FeatureGate` Elite Club.
  *
- * @returns Dashboard Readiness protetta da `FeatureGate` (`tier3`) e `ViewStateContainer`
+ * @param props - Eventuale override diagnostico dello stato UI
+ * @returns Vista completa con controlli atleta, test PVT-B, 4 domini, Z-Score MAD e modulazione carichi
  */
-export const ReadinessDashboardView: React.FC = () => {
-  const { tier, isTier3, dataSilo } = useTier();
-  const { selectedAthlete, roster, athleteFullName } = useAthleteContext();
-  const { connectionStatusLabel } = useBle();
+const ReadinessWorkspace: React.FC<ReadinessDashboardViewProps> = ({
+  initialStateOverride,
+}) => {
+  const { tier, role, hasClinicalLicense, dataSilo } = useTier();
+  const { selectedAthlete, roster, allAthletes, athleteFullName, teamName } =
+    useAthleteContext();
 
-  const effectiveSilo = isTier3 ? SILO2_CLUB_BUNKER : dataSilo;
-  const targetAthleteId = selectedAthlete?.id ?? DEFAULT_FALLBACK_ATHLETE_ID;
-  const targetAthleteName = athleteFullName || DEFAULT_FALLBACK_ATHLETE_NAME;
+  const activeAthlete: Athlete | null = useMemo(() => {
+    if (selectedAthlete) {
+      return selectedAthlete;
+    }
+    if (roster.length > 0) {
+      return roster[0];
+    }
+    if (allAthletes.length > 0) {
+      return allAthletes[0];
+    }
+    return null;
+  }, [selectedAthlete, roster, allAthletes]);
 
-  const [viewMode, setViewMode] = useState<'athlete' | 'team'>('athlete');
+  const safeAthleteName = sanitizeDisplayText(
+    athleteFullName || (activeAthlete ? `${activeAthlete.name} ${activeAthlete.surname}` : ''),
+    'Atleta Selezionato'
+  );
+  const safeTeamName = sanitizeDisplayText(teamName, 'Squadra Principale');
+
   const [isPvtModalOpen, setIsPvtModalOpen] = useState<boolean>(false);
-  const [latestPvtSession, setLatestPvtSession] = useState<PvtBMetrics | null>(null);
-  const [snapshot, setSnapshot] = useState<ReadinessSnapshotResponse | null>(() => {
-    if (!isTier3) {
+  const [pvtModalContext, setPvtModalContext] =
+    useState<TestingContext>('pre_session_acute');
+  const [customMorningPvt, setCustomMorningPvt] = useState<PvtBMetrics | undefined>(
+    undefined
+  );
+  const [customPreSessionPvt, setCustomPreSessionPvt] = useState<PvtBMetrics | undefined>(
+    undefined
+  );
+  const [showMethodReferences, setShowMethodReferences] = useState<boolean>(false);
+  const [acknowledgedAlertId, setAcknowledgedAlertId] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [asyncErrorMessage, setAsyncErrorMessage] = useState<string | null>(null);
+  const [syncedEvaluation, setSyncedEvaluation] =
+    useState<ReadinessEvaluationResponse | null>(null);
+
+  // Reset delle prove locali al cambio atleta attivo
+  useEffect(() => {
+    setCustomMorningPvt(undefined);
+    setCustomPreSessionPvt(undefined);
+    setAcknowledgedAlertId(null);
+    setAsyncErrorMessage(null);
+    setSyncedEvaluation(null);
+  }, [activeAthlete?.id]);
+
+  const evaluationInput = useMemo<ReadinessEvaluationInput | null>(() => {
+    if (!activeAthlete) {
       return null;
     }
-    return buildReadinessSnapshot({
+    const base = buildDefaultReadinessInputForAthlete(
+      activeAthlete,
+      role,
       tier,
-      siloPartition: SILO2_CLUB_BUNKER,
-      clubId: DEFAULT_CLUB_ID,
-      athleteId: targetAthleteId,
-      athleteName: targetAthleteName,
-    });
-  });
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+      dataSilo
+    );
+    return {
+      ...base,
+      pvtMorning: customMorningPvt ?? base.pvtMorning,
+      pvtPreSession: customPreSessionPvt ?? base.pvtPreSession,
+    };
+  }, [activeAthlete, role, tier, dataSilo, customMorningPvt, customPreSessionPvt]);
 
-  const loadSnapshot = useCallback(async (): Promise<void> => {
-    if (!isTier3) {
+  const localEvaluationResult = useMemo<{
+    readonly data: ReadinessEvaluationResponse | null;
+    readonly error: string | null;
+  }>(() => {
+    if (!evaluationInput) {
+      return { data: null, error: null };
+    }
+    try {
+      return {
+        data: evaluateTwoPhaseInjuryRisk(evaluationInput),
+        error: null,
+      };
+    } catch (err) {
+      return {
+        data: null,
+        error: extractSafeErrorMessage(
+          err,
+          'Impossibile elaborare la valutazione readiness corrente.'
+        ),
+      };
+    }
+  }, [evaluationInput]);
+
+  const isCloudReadinessEnabled = useMemo<boolean>(
+    () => readApiEnvironment().useCloudBackend,
+    []
+  );
+
+  // Sincronizzazione asincrona BFF client-side solo quando il backend cloud è attivo
+  // (in locale offline localEvaluationResult è già sincrono e identico, evitando doppio calcolo).
+  useEffect(() => {
+    if (!evaluationInput || !isCloudReadinessEnabled) {
       return;
     }
-    setErrorMsg(null);
-    try {
-      const response = await readinessClient.getAthleteReadinessSnapshot({
-        tier,
-        siloPartition: SILO2_CLUB_BUNKER,
-        clubId: DEFAULT_CLUB_ID,
-        athleteId: targetAthleteId,
-        athleteName: targetAthleteName,
-        latestPvtSession,
+    let cancelled = false;
+    void readinessClient
+      .evaluateReadiness(evaluationInput)
+      .then((response) => {
+        if (!cancelled) {
+          setSyncedEvaluation(response.data);
+          setAsyncErrorMessage(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setAsyncErrorMessage(
+            extractSafeErrorMessage(
+              err,
+              'Errore di sincronizzazione nella valutazione readiness.'
+            )
+          );
+        }
       });
-      setSnapshot(response.data);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Errore caricamento snapshot Readiness.'
-      );
-    }
-  }, [isTier3, latestPvtSession, targetAthleteId, targetAthleteName, tier]);
 
-  useEffect(() => {
-    if (isTier3) {
-      void loadSnapshot();
-    }
-  }, [isTier3, loadSnapshot]);
+    return () => {
+      cancelled = true;
+    };
+  }, [evaluationInput, isCloudReadinessEnabled]);
 
-  const teamOverview = useMemo<readonly TeamReadinessOverviewItem[]>(() => {
-    if (!isTier3) {
-      return [];
-    }
-    const rosterList =
-      roster.length > 0
-        ? roster.map((a) => ({ id: a.id, fullName: `${a.name} ${a.surname}`.trim() }))
-        : [{ id: targetAthleteId, fullName: targetAthleteName }];
-    return readinessClient.getTeamReadinessOverview(
-      tier,
-      SILO2_CLUB_BUNKER,
-      DEFAULT_CLUB_ID,
-      rosterList
-    );
-  }, [isTier3, roster, targetAthleteId, targetAthleteName, tier]);
+  const activeEvaluation = syncedEvaluation ?? localEvaluationResult.data;
+  const resolvedError = asyncErrorMessage ?? localEvaluationResult.error;
 
-  const handlePvtCompleted = useCallback((metrics: PvtBMetrics): void => {
-    setLatestPvtSession(metrics);
+  const resolvedViewState: ViewStateStatus = useMemo(() => {
+    if (initialStateOverride !== undefined) {
+      return initialStateOverride;
+    }
+    if (resolvedError !== null) {
+      return 'error';
+    }
+    if (!activeAthlete || !activeEvaluation) {
+      return 'empty';
+    }
+    return 'populated';
+  }, [initialStateOverride, resolvedError, activeAthlete, activeEvaluation]);
+
+  const handleOpenPvtModal = useCallback((context: TestingContext): void => {
+    setPvtModalContext(context);
+    setIsPvtModalOpen(true);
   }, []);
 
-  const viewState = !isTier3
-    ? 'populated'
-    : errorMsg
-    ? 'error'
-    : !snapshot
-    ? 'loading'
-    : 'populated';
+  const handleClosePvtModal = useCallback((): void => {
+    setIsPvtModalOpen(false);
+  }, []);
+
+  const handleSubmitPvtMetrics = useCallback(
+    (
+      metrics: PvtBMetrics,
+      trials: readonly PvtBTrialInput[],
+      wasTabHidden: boolean
+    ): void => {
+      if (metrics.context === 'morning_fasted') {
+        setCustomMorningPvt(metrics);
+      } else {
+        setCustomPreSessionPvt(metrics);
+      }
+
+      if (activeAthlete) {
+        void readinessClient
+          .submitPvtBTest({
+            tier,
+            siloPartition: dataSilo,
+            role,
+            athleteId: activeAthlete.id,
+            context: metrics.context,
+            trials,
+            wasTabHidden,
+            testTimestamp: metrics.testTimestamp,
+          })
+          .catch(() => {
+            // Il client accoda automaticamente in offline sync queue su errori di rete
+          });
+      }
+    },
+    [activeAthlete, tier, dataSilo, role]
+  );
+
+  const handleFocus = useCallback(
+    (id: string, event: React.FocusEvent<HTMLButtonElement>): void => {
+      if (isKeyboardFocusTarget(event.currentTarget)) {
+        setFocusedId(id);
+      }
+    },
+    []
+  );
+
+  const handleBlur = useCallback((): void => {
+    setFocusedId(null);
+  }, []);
+
+  const availabilityStatus = activeAthlete?.availabilityStatus ?? 'fit';
+  const availabilityLabel = AVAILABILITY_LABELS[availabilityStatus];
 
   return (
-    <FeatureGate
-      requiredTier="tier3"
-      title="Readiness Section a 6 Pilastri — Esclusiva Tier 3 Elite"
-      description="Sblocca PVT-B 3-min, Dual Testing Protocol, 4 Domini Disaccoppiati, Robust Z-Score MAD server-side e Two-Phase Injury Risk su Silo 2 Club Bunker."
+    <div
+      style={{
+        width: '100%',
+        maxWidth: `${READINESS_MAX_WIDTH_PX}px`,
+        minWidth: 0,
+        margin: '0 auto',
+        padding: '1.25rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1rem',
+        color: TEXT_PRIMARY_CONTRAST,
+        boxSizing: 'border-box',
+      }}
     >
-      <ViewStateContainer
-        state={viewState}
-        populatedAriaLabel="Dashboard Readiness 6 Pilastri"
-        loadingProps={{
-          variant: 'card',
-          rows: 4,
-          label: `Sincronizzazione Readiness per ${targetAthleteName}...`,
-        }}
-        errorProps={{
-          title: 'Errore caricamento Readiness',
-          error: errorMsg ?? 'Servizio non raggiungibile.',
-          onRetry: () => void loadSnapshot(),
+      {/* Intestazione pulita senza citazioni o termini interni */}
+      <header
+        style={{
+          backgroundColor: SURFACE_CARD_BG,
+          border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+          borderRadius: `${READINESS_CONTAINER_RADIUS_PX}px`,
+          padding: '1.15rem 1.25rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          flexWrap: 'wrap',
+          gap: '0.9rem',
         }}
       >
-        <div
-          style={{
-            maxWidth: '1280px',
-            width: '100%',
-            margin: '0 auto',
-            padding: '1rem 1.25rem 2rem',
-            boxSizing: 'border-box',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.15rem',
-          }}
-        >
-          {/* Header Readiness */}
-          <section
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1 }}>
+          <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800 }}>
+            {READINESS_VIEW_TITLE}
+          </h1>
+          <p
             style={{
-              backgroundColor: SURFACE_CARD_BG,
-              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-              borderRadius: '10px',
-              padding: '1rem 1.15rem',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.85rem',
+              margin: 0,
+              fontSize: '0.88rem',
+              color: TEXT_SECONDARY_CONTRAST,
+              lineHeight: 1.45,
             }}
           >
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    padding: '0.18rem 0.5rem',
-                    borderRadius: '6px',
-                    backgroundColor: 'rgba(56, 189, 248, 0.14)',
-                    border: '1px solid rgba(56, 189, 248, 0.30)',
-                    color: ACCENT_CYAN,
-                  }}
-                >
-                  TIER 3 · SILO 2 BUNKER KMS
-                </span>
-                <span style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>
-                  Sensore BLE/HRV: {connectionStatusLabel}
-                </span>
-              </div>
-              <h2 style={{ margin: '0.35rem 0 0', fontSize: '1.35rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-                Readiness Section (6 Pilastri) — {targetAthleteName}
-              </h2>
-              <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
-                Standardizzazione Robust Z-Score (MAD 28g) e architettura rischio a due fasi lato server.
-              </p>
-            </div>
+            {READINESS_VIEW_SUBTITLE}
+          </p>
 
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'athlete'}
-                onClick={() => setViewMode('athlete')}
+          {activeAthlete && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.55rem',
+                flexWrap: 'wrap',
+                marginTop: '0.25rem',
+              }}
+            >
+              <span style={{ fontSize: '0.86rem', fontWeight: 700, color: ACCENT_CYAN }}>
+                {safeAthleteName}
+              </span>
+              <span style={{ fontSize: '0.8rem', color: TEXT_MUTED_SAFE }}>
+                · {safeTeamName}
+              </span>
+              <span
                 style={{
-                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                  padding: '0.45rem 0.85rem',
-                  borderRadius: '8px',
-                  border: viewMode === 'athlete' ? `1px solid ${ACCENT_CYAN}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
-                  backgroundColor: viewMode === 'athlete' ? 'rgba(56, 189, 248, 0.14)' : SURFACE_SUBTLE_BG,
-                  color: viewMode === 'athlete' ? ACCENT_CYAN : TEXT_SECONDARY_CONTRAST,
-                  fontWeight: 600,
-                  fontSize: '0.8rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Vista Atleta
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'team'}
-                onClick={() => setViewMode('team')}
-                style={{
-                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                  padding: '0.45rem 0.85rem',
-                  borderRadius: '8px',
-                  border: viewMode === 'team' ? `1px solid ${ACCENT_CYAN}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
-                  backgroundColor: viewMode === 'team' ? 'rgba(56, 189, 248, 0.14)' : SURFACE_SUBTLE_BG,
-                  color: viewMode === 'team' ? ACCENT_CYAN : TEXT_SECONDARY_CONTRAST,
-                  fontWeight: 600,
-                  fontSize: '0.8rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Vista Squadra ({teamOverview.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsPvtModalOpen(true)}
-                style={{
-                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                  padding: '0.45rem 0.95rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(22, 199, 132, 0.45)',
-                  backgroundColor: 'rgba(22, 199, 132, 0.16)',
-                  color: '#16C784',
+                  fontSize: '0.72rem',
                   fontWeight: 700,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
+                  padding: '0.18rem 0.6rem',
+                  borderRadius: '999px',
+                  backgroundColor:
+                    availabilityStatus === 'fit' ? SUCCESS_SURFACE_BG : WARNING_SURFACE_BG,
+                  border: `1px solid ${
+                    availabilityStatus === 'fit'
+                      ? SUCCESS_BORDER_COLOR
+                      : WARNING_BORDER_COLOR
+                  }`,
+                  color:
+                    availabilityStatus === 'fit' ? SUCCESS_TEXT_SAFE : WARNING_TEXT_SAFE,
                 }}
               >
-                Avvia Test PVT-B (3 min)
-              </button>
+                Disponibilità: {availabilityLabel}
+              </span>
             </div>
-          </section>
-
-          {viewMode === 'athlete' && snapshot && (
-            <>
-              <DecoupledSubScoresChart domains={snapshot.domains} />
-              <DualTestingProtocolCard
-                morningFasted={snapshot.morningFastedPvt}
-                preSessionAcute={snapshot.preSessionAcutePvt}
-              />
-              <LoadModulationAdvisory riskEvaluation={snapshot.riskEvaluation} />
-            </>
-          )}
-
-          {viewMode === 'team' && (
-            <section className="t7-table-scroll-wrap" aria-label="Tabella Readiness Squadra">
-              <table className="t7-timeline-table">
-                <thead>
-                  <tr>
-                    <th>Atleta</th>
-                    <th className="t7-col-nowrap">Fisiologico</th>
-                    <th className="t7-col-nowrap">Neurocognitivo</th>
-                    <th className="t7-col-nowrap">Neuromuscolare</th>
-                    <th className="t7-col-nowrap">Tolleranza Carico</th>
-                    <th className="t7-col-nowrap">ACWR / Asimm.</th>
-                    <th className="t7-col-nowrap">Stato Two-Phase</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {teamOverview.map((row) => (
-                    <tr key={row.athleteId}>
-                      <td style={{ fontWeight: 600 }}>{row.athleteName}</td>
-                      {row.domains.map((d) => (
-                        <td
-                          key={d.id}
-                          className="t7-col-nowrap"
-                          style={{
-                            fontWeight: 700,
-                            color:
-                              d.statusColor === 'green'
-                                ? '#16C784'
-                                : d.statusColor === 'yellow'
-                                ? '#F0B429'
-                                : '#F04438',
-                          }}
-                        >
-                          {d.score}/100
-                        </td>
-                      ))}
-                      <td className="t7-col-nowrap" style={{ color: TEXT_SECONDARY_CONTRAST }}>
-                        {row.acwrEwma.toFixed(2)} / {row.asymmetryPct.toFixed(1)}%
-                      </td>
-                      <td
-                        className="t7-col-nowrap"
-                        style={{
-                          fontWeight: 700,
-                          color: row.hasRedFlags ? '#FCA5A5' : '#16C784',
-                        }}
-                      >
-                        {row.hasRedFlags ? 'Red Flag Attivo' : 'Idoneo'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
           )}
         </div>
 
-        <PvtBTestModal
-          isOpen={isPvtModalOpen}
-          onClose={() => setIsPvtModalOpen(false)}
-          tier={tier}
-          siloPartition={effectiveSilo}
-          athleteId={targetAthleteId}
-          athleteName={targetAthleteName}
-          onSessionCompleted={handlePvtCompleted}
-        />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.6rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => handleOpenPvtModal('pre_session_acute')}
+            onFocus={(e) => handleFocus('open-pvtb', e)}
+            onBlur={handleBlur}
+            style={{
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+              padding: '0.55rem 1.05rem',
+              borderRadius: '10px',
+              border: `1px solid ${INFO_BORDER_COLOR}`,
+              backgroundColor: INFO_SURFACE_BG,
+              color: ACCENT_CYAN,
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              ...getCommonFocusStyle(focusedId === 'open-pvtb'),
+            }}
+          >
+            Avvia Test PVT-B (3 min)
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={showMethodReferences}
+            onClick={() => setShowMethodReferences((prev) => !prev)}
+            onFocus={(e) => handleFocus('toggle-refs', e)}
+            onBlur={handleBlur}
+            style={{
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+              padding: '0.55rem 1rem',
+              borderRadius: '10px',
+              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+              backgroundColor: SURFACE_SUBTLE_BG,
+              color: TEXT_SECONDARY_CONTRAST,
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              ...getCommonFocusStyle(focusedId === 'toggle-refs'),
+            }}
+          >
+            Riferimenti metodologici
+          </button>
+        </div>
+      </header>
+
+      {/* Pannello espandibile dedicato alle fonti scientifiche (chiuso di default) */}
+      {showMethodReferences && (
+        <section
+          aria-label="Riferimenti metodologici e fonti scientifiche"
+          style={{
+            backgroundColor: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+            borderRadius: `${READINESS_CONTAINER_RADIUS_PX}px`,
+            padding: '1rem 1.15rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.65rem',
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700 }}>
+            Riferimenti metodologici
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+              gap: '0.7rem',
+            }}
+          >
+            {SCIENTIFIC_REFERENCES.map((refItem) => (
+              <article
+                key={refItem.title}
+                style={{
+                  padding: '0.75rem',
+                  borderRadius: '10px',
+                  backgroundColor: SURFACE_DARK_BG,
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: ACCENT_CYAN,
+                    marginBottom: '0.25rem',
+                  }}
+                >
+                  {refItem.title}
+                </div>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '0.78rem',
+                    color: TEXT_SECONDARY_CONTRAST,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  {refItem.summary}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Orchestrazione dei 4 stati UI standardizzati */}
+      <ViewStateContainer
+        state={resolvedViewState}
+        populatedAriaLabel="Contenuto valutazione readiness a 6 pilastri"
+        loadingProps={{
+          label: 'Caricamento valutazione readiness',
+          rows: 4,
+        }}
+        emptyProps={{
+          title: 'Nessun atleta selezionato',
+          description:
+            'Seleziona un atleta dal contesto attivo per visualizzare vigilanza PVT-B, domini disaccoppiati e modulazione dei carichi.',
+        }}
+        errorProps={{
+          title: 'Errore durante la valutazione readiness',
+          message:
+            resolvedError ??
+            'Impossibile completare l\'elaborazione dei dati readiness correnti.',
+          onRetry: () => {
+            setAsyncErrorMessage(null);
+            setSyncedEvaluation(null);
+          },
+        }}
+      >
+        {activeEvaluation && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {acknowledgedAlertId && (
+              <div
+                role="status"
+                style={{
+                  padding: '0.7rem 0.95rem',
+                  borderRadius: '12px',
+                  backgroundColor: SUCCESS_SURFACE_BG,
+                  border: `1px solid ${SUCCESS_BORDER_COLOR}`,
+                  color: SUCCESS_TEXT_SAFE,
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                }}
+              >
+                Presa visione dell'allerta operativa registrata per {safeAthleteName}.
+              </div>
+            )}
+
+            <DualTestingProtocolCard
+              morningMetrics={activeEvaluation.dualComparison?.morningMetrics}
+              preSessionMetrics={activeEvaluation.dualComparison?.preSessionMetrics}
+              comparison={activeEvaluation.dualComparison}
+              onLaunchPvtTest={handleOpenPvtModal}
+            />
+
+            <div className="readiness-table-wrapper" style={{ maxWidth: '100%', overflowX: 'auto', minWidth: 0 }}>
+              <DecoupledSubScoresChart
+                fourDomains={activeEvaluation.fourDomains}
+                baselineStatus={activeEvaluation.baselineStatus}
+                zScores={activeEvaluation.zScores}
+              />
+            </div>
+
+            <LoadModulationAdvisory
+              riskEvaluation={activeEvaluation.riskEvaluation}
+              redFlagTriggers={activeEvaluation.redFlagTriggers}
+              recommendations={activeEvaluation.loadModulationRecommendations}
+              clinicalRedFlagPayload={activeEvaluation.clinicalRedFlagPayload}
+              recommendationSummary={activeEvaluation.composite.recommendationSummary}
+              roleOverride={role}
+              hasClinicalLicenseOverride={hasClinicalLicense}
+              onAcknowledgeRedFlag={(alertId) => setAcknowledgedAlertId(alertId)}
+            />
+          </div>
+        )}
       </ViewStateContainer>
+
+      <PvtBTestModal
+        isOpen={isPvtModalOpen}
+        initialContext={pvtModalContext}
+        athleteName={safeAthleteName}
+        onClose={handleClosePvtModal}
+        onSubmitMetrics={handleSubmitPvtMetrics}
+      />
+    </div>
+  );
+};
+
+/**
+ * Vista Readiness Section (6 Pilastri Metodologici) protetta da `FeatureGate` Elite Club
+ * con esclusione esplicita dei ruoli `'athlete'` e `'researcher'`.
+ *
+ * @param props - Proprietà opzionali di test per stato iniziale
+ * @returns Vista protetta da controllo piano e ruolo operativo
+ */
+export const ReadinessDashboardView: React.FC<ReadinessDashboardViewProps> = (props) => {
+  return (
+    <FeatureGate
+      requiredTier={TIER_LEVEL_ELITE}
+      blockedRoles={READINESS_BLOCKED_ROLES}
+      title={READINESS_GATE_TITLE}
+      description={READINESS_GATE_DESCRIPTION}
+    >
+      <ReadinessWorkspace {...props} />
     </FeatureGate>
   );
 };
+
+export default ReadinessDashboardView;

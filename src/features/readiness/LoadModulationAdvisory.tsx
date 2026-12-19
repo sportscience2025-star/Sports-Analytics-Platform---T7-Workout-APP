@@ -1,136 +1,392 @@
 /**
  * src/features/readiness/LoadModulationAdvisory.tsx
- * Pannello per il Pilastro 5 (Architettura Rischio Infortuni a Due Fasi server-side)
- * e il Pilastro 6 (Modulazione mirata del carico AI + `ClinicalRedFlagAlert` GDPR Art. 9).
+ * Pannello di Modulazione Selettiva dei Carichi (Pilastro 6) e Triage Rischio Infortuni a Due Fasi (Pilastro 5).
+ * - Integra `ClinicalRedFlagAlert` quando `riskEvaluation.hasRedFlags === true` (GDPR Art. 9 compliant)
+ * - Mostra i trigger deterministici di Fase 1 (asimmetria > 15%, ACWR > 1.50, deficit neurale PVT-B)
+ * - Prescrive aggiustamenti selettivi per singolo dominio di stimolo (blocco, riduzione, mantenimento, priorità recupero).
  *
- * Conforme ad ADR-01, ADR-02, Regola 01 (zero emoji, strict TS) e Regola 02.
+ * Conforme ad ADR-01, Regola 01 (strict TS, zero any, zero emoji), Regola 02 (costanti MAIUSCOLE, JSDoc)
+ * e Regola 11 (italiano corretto con accenti, zero termini interni, target >= 44px).
  */
 
 import React from 'react';
-import { ClinicalRedFlagAlert } from '../../components/common/ClinicalRedFlagAlert';
-import type { TwoPhaseRiskServerResponse } from '../../services/api/readiness-client';
+import type { InjuryAlertLevel, InjuryRiskEvaluation } from '../../types/readiness';
+import type { UserRole } from '../../types/tier';
 import {
+  ClinicalRedFlagAlert,
+  type ClinicalRedFlagPayload,
+} from '../../components/common/ClinicalRedFlagAlert';
+import type {
+  LoadModulationAction,
+  LoadModulationRecommendation,
+  RedFlagTrigger,
+} from '../../services/api/readiness-client';
+import {
+  ACCENT_CYAN,
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
+  SUCCESS_BORDER_COLOR,
+  SUCCESS_SURFACE_BG,
+  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
-  SURFACE_SUBTLE_BG,
+  SURFACE_DARK_BG,
   TEXT_MUTED_SAFE,
   TEXT_PRIMARY_CONTRAST,
   TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
 } from '../../components/common/ui-state-utils';
 
+// ============================================================================
+// COSTANTI & MAPPATURE STILISTICHE MODULAZIONE CARICHI (REGOLA 02)
+// ============================================================================
+
+export const ADVISORY_CARD_RADIUS_PX = 16;
+
+interface ActionBadgeToken {
+  readonly label: string;
+  readonly textColor: string;
+  readonly bgColor: string;
+  readonly borderColor: string;
+}
+
+const ACTION_BADGE_MAP: Readonly<Record<LoadModulationAction, ActionBadgeToken>> =
+  Object.freeze({
+    BLOCKED: Object.freeze({
+      label: 'Sospeso',
+      textColor: ERROR_TEXT_SAFE,
+      bgColor: ERROR_SURFACE_BG,
+      borderColor: ERROR_BORDER_COLOR,
+    }),
+    REDUCED: Object.freeze({
+      label: 'Ridotto',
+      textColor: WARNING_TEXT_SAFE,
+      bgColor: WARNING_SURFACE_BG,
+      borderColor: WARNING_BORDER_COLOR,
+    }),
+    MAINTAINED: Object.freeze({
+      label: 'Mantenuto',
+      textColor: SUCCESS_TEXT_SAFE,
+      bgColor: SUCCESS_SURFACE_BG,
+      borderColor: SUCCESS_BORDER_COLOR,
+    }),
+    PRIORITIZED: Object.freeze({
+      label: 'Prioritario',
+      textColor: ACCENT_CYAN,
+      bgColor: INFO_SURFACE_BG,
+      borderColor: INFO_BORDER_COLOR,
+    }),
+  });
+
+const ALERT_LEVEL_LABELS: Readonly<Record<InjuryAlertLevel, string>> = Object.freeze({
+  optimal: 'Idoneità Piena',
+  moderate_monitor: 'Monitoraggio Attivo',
+  high_fatigue_overload: 'Sovraccarico / Fatica Acuta',
+  clinical_restriction: 'Restrizione Clinica Immediata',
+});
+
 export interface LoadModulationAdvisoryProps {
-  /** Risposta integrata del modello Two-Phase server-side ricevuta via BFF. */
-  readonly riskEvaluation: TwoPhaseRiskServerResponse;
+  /** Valutazione rischio infortuni a due fasi restituita dal server. */
+  readonly riskEvaluation: InjuryRiskEvaluation;
+  /** Segnalazioni deterministiche di Fase 1 rilevate. */
+  readonly redFlagTriggers: readonly RedFlagTrigger[];
+  /** Prescrizioni selettive di modulazione carico per dominio di stimolo. */
+  readonly recommendations: readonly LoadModulationRecommendation[];
+  /** Payload conforme a `ClinicalRedFlagAlert` quando `hasRedFlags === true`. */
+  readonly clinicalRedFlagPayload: ClinicalRedFlagPayload | null;
+  /** Riepilogo sintetico della valutazione corrente. */
+  readonly recommendationSummary: string;
+  /** Override opzionale ruolo RBAC per collaudo deterministico. */
+  readonly roleOverride?: UserRole;
+  /** Override opzionale licenza sanitaria per collaudo deterministico. */
+  readonly hasClinicalLicenseOverride?: boolean;
+  /** Callback opzionale alla conferma di presa visione dell'allerta clinica. */
+  readonly onAcknowledgeRedFlag?: (alertId: string) => void;
 }
 
 /**
- * Renderizza gli alert di Fase 1 (tramite `ClinicalRedFlagAlert`) e le prescrizioni
- * selettive di modulazione del carico (Fase 2).
+ * Formatta una variazione percentuale di intensità o volume in etichetta compatta.
  *
- * @param props Risultati modello rischio e prescrizioni operative
- * @returns Pannello di modulazione carico e tutela clinica
+ * @param pct - Variazione percentuale (es. -35, 0, +20)
+ * @returns Stringa formattata leggibile
+ */
+function formatModifierPct(pct: number): string {
+  if (!Number.isFinite(pct) || pct === 0) {
+    return '0%';
+  }
+  return pct > 0 ? `+${pct}%` : `${pct}%`;
+}
+
+/**
+ * Pannello operativo per la gestione delle Red Flag cliniche e la modulazione selettiva del carico.
+ *
+ * @param props - Risultati Fase 1/2, prescrizioni selettive e payload alert clinico
+ * @returns Sezione completa Dark Cockpit con alert clinico (se presente) e prescrizioni mirate
  */
 export const LoadModulationAdvisory: React.FC<LoadModulationAdvisoryProps> = ({
   riskEvaluation,
+  redFlagTriggers,
+  recommendations,
+  clinicalRedFlagPayload,
+  recommendationSummary,
+  roleOverride,
+  hasClinicalLicenseOverride,
+  onAcknowledgeRedFlag,
 }) => {
-  const { evaluation, phase2ProbabilityPct, prescriptions, clinicalRedFlagPayload } =
-    riskEvaluation;
+  const alertTitle = ALERT_LEVEL_LABELS[riskEvaluation.alertLevel];
+  const isCritical =
+    riskEvaluation.alertLevel === 'clinical_restriction' ||
+    riskEvaluation.alertLevel === 'high_fatigue_overload';
 
   return (
     <section
-      aria-label="Analisi Rischio Infortuni Two-Phase e Modulazione Carico"
+      aria-label="Modulazione selettiva dei carichi e controllo rischio infortuni"
       style={{
         backgroundColor: SURFACE_CARD_BG,
         border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-        borderRadius: '10px',
-        padding: '1rem',
+        borderRadius: `${ADVISORY_CARD_RADIUS_PX}px`,
+        padding: '1.15rem',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.85rem',
+        gap: '1rem',
+        boxSizing: 'border-box',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <div>
-          <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            Two-Phase Injury Risk &amp; Modulazione Carico (Server-Side ADR-01)
-          </h4>
-          <span style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-            Fase 1 Red Flag deterministiche + Fase 2 modello multivariato (Rationale AI {evaluation.twoPhaseRationalePercentage}%).
-          </span>
-        </div>
-
-        <span
-          className="t7-tabular"
-          style={{
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            padding: '0.25rem 0.6rem',
-            borderRadius: '6px',
-            backgroundColor: evaluation.hasRedFlags
-              ? 'rgba(240, 68, 56, 0.14)'
-              : 'rgba(22, 199, 132, 0.14)',
-            border: evaluation.hasRedFlags
-              ? '1px solid rgba(240, 68, 56, 0.45)'
-              : '1px solid rgba(22, 199, 132, 0.38)',
-            color: evaluation.hasRedFlags ? '#FCA5A5' : '#16C784',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          Indice Rischio Fase 2: {phase2ProbabilityPct}%
-        </span>
-      </div>
-
-      {clinicalRedFlagPayload && (
-        <ClinicalRedFlagAlert payload={clinicalRedFlagPayload} variant="banner" />
-      )}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-        {prescriptions.map((rx) => (
-          <div
-            key={rx.id}
+      {/* Intestazione rischio a due fasi */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+          <h3
             style={{
-              backgroundColor: SURFACE_SUBTLE_BG,
-              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-              borderLeft:
-                rx.priority === 'high'
-                  ? '3px solid #F0B429'
-                  : '3px solid #16C784',
-              borderRadius: '8px',
-              padding: '0.75rem 0.85rem',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              gap: '0.75rem',
-              flexWrap: 'wrap',
+              margin: 0,
+              fontSize: '1.02rem',
+              fontWeight: 700,
+              color: TEXT_PRIMARY_CONTRAST,
             }}
           >
-            <div style={{ flex: '1 1 280px', minWidth: 0 }}>
-              <div style={{ fontSize: '0.84rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-                {rx.title}
-              </div>
-              <div style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST, marginTop: '0.2rem', lineHeight: 1.45 }}>
-                {rx.directive}
-              </div>
-            </div>
+            Valutazione Rischio &amp; Modulazione Selettiva dei Carichi
+          </h3>
+          <p
+            style={{
+              margin: 0,
+              fontSize: '0.82rem',
+              color: TEXT_SECONDARY_CONTRAST,
+              lineHeight: 1.45,
+            }}
+          >
+            {recommendationSummary}
+          </p>
+        </div>
 
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              padding: '0.28rem 0.7rem',
+              borderRadius: '999px',
+              backgroundColor: isCritical ? ERROR_SURFACE_BG : SUCCESS_SURFACE_BG,
+              border: `1px solid ${isCritical ? ERROR_BORDER_COLOR : SUCCESS_BORDER_COLOR}`,
+              color: isCritical ? ERROR_TEXT_SAFE : SUCCESS_TEXT_SAFE,
+            }}
+          >
+            {alertTitle}
+          </span>
+          {riskEvaluation.medicalReviewRequired && (
             <span
-              className="t7-tabular"
               style={{
-                fontSize: '0.75rem',
+                fontSize: '0.74rem',
                 fontWeight: 700,
-                padding: '0.2rem 0.55rem',
-                borderRadius: '6px',
-                backgroundColor: 'rgba(9, 11, 14, 0.6)',
-                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-                color: rx.deltaVolumePct < 0 ? '#F0B429' : TEXT_MUTED_SAFE,
-                whiteSpace: 'nowrap',
+                padding: '0.28rem 0.7rem',
+                borderRadius: '999px',
+                backgroundColor: WARNING_SURFACE_BG,
+                border: `1px solid ${WARNING_BORDER_COLOR}`,
+                color: WARNING_TEXT_SAFE,
               }}
             >
-              Delta Carico: {rx.deltaVolumePct > 0 ? `+${rx.deltaVolumePct}%` : `${rx.deltaVolumePct}%`}
+              Revisione Sanitaria Richiesta
             </span>
-          </div>
-        ))}
+          )}
+        </div>
+      </div>
+
+      {/* Allerta clinica condivisa protetta da mascheramento dati sanitari */}
+      {riskEvaluation.hasRedFlags && clinicalRedFlagPayload && (
+        <ClinicalRedFlagAlert
+          payload={clinicalRedFlagPayload}
+          variant="banner"
+          roleOverride={roleOverride}
+          hasClinicalLicenseOverride={hasClinicalLicenseOverride}
+          onAcknowledge={onAcknowledgeRedFlag}
+        />
+      )}
+
+      {/* Soglie deterministiche Fase 1 */}
+      {redFlagTriggers.length > 0 && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '0.65rem',
+          }}
+        >
+          {redFlagTriggers.map((trigger) => {
+            const isHard = trigger.severity === 'hard_stop';
+            return (
+              <article
+                key={trigger.code}
+                style={{
+                  padding: '0.8rem',
+                  borderRadius: '12px',
+                  backgroundColor: SURFACE_DARK_BG,
+                  border: `1px solid ${isHard ? ERROR_BORDER_COLOR : WARNING_BORDER_COLOR}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.35rem',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: isHard ? ERROR_TEXT_SAFE : WARNING_TEXT_SAFE,
+                  }}
+                >
+                  {trigger.title}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: TEXT_PRIMARY_CONTRAST }}>
+                  Rilevato: <strong>{trigger.measuredLabel}</strong> · Soglia:{' '}
+                  {trigger.thresholdLabel}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE, lineHeight: 1.4 }}>
+                  {trigger.operationalNote}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Griglia prescrizioni selettive per dominio di stimolo */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+        <div
+          style={{
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            color: TEXT_SECONDARY_CONTRAST,
+          }}
+        >
+          Prescrizioni Operative per Dominio di Stimolo
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gap: '0.7rem',
+          }}
+        >
+          {recommendations.map((rec) => {
+            const badge = ACTION_BADGE_MAP[rec.action];
+            return (
+              <article
+                key={rec.id}
+                style={{
+                  padding: '0.85rem',
+                  borderRadius: '12px',
+                  backgroundColor: SURFACE_DARK_BG,
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      color: TEXT_PRIMARY_CONTRAST,
+                    }}
+                  >
+                    {rec.stimulusDomain}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      padding: '0.18rem 0.55rem',
+                      borderRadius: '999px',
+                      backgroundColor: badge.bgColor,
+                      border: `1px solid ${badge.borderColor}`,
+                      color: badge.textColor,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {badge.label}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: '0.9rem',
+                    fontSize: '0.78rem',
+                    color: TEXT_SECONDARY_CONTRAST,
+                  }}
+                >
+                  <span>
+                    Intensità:{' '}
+                    <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>
+                      {formatModifierPct(rec.intensityModifierPct)}
+                    </strong>
+                  </span>
+                  <span>
+                    Volume:{' '}
+                    <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>
+                      {formatModifierPct(rec.volumeModifierPct)}
+                    </strong>
+                  </span>
+                </div>
+
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '0.78rem',
+                    color: TEXT_MUTED_SAFE,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  {rec.rationale}
+                </p>
+              </article>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
 };
+
+export default LoadModulationAdvisory;
