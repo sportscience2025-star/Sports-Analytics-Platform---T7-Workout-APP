@@ -95,9 +95,11 @@ const ASYMMETRY_ALERT_THRESHOLD_PCT = 10.0;
 const PELVIC_TILT_ALERT_THRESHOLD_DEG = 6.0;
 const DEG_CONV = 180 / Math.PI;
 const PERCENT_SCALE = 100;
+const DEFAULT_ASPECT_RATIO_16_9 = 16 / 9;
+const STRAIGHT_ANGLE_DEG = 180;
 
 export const UNCALIBRATED_HR_PROXY_WARNING =
-  'Proxy FC non calibrato: in assenza di campioni ematici di lattato (mmol/L) accoppiati a carico esterno, non e fisiologicamente valido stimare soglie fisse a 2.0 e 4.0 mmol/L dalla sola frequenza cardiaca BLE.';
+  'Proxy FC non calibrato: in assenza di campioni ematici di lattato (mmol/L) accoppiati a carico esterno, non è fisiologicamente valido stimare soglie fisse a 2.0 e 4.0 mmol/L dalla sola frequenza cardiaca BLE.';
 
 // ============================================================================
 // CONTRATTI DTO REQUEST / RESPONSE FLOW-4B
@@ -139,6 +141,7 @@ export interface ProLiveSessionRequest {
     readonly durationSec: number;
     readonly resolution: '720p' | '1080p';
     readonly fps: number;
+    readonly aspectRatio?: number;
   };
   readonly landmarksSample: readonly PoseLandmark2D[];
   readonly siloPartition?: DataSiloPartition;
@@ -240,82 +243,106 @@ function findLandmark(
 }
 
 /**
+ * Verifica che un landmark 2D esista e possieda coordinate numeriche finite.
+ */
+function isFiniteLandmark(landmark: PoseLandmark2D | undefined): landmark is PoseLandmark2D {
+  return (
+    landmark !== undefined &&
+    Number.isFinite(landmark.x) &&
+    Number.isFinite(landmark.y)
+  );
+}
+
+/**
+ * Calcola l'angolo articolare in gradi tra due vettori 2D usando `Math.acos` con clamping `[-1, 1]`.
+ */
+function computeVectorAngleDeg(uX: number, uY: number, vX: number, vY: number): number | null {
+  const mag = Math.hypot(uX, uY) * Math.hypot(vX, vY);
+  if (!Number.isFinite(mag) || mag <= 1e-6) {
+    return null;
+  }
+  const cos = Math.min(1, Math.max(-1, (uX * vX + uY * vY) / mag));
+  const angle = Math.acos(cos) * DEG_CONV;
+  return Number.isFinite(angle) ? angle : null;
+}
+
+/**
  * Interpola linearmente frequenza cardiaca e carico esterno per una concentrazione target di lattato.
- * Restituisce null se i campioni non attraversano o non coprono la soglia in modo valido.
+ * Richiede una curva monotona ordinata per lattato ematico e non effettua mai estrapolazione oltre
+ * l'intervallo osservato: restituisce `null` se la soglia cade fuori dal range dei campioni.
  */
 function interpolateThresholdFromSamples(
   samples: readonly (T7LactateStepSampleDto & { bloodLactateMmolL: number })[],
   targetLactateMmol: number
 ): { hrBpm: number; externalLoad: number } | null {
-  if (samples.length < 2) {
+  if (!Number.isFinite(targetLactateMmol) || samples.length < 2) {
     return null;
   }
 
-  for (let i = 0; i < samples.length - 1; i += 1) {
-    const a = samples[i];
-    const b = samples[i + 1];
-    const minL = Math.min(a.bloodLactateMmolL, b.bloodLactateMmolL);
-    const maxL = Math.max(a.bloodLactateMmolL, b.bloodLactateMmolL);
+  const validSamples = samples.filter(
+    (s) =>
+      Number.isFinite(s.bloodLactateMmolL) &&
+      Number.isFinite(s.hrBpm) &&
+      Number.isFinite(s.externalLoad)
+  );
+  if (validSamples.length < 2) {
+    return null;
+  }
 
-    if (targetLactateMmol >= minL && targetLactateMmol <= maxL) {
+  const sortedByLactate = [...validSamples].sort(
+    (a, b) =>
+      a.bloodLactateMmolL - b.bloodLactateMmolL ||
+      a.externalLoad - b.externalLoad ||
+      a.step - b.step
+  );
+
+  const minObserved = sortedByLactate[0].bloodLactateMmolL;
+  const maxObserved = sortedByLactate[sortedByLactate.length - 1].bloodLactateMmolL;
+  if (targetLactateMmol < minObserved || targetLactateMmol > maxObserved) {
+    return null;
+  }
+
+  for (let i = 0; i < sortedByLactate.length - 1; i += 1) {
+    const a = sortedByLactate[i];
+    const b = sortedByLactate[i + 1];
+
+    if (targetLactateMmol >= a.bloodLactateMmolL && targetLactateMmol <= b.bloodLactateMmolL) {
       const span = b.bloodLactateMmolL - a.bloodLactateMmolL;
       const ratio = Math.abs(span) < 1e-6 ? 0.5 : (targetLactateMmol - a.bloodLactateMmolL) / span;
-      return {
-        hrBpm: Math.round(a.hrBpm + ratio * (b.hrBpm - a.hrBpm)),
-        externalLoad: Number((a.externalLoad + ratio * (b.externalLoad - a.externalLoad)).toFixed(1)),
-      };
+      const hrBpm = Math.round(a.hrBpm + ratio * (b.hrBpm - a.hrBpm));
+      const externalLoad = Number((a.externalLoad + ratio * (b.externalLoad - a.externalLoad)).toFixed(1));
+      if (!Number.isFinite(hrBpm) || !Number.isFinite(externalLoad)) {
+        return null;
+      }
+      return { hrBpm, externalLoad };
     }
   }
 
-  // Regressione lineare semplice di ripiego sui campioni ematici reali se la soglia e leggermente oltre l'ultimo step
-  let sumX = 0;
-  let sumYHr = 0;
-  let sumYLoad = 0;
-  for (const s of samples) {
-    sumX += s.bloodLactateMmolL;
-    sumYHr += s.hrBpm;
-    sumYLoad += s.externalLoad;
-  }
-  const n = samples.length;
-  const meanX = sumX / n;
-  const meanHr = sumYHr / n;
-  const meanLoad = sumYLoad / n;
-
-  let sxx = 0;
-  let sxyHr = 0;
-  let sxyLoad = 0;
-  for (const s of samples) {
-    const dx = s.bloodLactateMmolL - meanX;
-    sxx += dx * dx;
-    sxyHr += dx * (s.hrBpm - meanHr);
-    sxyLoad += dx * (s.externalLoad - meanLoad);
-  }
-  if (sxx <= 1e-6) {
-    return null;
-  }
-
-  const estHr = Math.round(
-    Math.min(MAX_HEART_RATE_BPM, Math.max(MIN_HEART_RATE_BPM, meanHr + (sxyHr / sxx) * (targetLactateMmol - meanX)))
-  );
-  const estLoad = Math.max(0, Number((meanLoad + (sxyLoad / sxx) * (targetLactateMmol - meanX)).toFixed(1)));
-  return { hrBpm: estHr, externalLoad: estLoad };
+  return null;
 }
 
 /**
  * Deriva gli angoli specifici e le correzioni live AI 70% dai landmark compatti inviati dal Worker.
  */
-function deriveLiveCorrectionsFromLandmarks(landmarks: readonly PoseLandmark2D[]): {
+function deriveLiveCorrectionsFromLandmarks(
+  landmarks: readonly PoseLandmark2D[],
+  aspectRatio: number = DEFAULT_ASPECT_RATIO_16_9
+): {
   primaryAngles: ProLiveSessionResponse['primaryAngles'];
   specificAngles: ProLiveSessionResponse['specificAngles'];
   realtimeCorrections: readonly ProLiveCorrectionCue[];
   summaryConsiderations: string;
 } {
+  const safeAspect =
+    Number.isFinite(aspectRatio) && aspectRatio > 0
+      ? aspectRatio
+      : DEFAULT_ASPECT_RATIO_16_9;
+
   const hipR = findLandmark(landmarks, 'hip_r');
   const hipL = findLandmark(landmarks, 'hip_l');
   const kneeR = findLandmark(landmarks, 'knee_r');
   const kneeL = findLandmark(landmarks, 'knee_l');
   const ankleR = findLandmark(landmarks, 'ankle_r');
-  const ankleL = findLandmark(landmarks, 'ankle_l');
   const shoulderR = findLandmark(landmarks, 'shoulder_r');
 
   let kneeFlexionDeg = 148.0;
@@ -324,39 +351,53 @@ function deriveLiveCorrectionsFromLandmarks(landmarks: readonly PoseLandmark2D[]
   let pelvicTiltDeg = 2.4;
   let asymmetryLeftRightPct = 3.8;
 
-  if (hipR && kneeR && ankleR) {
+  if (isFiniteLandmark(hipR) && isFiniteLandmark(kneeR) && isFiniteLandmark(ankleR)) {
     const uX = hipR.x - kneeR.x;
     const uY = hipR.y - kneeR.y;
     const vX = ankleR.x - kneeR.x;
     const vY = ankleR.y - kneeR.y;
-    const mag = Math.hypot(uX, uY) * Math.hypot(vX, vY);
-    if (mag > 1e-6) {
-      const cos = Math.min(1, Math.max(-1, (uX * vX + uY * vY) / mag));
-      kneeFlexionDeg = Number((Math.acos(cos) * DEG_CONV).toFixed(1));
+    const rawKneeAngle = computeVectorAngleDeg(uX, uY, vX, vY);
+    if (rawKneeAngle !== null) {
+      kneeFlexionDeg = Number(rawKneeAngle.toFixed(1));
     }
-    const midHipAnkleX = (hipR.x + ankleR.x) / 2;
-    kneeValgusDeg = Number((Math.abs(kneeR.x - midHipAnkleX) * PERCENT_SCALE).toFixed(1));
+
+    // Angolo frontale di valgismo reale in gradi compensato per aspect ratio dell'immagine
+    const scaledUX = uX * safeAspect;
+    const scaledVX = vX * safeAspect;
+    const dot = scaledUX * scaledVX + uY * vY;
+    const crossMag = Math.abs(scaledUX * vY - uY * scaledVX);
+    const frontalAngleDeg = computeVectorAngleDeg(scaledUX, uY, scaledVX, vY);
+    if (frontalAngleDeg !== null && Number.isFinite(dot) && Number.isFinite(crossMag)) {
+      const valgusFromAtan2 = Math.atan2(crossMag, -dot) * DEG_CONV;
+      const valgusFromAcos = Math.abs(STRAIGHT_ANGLE_DEG - frontalAngleDeg);
+      const resolvedValgus = Number.isFinite(valgusFromAtan2) ? valgusFromAtan2 : valgusFromAcos;
+      kneeValgusDeg = Number(resolvedValgus.toFixed(1));
+    }
   }
 
-  if (shoulderR && hipR && kneeR) {
+  if (isFiniteLandmark(shoulderR) && isFiniteLandmark(hipR) && isFiniteLandmark(kneeR)) {
     const uX = shoulderR.x - hipR.x;
     const uY = shoulderR.y - hipR.y;
     const vX = kneeR.x - hipR.x;
     const vY = kneeR.y - hipR.y;
-    const mag = Math.hypot(uX, uY) * Math.hypot(vX, vY);
-    if (mag > 1e-6) {
-      const cos = Math.min(1, Math.max(-1, (uX * vX + uY * vY) / mag));
-      hipAngleDeg = Number((Math.acos(cos) * DEG_CONV).toFixed(1));
+    const rawHipAngle = computeVectorAngleDeg(uX, uY, vX, vY);
+    if (rawHipAngle !== null) {
+      hipAngleDeg = Number(rawHipAngle.toFixed(1));
     }
   }
 
-  if (hipR && hipL) {
+  if (isFiniteLandmark(hipR) && isFiniteLandmark(hipL)) {
     const dx = Math.abs(hipR.x - hipL.x);
     const dy = Math.abs(hipR.y - hipL.y);
     pelvicTiltDeg = dx > 1e-4 ? Number((Math.atan2(dy, dx) * DEG_CONV).toFixed(1)) : 2.0;
   }
 
-  if (kneeR && kneeL && hipR && hipL) {
+  if (
+    isFiniteLandmark(kneeR) &&
+    isFiniteLandmark(kneeL) &&
+    isFiniteLandmark(hipR) &&
+    isFiniteLandmark(hipL)
+  ) {
     const diff = Math.abs(Math.abs(kneeR.y - hipR.y) - Math.abs(kneeL.y - hipL.y));
     const base = Math.max(0.05, (Math.abs(kneeR.y - hipR.y) + Math.abs(kneeL.y - hipL.y)) / 2);
     asymmetryLeftRightPct = Number(((diff / base) * PERCENT_SCALE).toFixed(1));
@@ -510,7 +551,7 @@ export class ProAnalysisClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: error instanceof Error ? error.message : 'Errore di rete ProAnalysisClient',
+        message: error instanceof Error ? error.message : 'Errore di rete durante l\'analisi video.',
         retryable: true,
         requestId,
         endpoint,
@@ -538,7 +579,7 @@ export class ProAnalysisClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Connessione wearable T7 non consentita in Tier 1 Consumer.',
+        message: 'Connessione wearable T7 non consentita nel piano Base.',
         retryable: false,
         requestId,
         endpoint: T7_DEVICE_HANDSHAKE_ENDPOINT,
@@ -554,7 +595,7 @@ export class ProAnalysisClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_BAD_REQUEST,
-        message: 'Dispositivo non supportato in Tier 2: connetti un sensore ufficiale a marchio T7.',
+        message: 'Dispositivo non supportato nel piano Professionista: connetti un sensore ufficiale a marchio T7.',
         retryable: false,
         requestId,
         endpoint: T7_DEVICE_HANDSHAKE_ENDPOINT,
@@ -607,7 +648,7 @@ export class ProAnalysisClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Live Camera AI 70% disponibile esclusivamente dal piano Tier 2 Pro.',
+        message: 'Analisi video in tempo reale disponibile esclusivamente dal piano Professionista.',
         retryable: false,
         requestId,
         endpoint: PRO_ANALYSIS_LIVE_SESSION_ENDPOINT,
@@ -620,7 +661,7 @@ export class ProAnalysisClient {
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
         message:
-          'Salvataggio nel Catalogo Esercizi vietato in Tier 2: i video AI restano confinati in pro_analysis_sessions.',
+          'Salvataggio nel Catalogo Esercizi non consentito nel piano Professionista: le analisi video restano confinate nell\'archivio di Data Analysis.',
         retryable: false,
         requestId,
         endpoint: PRO_ANALYSIS_LIVE_SESSION_ENDPOINT,
@@ -650,7 +691,10 @@ export class ProAnalysisClient {
       );
     }
 
-    const derived = deriveLiveCorrectionsFromLandmarks(request.landmarksSample);
+    const derived = deriveLiveCorrectionsFromLandmarks(
+      request.landmarksSample,
+      request.videoMetadata.aspectRatio
+    );
 
     return {
       data: {
@@ -689,7 +733,7 @@ export class ProAnalysisClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Analisi soglie lattato T7 riservata a Tier 2 Pro e Tier 3 Elite.',
+        message: 'Analisi soglie lattato T7 riservata ai piani Professionista e Club Elite.',
         retryable: false,
         requestId,
         endpoint: PRO_ANALYSIS_LACTATE_ENDPOINT,
@@ -748,9 +792,28 @@ export class ProAnalysisClient {
       };
     }
 
-    const sorted = [...calibratedSamples].sort((a, b) => a.step - b.step);
+    const sorted = [...calibratedSamples].sort(
+      (a, b) =>
+        a.bloodLactateMmolL - b.bloodLactateMmolL ||
+        a.externalLoad - b.externalLoad ||
+        a.step - b.step
+    );
+    const minLactate = sorted[0].bloodLactateMmolL;
+    const maxLactate = sorted[sorted.length - 1].bloodLactateMmolL;
     const lt1 = interpolateThresholdFromSamples(sorted, LT1_MMOLL);
     const lt2 = interpolateThresholdFromSamples(sorted, LT2_MMOLL);
+
+    const outOfRangeLabels: string[] = [];
+    if (lt1 === null) {
+      outOfRangeLabels.push(`LT1 (${LT1_MMOLL.toFixed(1)} mmol/L)`);
+    }
+    if (lt2 === null) {
+      outOfRangeLabels.push(`LT2 (${LT2_MMOLL.toFixed(1)} mmol/L)`);
+    }
+    const warningMessage =
+      outOfRangeLabels.length > 0
+        ? `Impossibile determinare ${outOfRangeLabels.join(' e ')} senza estrapolazione: i campioni osservati coprono l'intervallo ${minLactate.toFixed(1)}–${maxLactate.toFixed(1)} mmol/L.`
+        : null;
 
     return {
       data: {
@@ -761,7 +824,7 @@ export class ProAnalysisClient {
         anaerobicThresholdEstHr: lt2?.hrBpm ?? null,
         aerobicThresholdEstLoad: lt1?.externalLoad ?? null,
         anaerobicThresholdEstLoad: lt2?.externalLoad ?? null,
-        warningMessage: null,
+        warningMessage,
         computedAt: new Date().toISOString(),
       },
       executionSource: EXECUTION_SOURCE_LOCAL,
@@ -787,7 +850,7 @@ export class ProAnalysisClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Condivisione 1:1 analisi biomeccanica non disponibile in Tier 1 Consumer.',
+        message: 'Condivisione 1:1 analisi biomeccanica non disponibile nel piano Base.',
         retryable: false,
         requestId,
         endpoint: PRO_ANALYSIS_SHARE_1TO1_ENDPOINT,
@@ -800,7 +863,7 @@ export class ProAnalysisClient {
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
         message:
-          'Condivisione multipla o broadcast vietata in Tier 2: seleziona esattamente 1 singolo atleta destinatario.',
+          'Condivisione multipla o massiva non consentita nel piano Professionista: seleziona esattamente 1 singolo atleta destinatario.',
         retryable: false,
         requestId,
         endpoint: PRO_ANALYSIS_SHARE_1TO1_ENDPOINT,

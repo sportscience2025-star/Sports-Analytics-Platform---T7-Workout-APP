@@ -100,25 +100,25 @@ export const PERIODIZATION_DETAILS: Record<PeriodizationMethod, PeriodizationDet
     method: 'LINEAR',
     name: 'Periodizzazione Lineare Tradizionale',
     rationale:
-      "La periodizzazione lineare e il metodo piu documentato e validato per atleti principianti. Zatsiorsky & Kraemer (2006) e Bompa & Haff (2009) dimostrano che la progressione graduale del carico e ottimale quando le riserve di adattamento sono ampie. La sequenza Adattamento Anatomico -> Ipertrofia -> Forza Massima -> Picco massimizza l'efficienza neuromuscolare.",
+      "La periodizzazione lineare è il metodo più documentato e validato per atleti principianti. Zatsiorsky & Kraemer (2006) e Bompa & Haff (2009) dimostrano che la progressione graduale del carico è ottimale quando le riserve di adattamento sono ampie. La sequenza Adattamento Anatomico -> Ipertrofia -> Forza Massima -> Picco massimizza l'efficienza neuromuscolare.",
     progressionPattern:
-      "Progressione con incremento graduale dell'intensita (% 1RM) e sistematica riduzione del volume da microciclo a microciclo.",
+      "Progressione con incremento graduale dell'intensità (% 1RM) e sistematica riduzione del volume da microciclo a microciclo.",
     keyResearchers: 'Zatsiorsky & Kraemer (2006), Bompa & Haff (2009)'
   },
   BLOCK: {
     method: 'BLOCK',
     name: 'Periodizzazione a Blocchi (Block Periodization)',
     rationale:
-      "La periodizzazione a blocchi di Issurin (2008) concentra un singolo stimolo dominante per blocco, massimizzando l'adattamento specifico prima di passare al successivo. Per atleti avanzati, questo approccio supera la periodizzazione lineare poiche previene l'interferenza biologica tra qualita fisiche concorrenti.",
+      "La periodizzazione a blocchi di Issurin (2008) concentra un singolo stimolo dominante per blocco, massimizzando l'adattamento specifico prima di passare al successivo. Per atleti avanzati, questo approccio supera la periodizzazione lineare poiché previene l'interferenza biologica tra qualità fisiche concorrenti.",
     progressionPattern:
-      'Tre mesocicli sequenziali: Accumulazione (alto volume, intensita moderata) -> Intensificazione (volume moderato, intensita elevata) -> Realizzazione (basso volume, picco e tapering). Ciascun blocco si conclude con una fase di scarico (-40% volume).',
+      'Tre mesocicli sequenziali: Accumulazione (alto volume, intensità moderata) -> Intensificazione (volume moderato, intensità elevata) -> Realizzazione (basso volume, picco e tapering). Ciascun blocco si conclude con una fase di scarico (-40% volume).',
     keyResearchers: 'Issurin (2008), Verkhoshansky (2009)'
   },
   DUP: {
     method: 'DUP',
     name: 'Periodizzazione Ondulante Giornaliera (Daily Undulating Periodization)',
     rationale:
-      'La DUP (Rhea et al. 2002, Schoenfeld 2016) varia sistematicamente volume e intensita ad ogni seduta settimanale, prevenendo la stagnazione neurale e massimizzando il segnale anabolico. Colquhoun et al. (2017) hanno dimostrato guadagni di forza e ipertrofia superiori alla periodizzazione lineare in atleti intermedi.',
+      'La DUP (Rhea et al. 2002, Schoenfeld 2016) varia sistematicamente volume e intensità ad ogni seduta settimanale, prevenendo la stagnazione neurale e massimizzando il segnale anabolico. Colquhoun et al. (2017) hanno dimostrato guadagni di forza e ipertrofia superiori alla periodizzazione lineare in atleti intermedi.',
     progressionPattern:
       'Rotazione infra-settimanale delle variabili (Giorno Forza, Giorno Ipertrofia, Giorno Potenza) con incremento progressivo dei carichi del 2.5-5% sui microcicli.',
     keyResearchers: 'Rhea et al. (2002), Schoenfeld (2016), Colquhoun et al. (2017)'
@@ -768,7 +768,7 @@ export function generateWorkoutProgram(
           day === 1
             ? 'Scarico Tecnico Spinta & Gambe'
             : day === 2
-            ? 'Scarico Mobilita Tirata & Dorso'
+            ? 'Scarico Mobilità Tirata & Dorso'
             : 'Scarico Attivo & Core Rigenerativo';
       } else if (daysPerWeek === 3) {
         dayFocus =
@@ -776,7 +776,7 @@ export function generateWorkoutProgram(
             ? 'Forza & Multiarticolari (Spinta / Gambe)'
             : day === 2
             ? 'Ipertrofia & Volume (Tirata / Braccia)'
-            : 'Potenza & Velocita (Full Body Dynamic)';
+            : 'Potenza & Velocità (Full Body Dynamic)';
       } else if (daysPerWeek === 4) {
         dayFocus =
           day === 1

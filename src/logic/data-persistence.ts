@@ -24,6 +24,7 @@ import { readStorageSafe, removeStorageSafe, writeStorageSafe } from '../utils/s
 export const SNAPSHOT_VERSION = '2.0.0';
 const SCOPE_KEY_SEPARATOR = ':';
 const FILE_DATE_SLICE_LENGTH = 19;
+const OBJECT_URL_REVOKE_DELAY_MS = 1000;
 
 export const STORAGE_KEYS = {
   CURRENT_PROGRAM: 't7_current_program',
@@ -213,7 +214,9 @@ export function downloadBackupFile(scope?: BackupScopeOptions): void {
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, OBJECT_URL_REVOKE_DELAY_MS);
 
   writeStorageSafe(
     buildScopedStorageKey(STORAGE_KEYS.LAST_EXPORT, scope),

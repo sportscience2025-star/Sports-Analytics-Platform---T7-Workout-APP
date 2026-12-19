@@ -427,12 +427,12 @@ function fitLinearOLS(cleanData: LoadVelocityPoint[], outlierCount: number): Lin
     residualSS += Math.pow(res, 2);
   }
 
-  const rSquared = totalSS < 1e-12 ? 1 : Math.max(0, Math.min(1, 1 - residualSS / totalSS));
+  const rSquared = totalSS < 1e-12 ? 0 : Math.max(0, Math.min(1, 1 - residualSS / totalSS));
   const see = n > 2 ? Math.sqrt(Math.max(0, residualSS / (n - 2))) : 0;
 
   // Parametri biomeccanici SI (Forza F0_N in Newton, Carico f0 in kg, Potenza Pmax in Watt)
   const v0 = intercept;
-  const f0 = Math.abs(slope) > ZERO_TOLERANCE && intercept > ZERO_TOLERANCE ? -intercept / slope : 0;
+  const f0 = slope < -ZERO_TOLERANCE && intercept > ZERO_TOLERANCE ? -intercept / slope : 0;
   const f0_N = f0 * STANDARD_GRAVITY_MPS2;
   const pmax = f0_N > 0 && v0 > 0 ? (f0_N * v0) / 4 : 0;
   const pmaxLoad = f0 / 2;
@@ -563,7 +563,7 @@ function fitQuadraticOLS(
     residualSS += Math.pow(res, 2);
   }
 
-  const rSquared = totalSS < 1e-12 ? 1 : Math.max(0, Math.min(1, 1 - residualSS / totalSS));
+  const rSquared = totalSS < 1e-12 ? 0 : Math.max(0, Math.min(1, 1 - residualSS / totalSS));
   const p = 2;
   const rSquaredAdj = n > p + 1 ? Math.max(0, 1 - ((1 - rSquared) * (n - 1)) / (n - p - 1)) : rSquared;
   const see = n > p + 1 ? Math.sqrt(Math.max(0, residualSS / (n - p - 1))) : 0;
@@ -571,7 +571,7 @@ function fitQuadraticOLS(
 
   let f0 = 0;
   if (Math.abs(c2) < QUAD_C2_EPSILON) {
-    f0 = Math.abs(c1) > ZERO_TOLERANCE && c0 > ZERO_TOLERANCE ? -c0 / c1 : 0;
+    f0 = c1 < -ZERO_TOLERANCE && c0 > ZERO_TOLERANCE ? -c0 / c1 : 0;
   } else {
     const disc = c1 * c1 - 4 * c2 * c0;
     if (disc >= 0) {
@@ -590,8 +590,17 @@ function fitQuadraticOLS(
     const sqrtPDisc = Math.sqrt(Math.max(0, pDisc));
     const pr1 = (-2 * c1 - sqrtPDisc) / (6 * c2);
     const pr2 = (-2 * c1 + sqrtPDisc) / (6 * c2);
-    const validP = [pr1, pr2].filter((r) => Number.isFinite(r) && r > 0 && r < (f0 || 1000));
-    if (validP.length > 0) pmaxLoad = validP[0];
+    // Verifica derivata seconda P''(L) = 6*c2*L + 2*c1 < 0 per selezionare il massimo locale reale
+    const validLocalMaxima = [pr1, pr2].filter(
+      (r) =>
+        Number.isFinite(r) &&
+        r > 0 &&
+        r < (f0 || 1000) &&
+        6 * c2 * r + 2 * c1 < 0
+    );
+    if (validLocalMaxima.length > 0) {
+      pmaxLoad = validLocalMaxima[0];
+    }
   }
   const pmaxVel = c2 * pmaxLoad * pmaxLoad + c1 * pmaxLoad + c0;
   const pmax = f0_N > 0 && pmaxVel > 0 ? pmaxLoad * STANDARD_GRAVITY_MPS2 * pmaxVel : 0;

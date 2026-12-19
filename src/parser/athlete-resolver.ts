@@ -6,11 +6,66 @@
  * Rispetta la Regola 01 (Zero emoji) e Regola R1 (Zero any, TypeScript strict).
  */
 
+const DEFAULT_ATHLETE_LABEL = 'Atleta';
 const MIN_HEX_TOKEN_LENGTH = 8;
-const DEVICE_KEYWORDS = ['encoder', 'sensor', 'device', 'vbt', 'id', 'mac', 'dispositivo', 'sensore', 'test', 'lineare'];
+const MIN_LONG_ID_LENGTH = 8;
+const UUID_PREFIX_PATTERN = /^[0-9a-f]{8}-[0-9a-f-]+$/i;
+const UUID_INLINE_PATTERN = /\b[0-9a-f]{8}(?:-[0-9a-f]{2,})+\b/gi;
+const NUMERIC_ONLY_PATTERN = /^\d+$/;
+const HEX_LONG_PATTERN = /^[0-9a-f]{8,}$/i;
+const DATE_TOKEN_PATTERN = /\b(?:\d{4}[-_]\d{2}[-_]\d{2}|\d{2}[-_]\d{2}[-_]\d{4}|\d{8,})\b/g;
+const DEVICE_KEYWORDS = [
+  'encoder',
+  'sensor',
+  'device',
+  'vbt',
+  'id',
+  'mac',
+  'dispositivo',
+  'sensore',
+  'test',
+  'lineare',
+  'ex',
+  'ath',
+  'sess',
+  'session',
+  'athlete',
+  'atleta',
+  'user',
+  'usr',
+  'subject',
+  'uuid',
+  'guid',
+  'code',
+  'codice',
+  'hash',
+  'key',
+  'export',
+  'report',
+  'data',
+];
 
 /**
- * Verifica se un frammento testuale è riconducibile a un ID hardware.
+ * Verifica se una stringa intera rappresenta un identificativo tecnico grezzo
+ * (UUID, esadecimale/alfanumerico lungo con cifre, oppure solo numeri).
+ *
+ * @param value - Stringa da valutare
+ * @returns true se il valore è un ID tecnico da non esporre mai come nome atleta
+ */
+function isRawTechnicalId(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (UUID_PREFIX_PATTERN.test(trimmed)) return true;
+  if (NUMERIC_ONLY_PATTERN.test(trimmed)) return true;
+  if (HEX_LONG_PATTERN.test(trimmed)) return true;
+  if (trimmed.length >= MIN_LONG_ID_LENGTH && !/\s/.test(trimmed) && /\d/.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Verifica se un frammento testuale è riconducibile a un ID hardware o prefisso tecnico.
  */
 function isDeviceToken(part: string): boolean {
   if (!part || typeof part !== 'string') return false;
@@ -47,51 +102,66 @@ function extractNameFromId(encoded: string): string {
 }
 
 /**
- * Pulisce il nome di un file rimuovendo estensioni, date e prefissi comuni.
+ * Pulisce il nome di un file rimuovendo estensioni, UUID, date numeriche e prefissi tecnici.
  */
 function cleanFileName(fileName: string): string {
   if (!fileName || typeof fileName !== 'string') return '';
-  let name = fileName.replace(/\.[^/.]+$/, ''); // Rimuove estensione
-  name = name.replace(/^export[_\-\s]*/i, '');
-  name = name.replace(/^report[_\-\s]*/i, '');
-  name = name.replace(/^data[_\-\s]*/i, '');
-  name = name.replace(/_\d{8,}.*$/, '');
-  name = name.replace(/[-_]+/g, ' ').trim();
-  return name;
+  let name = fileName.replace(/\.[^/.]+$/, '');
+  name = name.replace(UUID_INLINE_PATTERN, ' ');
+  name = name.replace(DATE_TOKEN_PATTERN, ' ');
+  name = name.replace(/^(?:export|report|data|ex|ath|sess)[_\-\s]+/i, '');
+  const tokens = name
+    .split(/[-_\s]+/)
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0 && !isDeviceToken(token) && !isRawTechnicalId(token));
+  return tokens.join(' ').trim();
 }
 
 /**
- * Risolve in modo intelligente e deterministico il nome dell'atleta.
+ * Risolve in modo intelligente e deterministico il nome dell'atleta,
+ * scartando sempre UUID, ID esadecimali/alfanumerici lunghi e stringhe numeriche.
  *
  * @param rawName - Nome estratto dalle colonne del file
  * @param fallbackName - Nome di fallback opzionale
  * @param fileName - Nome del file caricato per estrazione euristica
- * @returns Nome leggibile dell'atleta
+ * @returns Nome leggibile dell'atleta (o `'Atleta'` se non risolvibile)
  */
 export function resolveAthleteName(
   rawName: string = '',
-  fallbackName: string = 'Atleta',
+  fallbackName: string = DEFAULT_ATHLETE_LABEL,
   fileName: string = ''
 ): string {
   const cleanRaw = rawName.trim();
+  const safeFallback = fallbackName.trim() || DEFAULT_ATHLETE_LABEL;
 
-  // Se è un ID codificato con underscore, estrai la componente nominativa
-  if (cleanRaw && isEncodedId(cleanRaw)) {
-    const extracted = extractNameFromId(cleanRaw);
-    if (extracted.length > 1) return extracted;
+  if (cleanRaw && !isRawTechnicalId(cleanRaw)) {
+    // Se è un ID codificato con separatori (es. encoder_mario_rossi_01), estrai la parte nominativa
+    if (isEncodedId(cleanRaw)) {
+      const extracted = extractNameFromId(cleanRaw);
+      if (extracted.length > 1 && !isRawTechnicalId(extracted)) {
+        return extracted;
+      }
+    } else if (
+      cleanRaw.toLowerCase() !== 'unknown' &&
+      cleanRaw.toLowerCase() !== 'sconosciuto'
+    ) {
+      return cleanRaw;
+    }
   }
 
-  if (cleanRaw && cleanRaw.toLowerCase() !== 'unknown' && cleanRaw.toLowerCase() !== 'sconosciuto') {
-    return cleanRaw;
-  }
-
-  // Tenta estrazione dal nome file
+  // Tenta estrazione dal nome file scartando prefissi tecnici, date e UUID
   if (fileName) {
     const cleanedFile = cleanFileName(fileName);
-    if (cleanedFile && cleanedFile.length > 2) {
+    if (
+      cleanedFile &&
+      cleanedFile.length > 2 &&
+      !isRawTechnicalId(cleanedFile) &&
+      cleanedFile.toLowerCase() !== 'unknown' &&
+      cleanedFile.toLowerCase() !== 'sconosciuto'
+    ) {
       return cleanedFile;
     }
   }
 
-  return fallbackName || 'Atleta';
+  return safeFallback;
 }

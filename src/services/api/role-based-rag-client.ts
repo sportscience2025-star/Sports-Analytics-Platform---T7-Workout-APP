@@ -117,7 +117,7 @@ const HTTP_STATUS_INTERNAL_ERROR = 500;
 const ABORT_ERROR_NAME = 'AbortError';
 const DEFAULT_BASELINE_VERSION = 12;
 const DEFAULT_CHUNK_BYTES = 1800;
-const ANONYMIZED_SOURCE_LABEL = 'Referto clinico interno protetto (Silo 2 KMS)';
+const ANONYMIZED_SOURCE_LABEL = 'Referto clinico interno protetto';
 const ANONYMIZED_CLINICIAN_LABEL = 'Staff Sanitario Autorizzato';
 
 // ============================================================================
@@ -426,7 +426,7 @@ export function validateUniversalUploadFile(
     return {
       valid: false,
       errorCode: ERR_RAG_UNSUPPORTED_MEDIA_TYPE,
-      message: 'Formato file o traccia audio non supportato da Engine 4.',
+      message: 'Formato file o traccia audio non supportato.',
     };
   }
 
@@ -434,7 +434,7 @@ export function validateUniversalUploadFile(
     return {
       valid: false,
       errorCode: ERR_RAG_FILE_TOO_LARGE,
-      message: 'La dimensione del file supera il limite consentito di 25 MB o e vuota.',
+      message: 'La dimensione del file supera il limite consentito di 25 MB o è vuota.',
     };
   }
 
@@ -534,7 +534,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Solo lo staff autorizzato del club puo caricare documenti nell enclave Silo 2.',
+        message: 'Solo lo staff autorizzato del club può caricare documenti nell\'archivio protetto del club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_UNIVERSAL_UPLOAD,
@@ -551,7 +551,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: validation.message ?? 'File non valido per Engine 4.',
+        message: validation.message ?? 'File non valido per il caricamento.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_UNIVERSAL_UPLOAD,
@@ -656,10 +656,10 @@ export class RoleBasedRagClient {
 
     const tonePrefix = request.enableCoachStyleCloning
       ? 'Indicazione operativa nello stile del mister: '
-      : 'Analisi tecnica enclave Silo 2: ';
+      : 'Analisi tecnica archivio del club: ';
     const answerText = conflictAlert
       ? `${tonePrefix}rilevato vincolo attivo su ${conflictAlert.motorLimitations[0] ?? 'carico eccentrico'}. ${conflictAlert.suggestedModification}`
-      : `${tonePrefix}nessuna violazione rilevata sulle regole attive nel Bunker Silo 2 (${request.targetLanguage.toUpperCase()}).`;
+      : `${tonePrefix}nessuna violazione rilevata sulle regole attive nell'archivio del club (${request.targetLanguage.toUpperCase()}).`;
 
     const data: RagQueryVerifyResponse = {
       status: conflictAlert ? 'conflict_detected' : 'ok',
@@ -764,7 +764,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'La baseline stagionale e separata dalla readiness acuta giornaliera.',
+        message: 'La baseline stagionale è separata dalla readiness acuta giornaliera.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_BASELINE_SYNC,
@@ -836,7 +836,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Solo lo staff del club puo salvare clip nella Vault Esercizi (#14).',
+        message: 'Solo lo staff del club può salvare clip nell\'Archivio esercizi del club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_VAULT_SAVE_EXERCISE,
@@ -848,7 +848,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Titolo esercizio e URI video sono obbligatori per il salvataggio nella Vault.',
+        message: 'Titolo esercizio e URI video sono obbligatori per il salvataggio nell\'Archivio esercizi del club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_VAULT_SAVE_EXERCISE,
@@ -894,7 +894,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'L enclave Private Role-Based RAG e il Bridge Tier 3 richiedono il piano Tier 3 Elite.',
+        message: 'L\'archivio privato del club e la sincronizzazione della baseline richiedono il piano Club Elite.',
         retryable: false,
         requestId,
         endpoint,
@@ -906,7 +906,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Operazione confinata alla partizione crittografata Silo 2 Club Bunker.',
+        message: 'Operazione riservata all\'area protetta del club.',
         retryable: false,
         requestId,
         endpoint,
@@ -1139,7 +1139,7 @@ export class RoleBasedRagClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: error instanceof Error ? error.message : 'Errore di rete durante la comunicazione con Engine 4.',
+        message: error instanceof Error ? error.message : 'Errore di rete durante la comunicazione con il servizio di analisi documentale.',
         retryable: true,
         requestId,
         endpoint,

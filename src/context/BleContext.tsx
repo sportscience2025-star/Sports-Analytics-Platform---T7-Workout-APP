@@ -110,8 +110,8 @@ const MOCK_REP_DURATION_MS = 620;
 const DEFAULT_NATIVE_BATTERY_PCT = 100;
 const DEFAULT_NATIVE_RSSI_DBM = -60;
 
-const MSG_ERR_TIER1_BLE_BLOCKED = 'Connettivita hardware BLE non disponibile nel piano Tier 1.';
-const MSG_ERR_TIER2_PROPRIETARY_ONLY = 'Il piano Tier 2 supporta esclusivamente sensori proprietari T7.';
+const MSG_ERR_TIER1_BLE_BLOCKED = 'Connettività hardware Bluetooth non disponibile nel Piano Base.';
+const MSG_ERR_TIER2_PROPRIETARY_ONLY = 'Il Piano Professionista supporta esclusivamente sensori proprietari T7.';
 const MSG_ERR_DEVICE_NOT_FOUND = 'Dispositivo BLE non trovato nel registro corrente.';
 const MSG_ERR_NO_GATT_SERVER = 'Server GATT Web Bluetooth non disponibile sul dispositivo selezionato.';
 const MSG_ERR_GATT_SERVICE_NOT_FOUND = 'Nessun servizio GATT compatibile rilevato sul dispositivo BLE.';
@@ -191,10 +191,14 @@ interface WebBluetoothNavigator {
   };
 }
 
+interface NativeCharacteristicSubscription {
+  readonly characteristic: BleGattCharacteristic;
+  readonly onValueChanged: (event: Event) => void;
+}
+
 interface NativeSubscriptionEntry {
   readonly device: BleDeviceNative;
-  readonly characteristic?: BleGattCharacteristic;
-  readonly onValueChanged?: (event: Event) => void;
+  readonly subscriptions: readonly NativeCharacteristicSubscription[];
   readonly onDisconnected: (event: Event) => void;
 }
 
@@ -247,7 +251,7 @@ export interface BleContextValue {
   isHeartRateConnected: boolean;
   startScan: () => Promise<void>;
   stopScan: () => void;
-  connectDevice: (deviceId: string) => Promise<void>;
+  connectDevice: (deviceId: string) => Promise<boolean>;
   disconnectDevice: (deviceId: string) => Promise<void>;
   toggleSimulator: (active?: boolean) => void;
   generateMockRepetition: () => LinearTransducerRepetition;
@@ -721,14 +725,14 @@ export const BleProvider: React.FC<BleProviderProps> = ({
     }
     nativeSubscriptionsRef.current.delete(deviceId);
 
-    if (sub.characteristic && sub.onValueChanged) {
+    for (const entry of sub.subscriptions) {
       try {
-        sub.characteristic.removeEventListener('characteristicvaluechanged', sub.onValueChanged);
+        entry.characteristic.removeEventListener('characteristicvaluechanged', entry.onValueChanged);
       } catch {
         // Rimozione listener tollerante in caso di disconnessione hardware improvvisa
       }
       try {
-        void sub.characteristic.stopNotifications().catch(() => undefined);
+        void entry.characteristic.stopNotifications().catch(() => undefined);
       } catch {
         // Ignora errori durante stopNotifications su server GATT gia disconnesso
       }
@@ -865,26 +869,29 @@ export const BleProvider: React.FC<BleProviderProps> = ({
    * @returns Promise risolta al completamento o annullamento della transizione
    */
   const connectDevice = useCallback(
-    async (deviceId: string): Promise<void> => {
+    async (deviceId: string): Promise<boolean> => {
       if (!isBleEnabledForTier(allowedTier)) {
         setConnectionError(MSG_ERR_TIER1_BLE_BLOCKED);
-        return;
+        return false;
       }
 
       const target = devicesRef.current.find((d) => d.id === deviceId);
       if (!target) {
         setConnectionError(MSG_ERR_DEVICE_NOT_FOUND);
-        return;
+        return false;
       }
 
       if (!isDeviceAllowedForTier(target, allowedTier)) {
         setConnectionError(MSG_ERR_TIER2_PROPRIETARY_ONLY);
-        return;
+        return false;
       }
 
       const effectiveStatus = pendingStatusRef.current.get(deviceId) ?? target.connectionStatus;
-      if (effectiveStatus === 'connected' || effectiveStatus === 'connecting') {
-        return;
+      if (effectiveStatus === 'connected') {
+        return true;
+      }
+      if (effectiveStatus === 'connecting') {
+        return false;
       }
 
       setConnectionError(null);
@@ -895,7 +902,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
         if (!nativeDevice.gatt) {
           setConnectionError(MSG_ERR_NO_GATT_SERVER);
           updateDeviceStatus(deviceId, 'error');
-          return;
+          return false;
         }
 
         pendingStatusRef.current.set(deviceId, 'connecting');
@@ -922,8 +929,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
 
           nativeDevice.addEventListener('gattserverdisconnected', onDisconnected);
 
-          let subscribedCharacteristic: BleGattCharacteristic | undefined;
-          let subscribedHandler: ((event: Event) => void) | undefined;
+          const subscribedEntries: NativeCharacteristicSubscription[] = [];
 
           for (const candidate of GATT_SUBSCRIPTION_CANDIDATES) {
             if (allowedTier === 'tier2' && !isT7GattServiceUuid(candidate.serviceUuid)) {
@@ -986,28 +992,25 @@ export const BleProvider: React.FC<BleProviderProps> = ({
               };
 
               characteristic.addEventListener('characteristicvaluechanged', onValueChanged);
-              subscribedCharacteristic = characteristic;
-              subscribedHandler = onValueChanged;
-              break;
+              subscribedEntries.push({ characteristic, onValueChanged });
             } catch {
               // Servizio GATT non esposto da questo sensore: prova il candidato successivo
             }
           }
 
-          if (!subscribedCharacteristic) {
+          if (subscribedEntries.length === 0) {
             nativeDevice.removeEventListener('gattserverdisconnected', onDisconnected);
             pendingStatusRef.current.delete(deviceId);
             if (isMountedRef.current) {
               updateDeviceStatus(deviceId, 'error');
               setConnectionError(MSG_ERR_GATT_SERVICE_NOT_FOUND);
             }
-            return;
+            return false;
           }
 
           nativeSubscriptionsRef.current.set(deviceId, {
             device: nativeDevice,
-            characteristic: subscribedCharacteristic,
-            onValueChanged: subscribedHandler,
+            subscriptions: subscribedEntries,
             onDisconnected
           });
 
@@ -1015,6 +1018,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
           if (isMountedRef.current) {
             updateDeviceStatus(deviceId, 'connected');
           }
+          return true;
         } catch (err: unknown) {
           cleanupNativeSubscription(deviceId);
           pendingStatusRef.current.delete(deviceId);
@@ -1023,65 +1027,68 @@ export const BleProvider: React.FC<BleProviderProps> = ({
             const message = err instanceof Error ? err.message : MSG_ERR_GATT_CONNECTION_FAILED;
             setConnectionError(message);
           }
+          return false;
         }
-        return;
       }
 
       pendingStatusRef.current.set(deviceId, 'connecting');
       updateDeviceStatus(deviceId, 'connecting');
 
-      await new Promise<void>((resolve) => {
-        deviceWaitersRef.current.set(deviceId, resolve);
+      return new Promise<boolean>((resolve) => {
+        deviceWaitersRef.current.set(deviceId, () => resolve(false));
         const timerHandle = scheduleManagedTimeout(() => {
           deviceTimeoutsRef.current.delete(deviceId);
           deviceWaitersRef.current.delete(deviceId);
           pendingStatusRef.current.delete(deviceId);
 
-          if (isMountedRef.current) {
-            updateDeviceStatus(deviceId, 'connected');
-            // Popola un frame telemetrico iniziale coerente per rendere subito visibile lo stato del sensore simulato
-            const nowMs = asMilliseconds(Date.now());
-            const initialKinematics = computeSimulatedKinematics(1);
-            const initialHrBpm = Math.round(
-              clampToRange(SIM_HR_BASELINE_BPM, MIN_HEART_RATE_BPM, MAX_HEART_RATE_BPM)
-            );
-            setLiveTelemetry((prev) => {
-              const nextVbtFrame: VbtTelemetryFrame | null =
-                target.type === 'vbt_encoder'
-                  ? {
-                      deviceId: target.id,
-                      deviceType: 'vbt_encoder',
-                      timestampMs: nowMs,
-                      sequenceNumber: 1,
-                      displacementMm: initialKinematics.displacementMm,
-                      instantVelocityMps: initialKinematics.velocityMps,
-                      instantForceN: initialKinematics.forceN,
-                      instantPowerW: initialKinematics.powerW
-                    }
-                  : (prev?.vbtFrame ?? null);
-
-              const nextHrFrame: HeartRateTelemetryFrame | null =
-                target.type === 'heart_rate_strap' || target.type === 'lactate_analyzer'
-                  ? {
-                      deviceId: target.id,
-                      deviceType: 'heart_rate_strap',
-                      timestampMs: nowMs,
-                      sequenceNumber: 1,
-                      heartRateBpm: initialHrBpm,
-                      rrIntervalsMs: [asMilliseconds(Math.round(MS_PER_MINUTE / initialHrBpm))]
-                    }
-                  : (prev?.heartRateFrame ?? null);
-
-              return {
-                vbtFrame: nextVbtFrame,
-                heartRateFrame: nextHrFrame,
-                latestRepetition: prev?.latestRepetition ?? null,
-                repetitionHistory: prev?.repetitionHistory ?? [],
-                lastUpdatedMs: nowMs
-              };
-            });
+          if (!isMountedRef.current) {
+            resolve(false);
+            return;
           }
-          resolve();
+          updateDeviceStatus(deviceId, 'connected');
+          // Popola un frame telemetrico iniziale coerente per rendere subito visibile lo stato del sensore simulato
+          const nowMs = asMilliseconds(Date.now());
+          const initialKinematics = computeSimulatedKinematics(1);
+          const initialHrBpm = Math.round(
+            clampToRange(SIM_HR_BASELINE_BPM, MIN_HEART_RATE_BPM, MAX_HEART_RATE_BPM)
+          );
+          setLiveTelemetry((prev) => {
+            const nextVbtFrame: VbtTelemetryFrame | null =
+              target.type === 'vbt_encoder'
+                ? {
+                    deviceId: target.id,
+                    deviceType: 'vbt_encoder',
+                    timestampMs: nowMs,
+                    sequenceNumber: 1,
+                    displacementMm: initialKinematics.displacementMm,
+                    instantVelocityMps: initialKinematics.velocityMps,
+                    instantForceN: initialKinematics.forceN,
+                    instantPowerW: initialKinematics.powerW
+                  }
+                : (prev?.vbtFrame ?? null);
+
+            const nextHrFrame: HeartRateTelemetryFrame | null =
+              target.type === 'heart_rate_strap' || target.type === 'lactate_analyzer'
+                ? {
+                    deviceId: target.id,
+                    deviceType: 'heart_rate_strap',
+                    timestampMs: nowMs,
+                    sequenceNumber: 1,
+                    heartRateBpm: initialHrBpm,
+                    rrIntervalsMs: [asMilliseconds(Math.round(MS_PER_MINUTE / initialHrBpm))]
+                  }
+                : (prev?.heartRateFrame ?? null);
+
+            return {
+              vbtFrame: nextVbtFrame,
+              heartRateFrame: nextHrFrame,
+              lactateFrame: prev?.lactateFrame ?? null,
+              latestRepetition: prev?.latestRepetition ?? null,
+              repetitionHistory: prev?.repetitionHistory ?? [],
+              lastUpdatedMs: nowMs
+            };
+          });
+          resolve(true);
         }, SIMULATED_CONNECT_DELAY_MS);
         deviceTimeoutsRef.current.set(deviceId, timerHandle);
       });
@@ -1228,6 +1235,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
       return {
         vbtFrame: mockVbtFrame,
         heartRateFrame: prev?.heartRateFrame ?? null,
+        lactateFrame: prev?.lactateFrame ?? null,
         latestRepetition: completedRep,
         repetitionHistory: updatedHistory,
         lastUpdatedMs: nowMs
@@ -1367,6 +1375,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
       setLiveTelemetry((prev) => ({
         vbtFrame,
         heartRateFrame: hrFrame,
+        lactateFrame: prev?.lactateFrame ?? null,
         latestRepetition: prev?.latestRepetition ?? null,
         repetitionHistory: prev?.repetitionHistory ?? [],
         lastUpdatedMs: nowMs

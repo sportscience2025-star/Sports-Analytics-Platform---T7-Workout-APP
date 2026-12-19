@@ -355,7 +355,7 @@ export class VideoBiomechanicsClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'La suite Kinepose Gait & Kinematic Viewport e riservata al piano Tier 3 Elite.',
+        message: 'L\'analisi cinematica avanzata della corsa è riservata al piano Club Elite.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_VIDEO_ANALYZE_BIOMECHANICS,
@@ -367,7 +367,7 @@ export class VideoBiomechanicsClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'I flussi video biomeccanici di club richiedono isolamento Silo 2 Bunker KMS.',
+        message: 'I flussi video biomeccanici di club richiedono l\'area protetta riservata al club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_VIDEO_ANALYZE_BIOMECHANICS,
@@ -439,7 +439,7 @@ export class VideoBiomechanicsClient {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_NETWORK,
           status: null,
-          message: error instanceof Error ? error.message : 'Errore di rete VideoBiomechanicsClient',
+          message: error instanceof Error ? error.message : 'Errore di rete durante l\'analisi biomeccanica video.',
           retryable: true,
           requestId,
           endpoint: ENDPOINT_VIDEO_ANALYZE_BIOMECHANICS,
@@ -454,7 +454,11 @@ export class VideoBiomechanicsClient {
     const temporalUncertaintyMs = Number((MS_PER_SECOND / safeFps).toFixed(1));
     const analyzedAt = new Date().toISOString();
     const dateStamp = analyzedAt.slice(0, 10);
-    const calibratedReady = request.isCalibrated === true && request.homographyMatrix !== null;
+    const hasValidHomography =
+      Array.isArray(request.homographyMatrix) &&
+      request.homographyMatrix.length === 9 &&
+      request.homographyMatrix.every(Number.isFinite);
+    const calibratedReady = request.isCalibrated === true && hasValidHomography;
 
     const events: GaitEventMarker[] = [
       {

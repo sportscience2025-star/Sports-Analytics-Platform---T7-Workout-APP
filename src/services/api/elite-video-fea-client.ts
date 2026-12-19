@@ -295,7 +295,7 @@ export function createInitialVaultDualSignRecord(
   return {
     vaultItemId: `vault_${exerciseId || 'elite_01'}`,
     exerciseId: exerciseId || 'elite_01',
-    exerciseName: exerciseName || 'Protocollo Secret Vault Elite',
+    exerciseName: exerciseName || 'Protocollo Archivio esercizi del club',
     siloPartition: 'silo2_club_bunker',
     status: 'locked_pending_signatures',
     doctorSignature: null,
@@ -333,7 +333,7 @@ export class EliteVideoFeaClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: 'Fetch API non disponibile per chiamata EliteVideoFeaClient.',
+        message: 'Connessione di rete non disponibile per il servizio video avanzato.',
         retryable: true,
         endpoint,
       });
@@ -403,7 +403,7 @@ export class EliteVideoFeaClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: error instanceof Error ? error.message : 'Errore di rete EliteVideoFeaClient',
+        message: error instanceof Error ? error.message : 'Errore di rete durante il servizio video avanzato.',
         retryable: true,
         requestId,
         endpoint,
@@ -432,7 +432,7 @@ export class EliteVideoFeaClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Suite 4K e mappe FEA riservate esclusivamente al piano Tier 3 Elite Bunker (HTTP 403).',
+        message: 'Video multi-camera 4K e mappe di stress muscolare riservati esclusivamente al piano Club Elite.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ELITE_FEA_MAP,
@@ -444,7 +444,7 @@ export class EliteVideoFeaClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Isolamento obbligatorio su partizione silo2_club_bunker richiesto per mappe FEA (HTTP 403).',
+        message: 'Accesso riservato all\'area protetta del club per le mappe di stress muscolare.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ELITE_FEA_MAP,
@@ -485,7 +485,7 @@ export class EliteVideoFeaClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Doppia firma Secret Vault riservata esclusivamente a Tier 3 Elite Bunker (HTTP 403).',
+        message: 'Doppia firma dell\'Archivio esercizi del club riservata esclusivamente al piano Club Elite.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,
@@ -497,7 +497,7 @@ export class EliteVideoFeaClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Secret Vault disponibile solo su silo2_club_bunker (HTTP 403).',
+        message: 'Archivio esercizi del club disponibile solo nell\'area protetta del club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,
@@ -509,7 +509,7 @@ export class EliteVideoFeaClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Asserzione crittografica FIDO2 obbligatoria per firmare il Secret Vault (HTTP 422).',
+        message: 'Asserzione crittografica FIDO2 obbligatoria per firmare nell\'Archivio esercizi del club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,
@@ -522,7 +522,7 @@ export class EliteVideoFeaClient {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_FORBIDDEN,
           status: HTTP_STATUS_FORBIDDEN,
-          message: 'Lo slot Medico Sociale richiede Medico o Fisioterapista con licenza attiva (HTTP 403).',
+          message: 'Lo slot Medico Sociale richiede Medico o Fisioterapista con licenza attiva.',
           retryable: false,
           requestId,
           endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,
@@ -533,7 +533,7 @@ export class EliteVideoFeaClient {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_FORBIDDEN,
           status: HTTP_STATUS_FORBIDDEN,
-          message: 'La doppia firma congiunta richiede due account distinti per Medico Sociale e Head S&C (HTTP 403).',
+          message: 'La doppia firma congiunta richiede due account distinti per Medico Sociale e Head S&C.',
           retryable: false,
           requestId,
           endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,
@@ -545,7 +545,7 @@ export class EliteVideoFeaClient {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_FORBIDDEN,
           status: HTTP_STATUS_FORBIDDEN,
-          message: 'Lo slot Head S&C richiede ruolo head_coach o sc_coach (HTTP 403).',
+          message: 'Lo slot Head S&C richiede il ruolo di Capo Allenatore o Preparatore Atletico.',
           retryable: false,
           requestId,
           endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,
@@ -556,7 +556,7 @@ export class EliteVideoFeaClient {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_FORBIDDEN,
           status: HTTP_STATUS_FORBIDDEN,
-          message: 'La doppia firma congiunta richiede due account distinti per Medico Sociale e Head S&C (HTTP 403).',
+          message: 'La doppia firma congiunta richiede due account distinti per Medico Sociale e Head S&C.',
           retryable: false,
           requestId,
           endpoint: ENDPOINT_ELITE_VAULT_DUAL_SIGN,

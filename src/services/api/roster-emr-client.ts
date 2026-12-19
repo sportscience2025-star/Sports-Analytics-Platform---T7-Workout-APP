@@ -283,7 +283,7 @@ const SEEDED_EMR_RECORDS: Readonly<Record<string, Omit<MedicalRecordRestricted, 
       athleteId: 'ath_01',
       sensitivityClass: SENSITIVITY_CLINICAL,
       allergies: ['Nessuna allergia farmacologica nota'],
-      activeDiagnoses: ['Idoneita agonistica piena — controllo isocinetico regolare'],
+      activeDiagnoses: ['Idoneità agonistica piena — controllo isocinetico regolare'],
       therapies: ['Prevenzione eccentrica hamstring (Nordic protocol 2x/sett)'],
       injuries: [
         {

@@ -133,6 +133,8 @@ export interface AthleteContextValue {
   teams: readonly Team[];
   roster: readonly Athlete[];
   allAthletes: readonly Athlete[];
+  acknowledgedAlertIds: readonly string[];
+  unacknowledgedAlertCount: number;
   isAthleteMode: boolean;
   isTeamMode: boolean;
   isRosterEmpty: boolean;
@@ -141,6 +143,7 @@ export interface AthleteContextValue {
   setContextMode: (mode: GlobalContextMode) => void;
   selectAthleteAndMode: (athleteId: string) => void;
   selectTeamAndMode: (teamId: string) => void;
+  acknowledgeAthleteAlert: (athleteId: string) => void;
   resetContext: () => void;
 }
 
@@ -446,6 +449,8 @@ export const AthleteProvider: React.FC<AthleteProviderProps> = ({
   const latestStateRef = useRef<PersistedContextState>(contextState);
   latestStateRef.current = contextState;
 
+  const [acknowledgedAlertIds, setAcknowledgedAlertIds] = useState<readonly string[]>([]);
+
   const { mode: contextMode, selectedTeamId, selectedAthleteId } = contextState;
 
   // Clamp reattivo se enforceSingleAthlete cambia da false a true a runtime (Tier 1 lock)
@@ -570,6 +575,34 @@ export const AthleteProvider: React.FC<AthleteProviderProps> = ({
   const isTeamMode = contextMode === CONTEXT_MODE_TEAM;
   const isRosterEmpty = roster.length === 0;
 
+  const unacknowledgedAlertCount = useMemo<number>(() => {
+    const acknowledgedSet = new Set(acknowledgedAlertIds);
+    let count = 0;
+    for (const athlete of roster) {
+      const status = athlete.availabilityStatus;
+      const requiresAttention =
+        status === AVAILABILITY_CAUTION ||
+        status === AVAILABILITY_REHAB ||
+        status === AVAILABILITY_INJURED;
+      if (requiresAttention && !acknowledgedSet.has(athlete.id)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [roster, acknowledgedAlertIds]);
+
+  /**
+   * Segna come preso in carico l'alert operativo/clinico di uno specifico atleta del roster.
+   * @param athleteId ID dell'atleta di cui confermare la presa in carico
+   */
+  const acknowledgeAthleteAlert = useCallback((athleteId: string): void => {
+    const trimmedId = athleteId.trim();
+    if (!trimmedId) {
+      return;
+    }
+    setAcknowledgedAlertIds((prev) => (prev.includes(trimmedId) ? prev : [...prev, trimmedId]));
+  }, []);
+
   /**
    * Seleziona la squadra attiva riconciliando l'atleta selezionato sul relativo roster.
    * @param teamId ID della squadra target
@@ -655,6 +688,7 @@ export const AthleteProvider: React.FC<AthleteProviderProps> = ({
 
     latestStateRef.current = resetState;
     setContextState(resetState);
+    setAcknowledgedAlertIds([]);
 
     if (persistState) {
       removeStorageSafe(STORAGE_KEY_CONTEXT);
@@ -671,6 +705,8 @@ export const AthleteProvider: React.FC<AthleteProviderProps> = ({
       teams,
       roster,
       allAthletes,
+      acknowledgedAlertIds,
+      unacknowledgedAlertCount,
       isAthleteMode,
       isTeamMode,
       isRosterEmpty,
@@ -679,6 +715,7 @@ export const AthleteProvider: React.FC<AthleteProviderProps> = ({
       setContextMode,
       selectAthleteAndMode,
       selectTeamAndMode,
+      acknowledgeAthleteAlert,
       resetContext
     };
   }, [
@@ -690,6 +727,8 @@ export const AthleteProvider: React.FC<AthleteProviderProps> = ({
     teams,
     roster,
     allAthletes,
+    acknowledgedAlertIds,
+    unacknowledgedAlertCount,
     isAthleteMode,
     isTeamMode,
     isRosterEmpty,
@@ -698,6 +737,7 @@ export const AthleteProvider: React.FC<AthleteProviderProps> = ({
     setContextMode,
     selectAthleteAndMode,
     selectTeamAndMode,
+    acknowledgeAthleteAlert,
     resetContext
   ]);
 
@@ -719,4 +759,13 @@ export function useAthleteRawContext(): AthleteContextValue {
     throw new Error('useAthleteRawContext must be used within an AthleteProvider');
   }
   return context;
+}
+
+/**
+ * Variante opzionale di accesso ad AthleteContext che restituisce `null` fuori dal provider.
+ * Utile per componenti isolati (es. test unitari senza AthleteProvider).
+ * @returns Valore corrente di AthleteContextValue oppure `null`
+ */
+export function useOptionalAthleteContext(): AthleteContextValue | null {
+  return useContext(AthleteContext);
 }

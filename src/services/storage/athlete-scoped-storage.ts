@@ -40,6 +40,14 @@ const FOLDER_SCOPED_KV = 'scoped_kv';
 const FOLDER_MIGRATION = 'system_migration';
 const TYPEOF_WINDOW = 'undefined';
 
+const SESSION_AND_LEGACY_LOCAL_KEYS: readonly string[] = Object.freeze([
+  't7_active_context',
+  't7_simulated_tier',
+  't7_simulated_role',
+  LEGACY_FAVORITES_STORAGE_KEY,
+  LEGACY_CUSTOM_EXERCISES_STORAGE_KEY,
+]);
+
 /** Parametri di scoping multi-tenant per atleta e partizione Silo */
 export interface AthleteStorageScope {
   readonly athleteId?: string | null;
@@ -198,6 +206,7 @@ export class AthleteScopedStorageService {
   private readonly favoritesCache = new Map<string, string[]>();
   private readonly customExercisesCache = new Map<string, Exercise[]>();
   private readonly kvCache = new Map<string, unknown>();
+  private readonly favoritesWriteQueues = new Map<string, Promise<void>>();
 
   /**
    * Inizializza il servizio associandolo al motore di persistenza IndexedDB/in-memory.
@@ -279,12 +288,13 @@ export class AthleteScopedStorageService {
   }
 
   /**
-   * Sostituisce atomicamente la lista preferiti per `{ athleteId, siloPartition }` su IndexedDB.
+   * Sostituisce atomicamente la lista preferiti per `{ athleteId, siloPartition }` su IndexedDB,
+   * serializzando eventuali scritture concorrenti sullo stesso scope tramite coda Promise dedicata.
    *
    * @param scope - Scope `{ athleteId, siloPartition }`
    * @param favoriteIds - Elenco completo degli ID esercizio preferiti da salvare
    */
-  public async setFavorites(
+  public setFavorites(
     scope: AthleteStorageScope | undefined,
     favoriteIds: readonly string[]
   ): Promise<void> {
@@ -304,6 +314,37 @@ export class AthleteScopedStorageService {
     // Aggiorna immediatamente la cache sincrona prima delle scritture asincrone
     this.favoritesCache.set(scopeUserKey, deduplicated);
 
+    const previousWrite = this.favoritesWriteQueues.get(scopeUserKey) ?? Promise.resolve();
+    const queuedWrite = previousWrite
+      .catch(() => undefined)
+      .then(() =>
+        this.persistFavoritesAtomic(normalized, scopeUserKey, deduplicated, nextSet)
+      );
+
+    const trackedWrite = queuedWrite
+      .then(
+        () => undefined,
+        () => undefined
+      )
+      .finally(() => {
+        if (this.favoritesWriteQueues.get(scopeUserKey) === trackedWrite) {
+          this.favoritesWriteQueues.delete(scopeUserKey);
+        }
+      });
+
+    this.favoritesWriteQueues.set(scopeUserKey, trackedWrite);
+    return queuedWrite;
+  }
+
+  /**
+   * Esegue la sostituzione fisica dei record preferiti nello store IndexedDB per uno scope.
+   */
+  private async persistFavoritesAtomic(
+    normalized: NormalizedAthleteScope,
+    scopeUserKey: string,
+    deduplicated: readonly string[],
+    nextSet: ReadonlySet<string>
+  ): Promise<void> {
     const existingRecords = await this.engine.getByIndex(
       STORE_FAVORITES_CACHE,
       INDEX_FAVORITES_USER_ID,
@@ -708,6 +749,15 @@ export class AthleteScopedStorageService {
       this.engine.clear(STORE_STUDY_NOTES),
       this.engine.clear(STORE_OFFLINE_QUEUE),
     ]);
+    if (typeof window !== TYPEOF_WINDOW && window.localStorage) {
+      for (const key of SESSION_AND_LEGACY_LOCAL_KEYS) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // Ignora eventuali restrizioni di accesso a localStorage in contesti sandbox/privati
+        }
+      }
+    }
     dispatchSessionPurgedFavoritesEvent();
   }
 }

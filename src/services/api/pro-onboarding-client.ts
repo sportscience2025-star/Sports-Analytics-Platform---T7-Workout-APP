@@ -357,7 +357,7 @@ export function validateHealthcareRegisterInput(
       code: API_ERROR_CODE_VALIDATION,
       status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
       message:
-        'L Albo ONB e obsoleto: i Biologi Nutrizionisti devono selezionare il nuovo Albo FNOB.',
+        'L\'Albo ONB è obsoleto: i Biologi Nutrizionisti devono selezionare il nuovo Albo FNOB.',
       retryable: false,
       endpoint: ENDPOINT_PRO_VERIFY_TAX,
       details: { internalCode: PRO_ERROR_OBSOLETE_ONB },
@@ -395,7 +395,7 @@ export function validateAthleteCapTier2(plannedAthleteSlots: number): number {
     throw new ApiGatewayError({
       code: API_ERROR_CODE_VALIDATION,
       status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-      message: `Numero assistiti non valido per Tier 2 Pro: consentito da 1 a ${MAX_ATHLETES_TIER2} atleti.`,
+      message: `Numero assistiti non valido per il piano Professionista: consentito da 1 a ${MAX_ATHLETES_TIER2} atleti.`,
       retryable: false,
       endpoint: ENDPOINT_PRO_SUBMIT_KYC,
       details: {
@@ -450,7 +450,7 @@ export function evaluateClinicalEligibility(params: {
       code: API_ERROR_CODE_FORBIDDEN,
       status: HTTP_STATUS_FORBIDDEN,
       message:
-        'ORCID ID e riservato alla sola ricerca scientifica/accademica e non abilita ad atti clinici ne sostituisce P.IVA/Albo (Art. 348 c.p.).',
+        'ORCID ID è riservato alla sola ricerca scientifica/accademica e non abilita ad atti clinici né sostituisce P.IVA/Albo (Art. 348 c.p.).',
       retryable: false,
       endpoint: ENDPOINT_PRO_VERIFY_TAX,
       details: { internalCode: PRO_ERROR_ORCID_NOT_CLINICAL },
@@ -477,7 +477,7 @@ export function evaluateClinicalEligibility(params: {
           code: API_ERROR_CODE_FORBIDDEN,
           status: HTTP_STATUS_FORBIDDEN,
           message:
-            'ORCID ID non sostituisce l iscrizione ad Albo sanitario (Art. 348 c.p.).',
+            'ORCID ID non sostituisce l\'iscrizione ad Albo sanitario (Art. 348 c.p.).',
           retryable: false,
           endpoint: ENDPOINT_PRO_VERIFY_TAX,
           details: { internalCode: PRO_ERROR_ORCID_NOT_CLINICAL },
@@ -497,7 +497,7 @@ export function evaluateClinicalEligibility(params: {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Inserire il numero di iscrizione all Albo sanitario selezionato.',
+        message: 'Inserire il numero di iscrizione all\'Albo sanitario selezionato.',
         retryable: false,
         endpoint: ENDPOINT_PRO_VERIFY_TAX,
       });
@@ -511,7 +511,7 @@ export function evaluateClinicalEligibility(params: {
       code: API_ERROR_CODE_FORBIDDEN,
       status: HTTP_STATUS_FORBIDDEN,
       message:
-        'Il profilo chinesiologo/coach sportivo non puo rivendicare privilegi clinici (Art. 348 c.p.).',
+        'Il profilo chinesiologo/coach sportivo non può rivendicare privilegi clinici (Art. 348 c.p.).',
       retryable: false,
       endpoint: ENDPOINT_PRO_VERIFY_TAX,
       details: { internalCode: PRO_ERROR_ORCID_NOT_CLINICAL },
@@ -788,7 +788,7 @@ export class LocalProOnboardingSimulationClient implements ProOnboardingClient {
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
         message:
-          'Accettare la contrattualistica digitale, l informativa GDPR e il disclaimer Art. 348 c.p.',
+          'Accettare la contrattualistica digitale, l\'informativa GDPR e il disclaimer Art. 348 c.p.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRO_SUBMIT_KYC,

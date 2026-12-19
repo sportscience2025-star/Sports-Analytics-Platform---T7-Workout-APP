@@ -6,9 +6,13 @@
  * Conforme a ADR-01 (Thin Client), ADR-02 (3 Silos), GDPR Art. 9, Regola 01 e Regola 02.
  */
 
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DataSiloPartition,
+  SILO1_CONSUMER,
+  SILO1_PRO,
+  SILO2_CLUB_BUNKER,
+  SILO3_RESEARCH,
   TIER_LEVEL_CONSUMER,
   TierLevel,
   UserRole
@@ -37,10 +41,59 @@ export const HTTP_STATUS_UNAUTHORIZED = 401;
 
 const DEFAULT_TENANT_ID = 'tenant_consumer_default';
 const DEFAULT_USER_EMAIL = 'atleta@t7workout.local';
-const DEFAULT_DISPLAY_NAME = 'Marco Rossi';
+const DEFAULT_DISPLAY_NAME = 'Atleta Demo';
 const AUTH_ERROR_OUTSIDE_PROVIDER = 'useAuth deve essere utilizzato dentro un AuthProvider.';
 const AUTH_ERROR_INVALID_SESSION = 'Risposta di sessione dal server non valida o incompleta.';
 const AUTH_ERROR_SESSION_EXPIRED = 'Sessione scaduta: effettuare nuovamente il login.';
+const VALID_SILO_PARTITIONS: readonly DataSiloPartition[] = Object.freeze([
+  SILO1_CONSUMER,
+  SILO1_PRO,
+  SILO2_CLUB_BUNKER,
+  SILO3_RESEARCH
+]);
+
+const ROLE_SIMULATOR_DISPLAY_NAMES: Readonly<Record<UserRole, string>> = Object.freeze({
+  athlete: 'Atleta Demo',
+  head_coach: 'Allenatore Capo',
+  sc_coach: 'Preparatore Atletico',
+  physiotherapist: 'Fisioterapista',
+  team_doctor: 'Medico Sociale',
+  sports_doctor: 'Medico dello Sport',
+  clinical_nutritionist: 'Biologo Nutrizionista',
+  dietitian: 'Dietista',
+  match_analyst: 'Match Analyst',
+  researcher: 'Ricercatore',
+  admin: 'Amministratore Club'
+});
+
+const ROLE_SIMULATOR_EMAILS: Readonly<Record<UserRole, string>> = Object.freeze({
+  athlete: 'atleta@t7workout.local',
+  head_coach: 'coach@t7workout.local',
+  sc_coach: 'coach@t7workout.local',
+  physiotherapist: 'staff.sanitario@t7workout.local',
+  team_doctor: 'staff.sanitario@t7workout.local',
+  sports_doctor: 'staff.sanitario@t7workout.local',
+  clinical_nutritionist: 'staff.sanitario@t7workout.local',
+  dietitian: 'staff.sanitario@t7workout.local',
+  match_analyst: 'analyst@t7workout.local',
+  researcher: 'ricerca@t7workout.local',
+  admin: 'admin@t7workout.local'
+});
+
+/**
+ * Restituisce nome visualizzato ed email coerenti per il simulatore locale in base al ruolo attivo.
+ * @param role Ruolo utente attivo
+ * @returns Oggetto con email ed etichetta nome coerenti con il ruolo
+ */
+export function resolveSimulatedUserProfile(role: UserRole): {
+  readonly email: string;
+  readonly displayName: string;
+} {
+  return {
+    email: ROLE_SIMULATOR_EMAILS[role] ?? DEFAULT_USER_EMAIL,
+    displayName: ROLE_SIMULATOR_DISPLAY_NAMES[role] ?? DEFAULT_DISPLAY_NAME
+  };
+}
 
 // ============================================================================
 // INTERFACCE DI SESSIONE & CLAIM JWT
@@ -67,6 +120,7 @@ export interface AuthSession {
 
 export interface LoginCredentials {
   readonly email: string;
+  readonly displayName?: string;
   readonly password?: string;
   readonly requestedTier?: TierLevel;
   readonly requestedRole?: UserRole;
@@ -139,7 +193,7 @@ export function isValidAuthSession(value: unknown): value is AuthSession {
     typeof claims.hasClinicalLicense === 'boolean' &&
     typeof claims.tenantId === 'string' &&
     typeof claims.siloPartition === 'string' &&
-    claims.siloPartition.trim().length > 0 &&
+    VALID_SILO_PARTITIONS.includes(claims.siloPartition as DataSiloPartition) &&
     typeof claims.issuedAtMs === 'number' &&
     Number.isFinite(claims.issuedAtMs) &&
     typeof claims.expiresAtMs === 'number' &&
@@ -224,8 +278,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
   const [session, setSession] = useState<AuthSession | null>(initialSession);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [expiryTick, setExpiryTick] = useState<number>(0);
   const lastSubjectRef = useRef<string | null>(initialSession?.claims.sub ?? null);
   const inFlightRefreshRef = useRef<Promise<AuthSession | null> | null>(null);
+
+  // Aggiorna automaticamente lo stato `isTokenExpired` quando viene raggiunta la scadenza del token
+  useEffect(() => {
+    const expiresAtMs = session?.claims.expiresAtMs;
+    if (expiresAtMs === undefined || !Number.isFinite(expiresAtMs)) {
+      return;
+    }
+    const remainingMs = expiresAtMs - Date.now();
+    if (remainingMs <= 0) {
+      return;
+    }
+    const timerId = setTimeout(() => {
+      setExpiryTick((prev) => prev + 1);
+    }, remainingMs);
+    return () => {
+      clearTimeout(timerId);
+    };
+  }, [session?.claims.expiresAtMs]);
 
   /**
    * Svuota IndexedDB e cache di sessione quando cambia il soggetto autenticato (`sub`) tra due login/refresh.
@@ -248,15 +321,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
    */
   const login = useCallback(async (credentials: LoginCredentials): Promise<AuthSession> => {
     setAuthError(null);
-    const email = credentials.email.trim() || DEFAULT_USER_EMAIL;
     const tier = credentials.requestedTier ?? TIER_LEVEL_CONSUMER;
     const role = credentials.requestedRole ?? 'athlete';
+    const roleProfile = resolveSimulatedUserProfile(role);
+    const email = credentials.email.trim() || roleProfile.email;
+    const displayName = credentials.displayName?.trim() || roleProfile.displayName;
     const hasClinicalLicense = Boolean(credentials.hasClinicalLicense);
 
     if (useLocalSimulation) {
       const nextSession = buildSimulatedAuthSession({
         email,
-        displayName: DEFAULT_DISPLAY_NAME,
+        displayName,
         tier,
         role,
         hasClinicalLicense,
@@ -454,7 +529,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       logout,
       getValidAccessToken
     };
-  }, [session, isRefreshing, authError, login, register, refreshSession, logout, getValidAccessToken]);
+  }, [session, isRefreshing, authError, expiryTick, login, register, refreshSession, logout, getValidAccessToken]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

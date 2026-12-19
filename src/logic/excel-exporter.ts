@@ -14,6 +14,8 @@ const EXCEL_NUMFMT_KG = '0.0 "kg"';
 const EXCEL_NUMFMT_INT = '0';
 const EXCEL_NUMFMT_DEC = '0.0';
 const EXCEL_NUMFMT_SEC = '0 "s"';
+const OBJECT_URL_REVOKE_DELAY_MS = 1000;
+const CSV_FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
 
 /**
  * Opzioni di formattazione per le celle Excel.
@@ -703,19 +705,35 @@ export async function exportProgramToExcel(
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, OBJECT_URL_REVOKE_DELAY_MS);
 }
 
 /**
- * Pulisce e formatta le stringhe per l'output in formato CSV.
+ * Pulisce e formatta le stringhe per l'output in formato CSV,
+ * prevenendo formula injection (OWASP CSV Injection) e quotando correttamente i caratteri speciali.
  */
 function sanitizeCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const str = String(value).trim();
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-    return `"${str.replace(/"/g, '""')}"`;
+  const raw = String(value);
+  const trimmed = raw.trim();
+  const isFormulaRaw = CSV_FORMULA_PREFIX_REGEX.test(raw);
+  const isFormulaTrimmed = CSV_FORMULA_PREFIX_REGEX.test(trimmed);
+  const safeStr = isFormulaRaw
+    ? `'${raw}`
+    : isFormulaTrimmed
+      ? `'${trimmed}`
+      : trimmed;
+  if (
+    safeStr.includes(',') ||
+    safeStr.includes('"') ||
+    safeStr.includes('\n') ||
+    safeStr.includes('\r')
+  ) {
+    return `"${safeStr.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safeStr;
 }
 
 /**
@@ -838,7 +856,9 @@ export function downloadProgramSpreadsheet(
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, OBJECT_URL_REVOKE_DELAY_MS);
     } catch (fallbackErr: unknown) {
       console.error('Errore durante fallback CSV:', fallbackErr);
     }

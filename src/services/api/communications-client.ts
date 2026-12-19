@@ -252,7 +252,7 @@ export function assertChatChannelTierAllowed(
     throw new ApiGatewayError({
       code: API_ERROR_CODE_FORBIDDEN,
       status: HTTP_STATUS_FORBIDDEN,
-      message: 'La chat privata staff/atleta richiede almeno il piano Tier 2 Pro.',
+      message: 'La chat privata staff/atleta richiede almeno il piano Professionista.',
       retryable: false,
       endpoint: ENDPOINT_PRIVATE_CHAT_SEND,
       details: { internalCode: COMM_ERROR_GROUP_CHAT_TIER3_ONLY },
@@ -263,7 +263,7 @@ export function assertChatChannelTierAllowed(
       code: API_ERROR_CODE_FORBIDDEN,
       status: HTTP_STATUS_FORBIDDEN,
       message:
-        'Canali di gruppo staff vietati in Tier 2 Pro: consentita esclusivamente chat 1:1 coach-atleta.',
+        'Canali di gruppo staff non consentiti nel piano Professionista: consentita esclusivamente chat 1:1 coach-atleta.',
       retryable: false,
       endpoint: ENDPOINT_PRIVATE_CHAT_SEND,
       details: { internalCode: COMM_ERROR_GROUP_CHAT_TIER3_ONLY },
@@ -311,7 +311,7 @@ export function applyDualSignTransition(
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
         message:
-          'Violazione controllo a 4 occhi: lo stesso account non puo apporre entrambe le firme Medico + Coach.',
+          'Violazione controllo a 4 occhi: lo stesso account non può apporre entrambe le firme Medico + Coach.',
         retryable: false,
         endpoint: ENDPOINT_APPROVALS_DUAL_SIGN,
         details: { internalCode: COMM_ERROR_DUAL_SIGN_SAME_ACCOUNT },
@@ -333,7 +333,7 @@ export function applyDualSignTransition(
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
         message:
-          'Violazione controllo a 4 occhi: lo stesso account non puo apporre entrambe le firme Medico + Coach.',
+          'Violazione controllo a 4 occhi: lo stesso account non può apporre entrambe le firme Medico + Coach.',
         retryable: false,
         endpoint: ENDPOINT_APPROVALS_DUAL_SIGN,
         details: { internalCode: COMM_ERROR_DUAL_SIGN_SAME_ACCOUNT },
@@ -456,9 +456,9 @@ function buildSeededApprovals(siloPartition: DataSiloPartition): readonly Approv
     {
       id: 'apr_vault_01',
       type: 'secret_vault_exercise',
-      title: 'Pubblicazione in Secret Vault: Nordic Eccentric Progressivo',
+      title: 'Pubblicazione in Archivio esercizi del club: Nordic Eccentric Progressivo',
       description:
-        'Richiede doppia firma Medico/Fisio + Head Coach prima della visibilita al roster.',
+        'Richiede doppia firma Medico/Fisio + Head Coach prima della visibilità al roster.',
       requestedByAccountId: 'acc_sc_creator',
       requestedAtUtc: '2026-12-08T07:45:00Z',
       status: 'pending',
@@ -524,7 +524,7 @@ function buildChannelsForTier(
     directChannels.push({
       id: 'ch_staff_group_bunker',
       type: 'staff_group',
-      title: 'Sala Staff Tecnico-Sanitaria (Solo Tier 3 Bunker)',
+      title: 'Sala Staff Tecnico-Sanitaria (Solo Piano Club)',
       participantLabels: ['Head Coach', 'Medico Sociale', 'Fisioterapista', 'Head S&C'],
       tierRequired: 'tier3',
       siloPartition: SILO2_CLUB_BUNKER,
@@ -649,7 +649,7 @@ export class LocalCommunicationsSimulationClient implements CommunicationsClient
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Il messaggio non puo essere vuoto.',
+        message: 'Il messaggio non può essere vuoto.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRIVATE_CHAT_SEND,

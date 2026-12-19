@@ -838,9 +838,9 @@ function buildDaysForCongestionMode(
   return [
     {
       dayCode: 'MD+1',
-      dayLabel: 'Lunedi — MD+1 (Recupero Titolari / Compenso Riserve)',
-      starterFocus: `Rigenerazione post-gara, mobilita anca e decompressione.${styleNote}`,
-      reserveFocus: `Compenso pieno: forza esplosiva e alta velocita.${styleNote}`,
+      dayLabel: 'Lunedì — MD+1 (Recupero Titolari / Compenso Riserve)',
+      starterFocus: `Rigenerazione post-gara, mobilità anca e decompressione.${styleNote}`,
+      reserveFocus: `Compenso pieno: forza esplosiva e alta velocità.${styleNote}`,
       starterExercises: recoveryStarterExercises,
       reserveExercises: compensationReserveExercises,
       starterVolumePct: PCT_RECOVERY,
@@ -850,8 +850,8 @@ function buildDaysForCongestionMode(
     },
     {
       dayCode: 'MD+2',
-      dayLabel: 'Martedi — MD+2 (Rigenerazione / Forza Controllata)',
-      starterFocus: 'Ripresa aerobica blanda e mobilita articolare.',
+      dayLabel: 'Martedì — MD+2 (Recupero / Forza Controllata)',
+      starterFocus: 'Ripresa aerobica blanda e mobilità articolare.',
       reserveFocus: 'Lavoro complementare di forza distrettuale.',
       starterExercises: recoveryStarterExercises,
       reserveExercises: maxStrengthReserveExercises,

@@ -101,9 +101,9 @@ const CATEGORY_LABELS_IT: Readonly<Record<ClinicalCategory, string>> = Object.fr
 const DUP_FOCUS_ROTATION: readonly string[] = Object.freeze([
   'DUP Forza Massimale & Controllo',
   'DUP Ipertrofia & Tensione Meccanica',
-  'DUP Potenza & Velocita Esecutiva',
-  'DUP Forza & Stabilita Distrettuale',
-  'DUP Ipertrofia & Capacita Metabolica',
+  'DUP Potenza & Velocità Esecutiva',
+  'DUP Forza & Stabilità Distrettuale',
+  'DUP Ipertrofia & Capacità Metabolica',
   'DUP Potenza & Coordinazione',
 ]);
 
@@ -193,7 +193,7 @@ function assertTier2OrHigherAccess(
       retryable: false,
       endpoint,
       message:
-        'Accesso negato: il Triage Anamnestico 119 e la Periodizzazione 4-24 settimane richiedono almeno il piano Tier 2 Pro.',
+        'Accesso negato: il Triage Anamnestico 119 e la Periodizzazione 4-24 settimane richiedono almeno il piano Professionista.',
     });
   }
 }
@@ -323,7 +323,7 @@ export function evaluateClinicalRoleGuard(
     restrictedCategoriesPresent,
     warningMessage:
       `TUTELA NORMATIVA ART. 348 C.P. (Esercizio abusivo di professione sanitaria): le patologie selezionate (${conditionsList}) rientrano nelle categorie cliniche critiche [${categoryNames}]. ` +
-      'La diagnosi e la prescrizione terapeutica/riabilitativa sono riservate per legge a professionisti sanitari abilitati (Medico, Fisioterapista iscritti all albo). ' +
+      'La diagnosi e la prescrizione terapeutica/riabilitativa sono riservate per legge a professionisti sanitari abilitati (Medico, Fisioterapista iscritti all\'albo). ' +
       'Un preparatore atletico o personal trainer non sanitario deve operare esclusivamente sotto supervisione diretta e nulla osta scritto dello staff clinico.',
   };
 }
@@ -755,7 +755,7 @@ export async function generateTier2Macrocycle(
       status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
       retryable: false,
       endpoint: ENDPOINT_PROGRAM_GENERATE,
-      message: "Modello di periodizzazione non valido per Tier 2: selezionare 'DUP' oppure 'BLOCK'.",
+      message: "Modello di periodizzazione non valido per il piano Professionista: selezionare 'DUP' oppure 'BLOCK'.",
     });
   }
 

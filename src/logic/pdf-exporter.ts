@@ -551,7 +551,7 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
         <th style="width: 14%;">Settimane</th>
         <th style="width: 26%;">Fase &amp; Obiettivo</th>
         <th style="width: 12%;">Volume</th>
-        <th style="width: 18%;">Intensita Target</th>
+        <th style="width: 18%;">Intensità Target</th>
         <th style="width: 10%;">Cap RPE</th>
         <th style="width: 20%;">Focus Metodologico</th>
       </tr>
@@ -621,7 +621,7 @@ export function buildPrintDossierHtml(program: WorkoutProgram): string {
     <div class="phase-banner">
       <h2>${escapeHtml(formatPhaseTitle(phase.phaseIndex, phase.name).toUpperCase())} (${escapeHtml(weekLabel)} &bull; ${escapeHtml(phase.durationWeeks)} sett.)</h2>
       <div class="phase-meta">
-        Intensita: ${escapeHtml(phase.intensityPctRange?.[0] ?? 0)}% - ${escapeHtml(phase.intensityPctRange?.[1] ?? 0)}% 1RM &bull; Cap RPE: ${escapeHtml(phase.rpeCap)}
+        Intensità: ${escapeHtml(phase.intensityPctRange?.[0] ?? 0)}% - ${escapeHtml(phase.intensityPctRange?.[1] ?? 0)}% 1RM &bull; Cap RPE: ${escapeHtml(phase.rpeCap)}
         ${phase.kneeRomLimitDeg ? `&bull; ROM: ${escapeHtml(phase.kneeRomLimitDeg)} deg` : ''}
       </div>
     </div>

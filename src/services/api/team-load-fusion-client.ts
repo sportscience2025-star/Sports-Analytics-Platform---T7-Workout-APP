@@ -20,10 +20,12 @@ import {
   API_ERROR_CODE_FORBIDDEN,
   API_ERROR_CODE_NETWORK,
   API_ERROR_CODE_TIMEOUT,
+  API_ERROR_CODE_VALIDATION,
   ApiGatewayError,
   EXECUTION_SOURCE_CLOUD,
   EXECUTION_SOURCE_LOCAL,
   HTTP_STATUS_FORBIDDEN,
+  HTTP_STATUS_UNPROCESSABLE_ENTITY,
   mapHttpStatusToGatewayError,
   type EngineApiResponse,
 } from './contracts';
@@ -298,7 +300,7 @@ export class TeamLoadFusionClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'La fusione GPS/HRV di squadra e il doppio ruolo sono riservati al piano Tier 3 Elite.',
+        message: 'La fusione GPS/HRV di squadra e il doppio ruolo sono riservati al piano Club Elite.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_TEAM_ZSCORE_MICROCYCLE,
@@ -310,11 +312,39 @@ export class TeamLoadFusionClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Il calcolo Z-Score di squadra richiede partizione isolata Silo 2 Bunker KMS.',
+        message: 'Il calcolo Z-Score di squadra richiede l\'area protetta riservata al club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_TEAM_ZSCORE_MICROCYCLE,
         details: { errorCode: ERR_TEAM_FUSION_SILO2_REQUIRED },
+      });
+    }
+
+    const metrics = request.currentMicrocycleMetrics;
+    const hasValidMetrics =
+      metrics !== null &&
+      typeof metrics === 'object' &&
+      Number.isFinite(metrics.hrvRmssdMs) &&
+      metrics.hrvRmssdMs > 0 &&
+      Number.isFinite(metrics.pvtReactionTimeMs) &&
+      metrics.pvtReactionTimeMs >= 0 &&
+      Number.isFinite(metrics.totalGpsDistanceM) &&
+      metrics.totalGpsDistanceM >= 0 &&
+      Number.isFinite(metrics.highSpeedRunningDistanceM) &&
+      metrics.highSpeedRunningDistanceM >= 0 &&
+      Number.isFinite(metrics.sprintDistanceM) &&
+      metrics.sprintDistanceM >= 0 &&
+      Number.isFinite(metrics.accelerationsCount) &&
+      metrics.accelerationsCount >= 0;
+
+    if (!hasValidMetrics) {
+      throw new ApiGatewayError({
+        code: API_ERROR_CODE_VALIDATION,
+        status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
+        message: 'Metriche del microciclo non valide: inserire valori numerici finiti e non negativi (HRV rMSSD > 0 ms).',
+        retryable: false,
+        requestId,
+        endpoint: ENDPOINT_TEAM_ZSCORE_MICROCYCLE,
       });
     }
 
@@ -400,7 +430,7 @@ export class TeamLoadFusionClient {
         throw new ApiGatewayError({
           code: API_ERROR_CODE_NETWORK,
           status: null,
-          message: error instanceof Error ? error.message : 'Errore di rete TeamLoadFusionClient',
+          message: error instanceof Error ? error.message : 'Errore di rete durante il calcolo del carico di squadra.',
           retryable: true,
           requestId,
           endpoint: ENDPOINT_TEAM_ZSCORE_MICROCYCLE,
@@ -436,27 +466,33 @@ export class TeamLoadFusionClient {
     const distRatio = (request.currentMicrocycleMetrics.totalGpsDistanceM - expectedDist) / (expectedDist * DEFAULT_SD_EXT_RATIO);
     const externalLoadZ = Number(((hsrRatio * 0.6 + distRatio * 0.4)).toFixed(2));
 
-    const compositeReadinessZ = Number((lnRmssdZ * 0.62 - Math.max(0, externalLoadZ - 0.8) * 0.38).toFixed(2));
+    const rawCompositeReadinessZ = Number((lnRmssdZ * 0.62 - Math.max(0, externalLoadZ - 0.8) * 0.38).toFixed(2));
+    const isCompositeFinite = Number.isFinite(rawCompositeReadinessZ);
+    const compositeReadinessZ = isCompositeFinite ? rawCompositeReadinessZ : 0;
 
     // Coefficienti di coupling lagged GPS esterno -> ln(rMSSD) interno (24h, 48h, 72h)
-    const baseCoupling = Math.min(0.92, Math.max(0.25, 0.58 + Math.abs(externalLoadZ) * 0.12));
+    const rawCoupling = 0.58 + Math.abs(externalLoadZ) * 0.12;
+    const baseCoupling = Number.isFinite(rawCoupling) ? Math.min(0.92, Math.max(0.25, rawCoupling)) : 0.58;
     const laggedCoupling24hR = Number((-baseCoupling * 0.88).toFixed(2));
     const laggedCoupling48hR = Number((-baseCoupling).toFixed(2));
     const laggedCoupling72hR = Number((-baseCoupling * 0.64).toFixed(2));
 
+    // Un compositeReadinessZ non finito non deve mai restituire 'OPTIMAL'
     const alertFlag: TeamZScoreMicrocycleResponse['alertFlag'] =
-      compositeReadinessZ <= ZSCORE_FATIGUE_THRESHOLD
+      !isCompositeFinite || compositeReadinessZ <= ZSCORE_FATIGUE_THRESHOLD
         ? 'HIGH_FATIGUE_RISK'
         : compositeReadinessZ <= ZSCORE_MODERATE_THRESHOLD
           ? 'MODERATE_FATIGUE'
           : 'OPTIMAL';
 
     const recommendedAction =
-      alertFlag === 'HIGH_FATIGUE_RISK'
-        ? 'Riduzione 25-30% volume HSR e accelerazioni ad alta intensita nel prossimo microciclo.'
-        : alertFlag === 'MODERATE_FATIGUE'
-          ? 'Mantenere stimolo neuromuscolare controllato monitorando HRV mattutina a 48h.'
-          : 'Carico esterno GPS e risposta autonomica ln(rMSSD) in equilibrio ottimale.';
+      !isCompositeFinite
+        ? 'Dati insufficienti o non validi per il calcolo della prontezza composita: verificare i sensori e ripetere l\'acquisizione.'
+        : alertFlag === 'HIGH_FATIGUE_RISK'
+          ? 'Riduzione 25-30% volume HSR e accelerazioni ad alta intensità nel prossimo microciclo.'
+          : alertFlag === 'MODERATE_FATIGUE'
+            ? 'Mantenere stimolo neuromuscolare controllato monitorando HRV mattutina a 48h.'
+            : 'Carico esterno GPS e risposta autonomica ln(rMSSD) in equilibrio ottimale.';
 
     return {
       data: {
@@ -474,8 +510,12 @@ export class TeamLoadFusionClient {
         roleWeightsApplied,
         alertFlag,
         recommendedAction,
-        individualHistoryDays: Math.max(0, Math.round(request.athleteHistoryDays)),
-        clubCohortSize: Math.max(0, Math.round(request.clubCohortSize)),
+        individualHistoryDays: Number.isFinite(request.athleteHistoryDays)
+          ? Math.max(0, Math.round(request.athleteHistoryDays))
+          : 0,
+        clubCohortSize: Number.isFinite(request.clubCohortSize)
+          ? Math.max(0, Math.round(request.clubCohortSize))
+          : 0,
         computedAt: new Date().toISOString(),
       },
       executionSource: EXECUTION_SOURCE_LOCAL,

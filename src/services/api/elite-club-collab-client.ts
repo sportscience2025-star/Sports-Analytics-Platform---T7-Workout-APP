@@ -105,7 +105,7 @@ const VALID_TELESTRATOR_TOOLS: readonly TelestratorToolType[] = [
 
 const AI_BIOMECH_CUES: readonly string[] = [
   'Allineamento ginocchio-caviglia stabile; mantenere controllo eccentrico nella fase di discesa.',
-  'Leggera anteriorizzazione del tronco al picco di carico; rafforzare stabilita lombopelvica.',
+  'Leggera anteriorizzazione del tronco al picco di carico; rafforzare stabilità lombopelvica.',
   'Simmetria spinta bilaterale entro soglia ottimale; ottimizzare estensione tripla in uscita.',
   'Traiettoria verticale regolare; ridurre rimbalzo al punto morto inferiore di 120 ms.',
 ];
@@ -364,7 +364,7 @@ function validateTelestratorDocument(candidate: unknown): TelestratorAnnotationD
     throw new ApiGatewayError({
       code: API_ERROR_CODE_FORBIDDEN,
       status: HTTP_STATUS_FORBIDDEN,
-      message: 'Documento telestrator vincolato alla partizione silo2_club_bunker (HTTP 403).',
+      message: 'Documento telestrator riservato all\'area protetta del club.',
       retryable: false,
       endpoint: ENDPOINT_TELESTRATOR_ANNOTATIONS,
       details: { errorCode: ERR_COLLAB_SILO2_REQUIRED },
@@ -408,7 +408,7 @@ function validateTelestratorDocument(candidate: unknown): TelestratorAnnotationD
         throw new ApiGatewayError({
           code: API_ERROR_CODE_VALIDATION,
           status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-          message: `Strumento telestrator non supportato all indice ${index}.`,
+          message: `Strumento telestrator non supportato all'indice ${index}.`,
           retryable: false,
           endpoint: ENDPOINT_TELESTRATOR_ANNOTATIONS,
         });
@@ -422,7 +422,7 @@ function validateTelestratorDocument(candidate: unknown): TelestratorAnnotationD
         throw new ApiGatewayError({
           code: API_ERROR_CODE_VALIDATION,
           status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-          message: `Timestamp non valido all indice ${index}.`,
+          message: `Timestamp non valido all'indice ${index}.`,
           retryable: false,
           endpoint: ENDPOINT_TELESTRATOR_ANNOTATIONS,
         });
@@ -432,7 +432,7 @@ function validateTelestratorDocument(candidate: unknown): TelestratorAnnotationD
         throw new ApiGatewayError({
           code: API_ERROR_CODE_VALIDATION,
           status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-          message: `Punti vettoriali mancanti all indice ${index}.`,
+          message: `Punti vettoriali mancanti all'indice ${index}.`,
           retryable: false,
           endpoint: ENDPOINT_TELESTRATOR_ANNOTATIONS,
         });
@@ -693,7 +693,7 @@ function buildDeterministicAiCorrection(
   const safeExercise = exerciseName.trim() || 'Esercizio';
   const safeFile = fileName.trim() || 'clip.mp4';
   const cueIndex = Math.abs(index + safeName.length + safeFile.length) % AI_BIOMECH_CUES.length;
-  return `[AI Silo2] ${safeName} (${safeExercise} - ${safeFile}): ${AI_BIOMECH_CUES[cueIndex]}`;
+  return `[Analisi club] ${safeName} (${safeExercise} - ${safeFile}): ${AI_BIOMECH_CUES[cueIndex]}`;
 }
 
 /**
@@ -800,7 +800,7 @@ export class EliteClubCollabClient {
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
         message:
-          'Collaborazione Club Workgroups, Batch Upload 30 atleti e Vector Telestrator sono riservati a Tier 3 Elite Bunker (HTTP 403).',
+          'Gruppi di lavoro del club, caricamento multiplo fino a 30 atleti e annotazioni video sono riservati al piano Club Elite.',
         retryable: false,
         requestId,
         endpoint,
@@ -813,7 +813,7 @@ export class EliteClubCollabClient {
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
         message:
-          'Isolamento obbligatorio su partizione silo2_club_bunker richiesto per collaborazione Elite (HTTP 403).',
+          'Accesso riservato all\'area protetta del club per la collaborazione di squadra.',
         retryable: false,
         requestId,
         endpoint,
@@ -839,7 +839,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: 'Fetch API non disponibile per EliteClubCollabClient.',
+        message: 'Connessione di rete non disponibile per la collaborazione del club.',
         retryable: true,
         endpoint,
       });
@@ -910,7 +910,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: error instanceof Error ? error.message : 'Errore di rete EliteClubCollabClient',
+        message: error instanceof Error ? error.message : 'Errore di rete durante la comunicazione con il servizio di collaborazione.',
         retryable: true,
         requestId,
         endpoint,
@@ -1015,7 +1015,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Nome workgroup obbligatorio (HTTP 422).',
+        message: 'Nome del gruppo di lavoro obbligatorio.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_WORKGROUPS,
@@ -1026,7 +1026,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Reparto club non riconosciuto (HTTP 422).',
+        message: 'Reparto del club non riconosciuto.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_WORKGROUPS,
@@ -1089,7 +1089,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Identificativo esercizio obbligatorio per la condivisione (HTTP 422).',
+        message: 'Identificativo esercizio obbligatorio per la condivisione.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_WORKGROUPS,
@@ -1125,7 +1125,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: `Workgroup ${request.workgroupId} non trovato su Silo 2 (HTTP 422).`,
+        message: `Gruppo di lavoro ${request.workgroupId} non trovato nell'area del club.`,
         retryable: false,
         requestId,
         endpoint: ENDPOINT_CLUB_WORKGROUPS,
@@ -1175,7 +1175,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Selezionare almeno una clip atleta prima di avviare il batch upload (HTTP 422).',
+        message: 'Selezionare almeno una clip atleta prima di avviare il caricamento multiplo.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_BATCH_ATHLETE_UPLOAD,
@@ -1333,7 +1333,7 @@ export class EliteClubCollabClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: `Clip ${request.clipId} non trovata nel job ${request.job.jobId} (HTTP 422).`,
+        message: `Clip ${request.clipId} non trovata nel job ${request.job.jobId}.`,
         retryable: false,
         requestId,
         endpoint: ENDPOINT_BATCH_ATHLETE_UPLOAD,

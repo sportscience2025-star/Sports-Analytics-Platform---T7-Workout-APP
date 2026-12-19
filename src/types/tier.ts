@@ -49,6 +49,7 @@ export type AppModuleId =
   | 'devices'
   | 'subscriptions'
   | 'physio_rehab'
+  | 'readiness'
   | 'research_hub';
 
 export interface TierFeaturePermissions {
@@ -169,6 +170,7 @@ const TIER3_ALLOWED_MODULES: readonly AppModuleId[] = Object.freeze([
   'inbox',
   'devices',
   'physio_rehab',
+  'readiness',
   'research_hub',
   'companion_movely',
   'companion_together'

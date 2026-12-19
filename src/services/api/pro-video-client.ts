@@ -257,7 +257,7 @@ export function validateProVideoFile(input: ProVideoValidationInput): ProVideoVa
     return {
       valid: false,
       errorCode: PRO_VIDEO_ERROR_RESOLUTION_EXCEEDED,
-      message: `Risoluzione massima consentita in Tier 2: ${MAX_PRO_VIDEO_RES} (${MAX_PRO_VIDEO_WIDTH_PX}x${MAX_PRO_VIDEO_HEIGHT_PX}).`,
+      message: `Risoluzione massima consentita nel piano Professionista: ${MAX_PRO_VIDEO_RES} (${MAX_PRO_VIDEO_WIDTH_PX}x${MAX_PRO_VIDEO_HEIGHT_PX}).`,
       resolution: MAX_PRO_VIDEO_RES,
     };
   }
@@ -350,8 +350,8 @@ function buildLocalAiCoachDraft(req: AiCoachRationaleRequest): AiCoachRationaleR
     : `Allineamento articolare controllato e attivazione selettiva di ${req.primaryMuscle} coerente con il profilo ${req.quality} (${citationTag}).`;
 
   const suggestedWeaknesses = trimmedWeaknesses
-    ? `${trimmedWeaknesses} [Verifica cinematica: monitorare compensi distali e perdita di velocita oltre ROM ottimale]`
-    : `Possibile perdita di stabilita scapolare/pelvica sotto fatica o accelerazione compensatoria nella fase di inversione.`;
+    ? `${trimmedWeaknesses} [Verifica cinematica: monitorare compensi distali e perdita di velocità oltre ROM ottimale]`
+    : `Possibile perdita di stabilità scapolare/pelvica sotto fatica o accelerazione compensatoria nella fase di inversione.`;
 
   const suggestedRationale =
     `Bozza AI Coach 70% ancorata a metadati certificati (${citations.length} fonti, zero RAG vettoriale). ` +
@@ -418,7 +418,7 @@ export class ProVideoClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: 'Fetch API non disponibile per chiamata ProVideoClient.',
+        message: 'Connessione di rete non disponibile per il servizio video.',
         retryable: true,
         endpoint,
       });
@@ -488,7 +488,7 @@ export class ProVideoClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: error instanceof Error ? error.message : 'Errore di rete ProVideoClient',
+        message: error instanceof Error ? error.message : 'Errore di rete durante il servizio video.',
         retryable: true,
         requestId,
         endpoint,
@@ -517,7 +517,7 @@ export class ProVideoClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Studio AI Coach video personalizzati non disponibile in Tier 1 Consumer (HTTP 403).',
+        message: 'Studio AI Coach video personalizzati non disponibile nel piano Base.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRO_AI_COACH_RATIONALE,
@@ -529,7 +529,7 @@ export class ProVideoClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'RAG vettoriale vietato in Tier 2: consentito solo grounding deterministico su metadati (HTTP 403).',
+        message: 'Ricerca avanzata su archivio privato non disponibile nel piano Professionista: consentito solo riferimento deterministico alle fonti.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRO_AI_COACH_RATIONALE,
@@ -572,7 +572,7 @@ export class ProVideoClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Condivisione video personalizzati riservata a Tier 2 Pro e Tier 3 Elite (HTTP 403).',
+        message: 'Condivisione video personalizzati riservata ai piani Professionista e Club Elite.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRO_SHARE_1TO1,
@@ -584,7 +584,7 @@ export class ProVideoClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Il flusso Pro 1080p richiede salvataggio esclusivo su Silo 1 Pro (silo1_pro).',
+        message: 'Il flusso video 1080p richiede salvataggio esclusivo nell\'area Professionista.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRO_SHARE_1TO1,
@@ -597,7 +597,7 @@ export class ProVideoClient {
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
         message:
-          'Condivisione broadcast vietata in Tier 2: selezionare esattamente 1 singolo atleta destinatario (HTTP 403).',
+          'Condivisione multipla non consentita nel piano Professionista: selezionare esattamente 1 singolo atleta destinatario.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRO_SHARE_1TO1,
@@ -609,7 +609,7 @@ export class ProVideoClient {
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Consenso esplicito GDPR Art. 9 obbligatorio prima dell assegnazione video 1:1.',
+        message: 'Consenso esplicito GDPR Art. 9 obbligatorio prima dell\'assegnazione video 1:1.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_PRO_SHARE_1TO1,

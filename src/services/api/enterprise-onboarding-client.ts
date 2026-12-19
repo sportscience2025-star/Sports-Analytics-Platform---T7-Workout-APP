@@ -287,7 +287,7 @@ export function assertHermeticEmrSegregation(
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: `Segregazione ermetica GDPR Art. 9 violata: il ruolo ${row.role} non puo accedere alla Cartella Clinica EMR.`,
+        message: `Segregazione ermetica GDPR Art. 9 violata: il ruolo ${row.role} non può accedere alla Cartella Clinica EMR.`,
         retryable: false,
         endpoint: ENDPOINT_ENTERPRISE_BUNKER_PROVISION,
         details: {
@@ -450,7 +450,7 @@ export class LocalEnterpriseOnboardingSimulationClient implements EnterpriseOnbo
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Denominazione legale della societa sportiva o federazione mancante.',
+        message: 'Denominazione legale della società sportiva o federazione mancante.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ENTERPRISE_KYB_VERIFY,
@@ -529,7 +529,7 @@ export class LocalEnterpriseOnboardingSimulationClient implements EnterpriseOnbo
       throw new ApiGatewayError({
         code: API_ERROR_CODE_FORBIDDEN,
         status: HTTP_STATUS_FORBIDDEN,
-        message: 'Ricevuta KYB e tenant ID obbligatori per il provisioning Bunker Silo 2.',
+        message: 'Ricevuta KYB e codice società obbligatori per la configurazione dell\'area del club.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ENTERPRISE_BUNKER_PROVISION,
@@ -541,7 +541,7 @@ export class LocalEnterpriseOnboardingSimulationClient implements EnterpriseOnbo
       throw new ApiGatewayError({
         code: API_ERROR_CODE_VALIDATION,
         status: HTTP_STATUS_UNPROCESSABLE_ENTITY,
-        message: 'Inserire o importare almeno un membro nell organigramma RBAC prima del provisioning.',
+        message: 'Inserire o importare almeno un membro nell\'organigramma prima della configurazione.',
         retryable: false,
         requestId,
         endpoint: ENDPOINT_ENTERPRISE_BUNKER_PROVISION,
@@ -590,7 +590,7 @@ export class LocalEnterpriseOnboardingSimulationClient implements EnterpriseOnbo
         id: `worm_${generateUuidV4().slice(0, 8)}`,
         timestampUtc: nowIso,
         actorLabel: 'RBAC_CENSUS_PROVISIONER',
-        action: `ORGANIGRAM_MOUNTED (${request.censusMembers.length} membri, Silo3 opt-in: ${researchOptInCount})`,
+        action: `ORGANIGRAM_MOUNTED (${request.censusMembers.length} membri, consenso ricerca: ${researchOptInCount})`,
         targetResource: kmsKeyResourceName,
         sha256Seal: seal2,
         immutable: true,
@@ -711,7 +711,7 @@ export class HttpEnterpriseOnboardingClient implements EnterpriseOnboardingClien
         throw new ApiGatewayError({
           code: API_ERROR_CODE_TIMEOUT,
           status: null,
-          message: `Timeout richiesta Enterprise Bunker dopo ${this.timeoutMs}ms.`,
+          message: `Timeout richiesta di configurazione club dopo ${this.timeoutMs} ms.`,
           retryable: true,
           requestId,
           endpoint,
@@ -720,7 +720,7 @@ export class HttpEnterpriseOnboardingClient implements EnterpriseOnboardingClien
       throw new ApiGatewayError({
         code: API_ERROR_CODE_NETWORK,
         status: null,
-        message: 'Errore di rete durante la comunicazione con il Bunker Gateway Enterprise.',
+        message: 'Errore di rete durante la comunicazione con il servizio di configurazione del club.',
         retryable: true,
         requestId,
         endpoint,
