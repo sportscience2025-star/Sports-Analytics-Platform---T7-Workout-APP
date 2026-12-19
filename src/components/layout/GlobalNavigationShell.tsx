@@ -15,10 +15,7 @@ import { GlobalHeader, HEADER_HEIGHT_PX, SAFE_AREA_TOP_CSS } from './GlobalHeade
 import { SidebarNav } from './SidebarNav';
 import { BottomNav } from './BottomNav';
 import { TierUpgradeModal } from './TierUpgradeModal';
-import {
-  CanonicalModuleItem,
-  computeRosterAlertCount
-} from './navigation-config';
+import { CanonicalModuleItem } from './navigation-config';
 
 export const SHELL_BG_COLOR = '#090B0E';
 export const SHELL_TEXT_COLOR = '#F3F5F7';
@@ -70,7 +67,7 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
   onRequestUpgrade
 }) => {
   const { isModuleAllowed } = useTier();
-  const { roster } = useAthleteContext();
+  const { unacknowledgedAlertCount } = useAthleteContext();
   const { favoritesCount: storedFavoritesCount } = useFavorites();
 
   const [internalActiveModule, setInternalActiveModule] = useState<AppModuleId>(defaultModule);
@@ -130,8 +127,8 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
     if (alertCount !== undefined) {
       return alertCount;
     }
-    return computeRosterAlertCount(roster);
-  }, [alertCount, roster]);
+    return unacknowledgedAlertCount;
+  }, [alertCount, unacknowledgedAlertCount]);
 
   /**
    * Aggiorna il modulo attivo (in modalita non controllata) e notifica l'eventuale listener esterno.
@@ -189,6 +186,7 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
       {/* Testata Fissa Superiore */}
       <GlobalHeader
         headerRef={headerRef}
+        onNavigateDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
         onProfileClick={onProfileClick}
         isProfileMenuOpen={isProfileMenuOpen}
       />

@@ -66,15 +66,15 @@ export const USER_ROLE_LABELS: Readonly<Record<UserRole, string>> = Object.freez
   clinical_nutritionist: 'Biologo Nutrizionista',
   dietitian: 'Dietista',
   match_analyst: 'Match Analyst',
-  researcher: 'Ricercatore (Silo 3)',
+  researcher: 'Ricercatore',
   admin: 'Amministratore Club'
 });
 
 export const DATA_SILO_LABELS: Readonly<Record<DataSiloPartition, string>> = Object.freeze({
-  silo1_consumer: 'Silo 1 — Consumer',
-  silo1_pro: 'Silo 1 — Pro Coach',
-  silo2_club_bunker: 'Silo 2 — Club Bunker KMS',
-  silo3_research: 'Silo 3 — Research Warehouse'
+  silo1_consumer: 'Area personale',
+  silo1_pro: 'Area preparatore',
+  silo2_club_bunker: 'Area club',
+  silo3_research: 'Archivio scientifico'
 });
 
 export interface CanonicalModuleItem {
@@ -91,20 +91,20 @@ export interface CanonicalModuleItem {
 export const CANONICAL_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
   {
     id: 'cockpit',
-    label: 'Cockpit Dashboard',
-    shortLabel: 'Cockpit',
-    hash: '#cockpit',
-    description: 'Panoramica readiness, carico giornaliero e segnalazioni prioritarie.',
+    label: 'Dashboard',
+    shortLabel: 'Dashboard',
+    hash: '#dashboard',
+    description: 'Panoramica giornaliera, carico di lavoro e segnalazioni prioritarie.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
-    upgradeBenefits: Object.freeze(['Monitoraggio readiness quotidiano', 'Alert prioritari atleti'])
+    upgradeBenefits: Object.freeze(['Monitoraggio readiness quotidiano', 'Avvisi prioritari atleti'])
   },
   {
     id: 'catalog',
     label: 'Catalogo Esercizi & Anamnesi',
     shortLabel: 'Catalogo',
     hash: '#catalogo',
-    description: 'Archivio tecnico 328 esercizi, varianti biomeccaniche e triage 119 condizioni.',
+    description: 'Archivio tecnico 328 esercizi, varianti biomeccaniche e valutazione 119 condizioni.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
     upgradeBenefits: Object.freeze(['Catalogo completo 328 esercizi', 'Filtro clinico per limitazioni articolari'])
@@ -121,17 +121,17 @@ export const CANONICAL_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
   },
   {
     id: 'analysis',
-    label: 'Data Analisi, Wearable & VBT',
-    shortLabel: 'Analisi',
+    label: 'Data Analysis',
+    shortLabel: 'Data Analysis',
     hash: '#analisi',
-    description: 'Telemetria encoder lineare, potenza meccanica, curva forza-velocita e wearable.',
+    description: 'Telemetria encoder lineare, potenza meccanica, curva forza-velocità e sensori.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
-    upgradeBenefits: Object.freeze(['Metriche SI forza/potenza/velocita', 'Storico sessioni VBT'])
+    upgradeBenefits: Object.freeze(['Metriche SI forza, potenza e velocità', 'Storico sessioni VBT'])
   },
   {
     id: 'sources',
-    label: 'Libreria Fonti',
+    label: 'Fonti scientifiche',
     shortLabel: 'Fonti',
     hash: '#fonti',
     description: 'Archivio scientifico peer-reviewed di 322 fonti, linee guida cliniche e citazioni.',
@@ -141,27 +141,27 @@ export const CANONICAL_MODULES: readonly CanonicalModuleItem[] = Object.freeze([
   },
   {
     id: 'rag',
-    label: 'AI Studio & RAG',
-    shortLabel: 'AI Studio',
+    label: 'Assistente AI',
+    shortLabel: 'Assistente AI',
     hash: '#rag',
-    description: 'Assistente AI con Knowledge RAG privato, fonti tierizzate e sintesi scientifica avanzata.',
+    description: 'Assistente AI con archivio scientifico riservato e sintesi delle evidenze.',
     requiredTier: 'tier3',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Knowledge RAG privato su Silo 2 Club Bunker crittografato',
-      'Pesatura gerarchica evidenze (Tier 1 x1.3, Tier 2 x1.1, Tier 3 x1.0)',
-      'Gestione multi-staff illimitata, hub BLE universale ed export avanzati'
+      'Assistente AI privato su archivio club protetto',
+      'Pesatura gerarchica delle evidenze scientifiche',
+      'Gestione staff multi-ruolo, sensori universali ed esportazioni avanzate'
     ])
   },
   {
     id: 'favorites',
-    label: 'Preferiti Multi-Tier',
+    label: 'Esercizi preferiti',
     shortLabel: 'Preferiti',
     hash: '#preferiti',
     description: 'Raccolta rapida di esercizi salvati, varianti personalizzate e protocolli rapidi.',
     requiredTier: 'tier1',
     isMobilePrimary: true,
-    upgradeBenefits: Object.freeze(['Accesso istantaneo ai preferiti', 'Sincronizzazione esercizi custom'])
+    upgradeBenefits: Object.freeze(['Accesso istantaneo ai preferiti', 'Sincronizzazione esercizi personalizzati'])
   },
   {
     id: 'nutrition',
@@ -206,28 +206,41 @@ export const WORKSPACE_SECONDARY_MODULES: readonly CanonicalModuleItem[] = Objec
   },
   {
     id: 'roster',
-    label: 'Roster & Cartella EMR',
-    shortLabel: 'Roster EMR',
+    label: 'Atleti e cartella clinica',
+    shortLabel: 'Atleti',
     hash: '#roster',
-    description: 'Gestione multi-atleta, semaforo RTP e cartella clinica isolata GDPR Art. 9.',
+    description: 'Gestione squadra, disponibilità atleti e cartella clinica riservata.',
     requiredTier: 'tier2',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Gestione roster multi-atleta su Silo 1 Pro e Silo 2 Club Bunker',
-      'Semaforo RTP e registro infortuni clinico segregato'
+      'Gestione squadra multi-atleta per preparatori e club',
+      'Stato di disponibilità e registro infortuni clinico riservato'
     ])
   },
   {
     id: 'inbox',
-    label: 'Inbox & Chat Staff',
-    shortLabel: 'Inbox',
+    label: 'Chat e notifiche',
+    shortLabel: 'Chat',
     hash: '#comunicazioni',
-    description: 'Approvazioni dual-sign human-in-the-loop e messaggistica cifrata 1:1 / staff.',
+    description: 'Approvazioni condivise e messaggistica privata tra atleta e staff.',
     requiredTier: 'tier2',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Chat cifrata 1:1 tra coach e atleta',
-      'Approvazioni doppia firma Medico + Head S&C'
+      'Chat cifrata 1:1 tra preparatore e atleta',
+      'Approvazioni a doppia firma Medico e Preparatore Capo'
+    ])
+  },
+  {
+    id: 'readiness',
+    label: 'Readiness e rischio infortuni',
+    shortLabel: 'Readiness',
+    hash: '#readiness',
+    description: 'Test attentivo PVT-B, punteggi indipendenti, baseline individuale e modulazione carichi.',
+    requiredTier: 'tier3',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Test PVT-B da 3 minuti con precisione al millisecondo e controllo visibilità',
+      'Analisi separata su 4 domini e prevenzione rischi su storico squadra'
     ])
   }
 ]);
@@ -278,6 +291,7 @@ export function resolveModuleFromHash(hash: string): AppModuleId {
     case 'chat':
     case 'ai':
     case 'ai-studio':
+    case 'assistente':
       return 'rag';
     case 'preferiti':
     case 'favorites':
@@ -296,6 +310,8 @@ export function resolveModuleFromHash(hash: string): AppModuleId {
     case 'comunicazioni':
     case 'inbox':
       return 'inbox';
+    case 'readiness':
+      return 'readiness';
     default:
       return 'cockpit';
   }
@@ -477,6 +493,13 @@ export const ModuleNavIcon: React.FC<ModuleNavIconProps> = ({
       return (
         <svg {...commonProps}>
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+      );
+    case 'readiness':
+      return (
+        <svg {...commonProps}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
         </svg>
       );
     case 'nutrition':

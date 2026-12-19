@@ -11,6 +11,7 @@ import { ContextSelectorDropdown } from './ContextSelectorDropdown';
 import { TierBadgeSwitcher, TIER_STYLES } from './TierBadgeSwitcher';
 import { BleStatusPill } from './BleStatusPill';
 import { formatUserRoleLabel, formatDataSiloLabel } from './navigation-config';
+import { resolveSimulatedUserProfile } from '../../context/AuthContext';
 import { useTier } from '../../hooks/useTier';
 import { useOptionalAuth } from '../../hooks/useAuth';
 import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
@@ -33,11 +34,17 @@ export const PROFILE_BUTTON_BG = '#171B23';
 export const HEADER_FOCUS_OUTLINE = '2px solid #38bdf8';
 export const HEADER_FOCUS_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 export const PROFILE_BUTTON_LABEL = 'Menu profilo e impostazioni utente';
-export const PROFILE_POPOVER_NOTE = 'Impostazioni complete profilo in arrivo.';
-export const DEV_SIMULATOR_DEFAULT_EMAIL = 'coach@t7workout.local';
 export const AUTH_REQUIRED_NOTICE = 'Accesso richiesto per le funzioni avanzate.';
 
+const ONBOARDING_SHORTCUTS = Object.freeze([
+  { tier: 'tier1', hash: '#onboarding', label: 'Configura profilo Atleta' },
+  { tier: 'tier2', hash: '#onboarding-pro', label: 'Configura area Preparatore' },
+  { tier: 'tier3', hash: '#onboarding-enterprise', label: 'Configura area Club' }
+] as const);
+
 export interface GlobalHeaderProps {
+  /** Callback opzionale invocata al click sul marchio per tornare alla Dashboard. */
+  onNavigateDashboard?: () => void;
   /** Callback opzionale invocata al click sul pulsante profilo utente. */
   onProfileClick?: () => void;
   /** Stato opzionale di apertura del menu profilo associato per `aria-expanded`. */
@@ -54,13 +61,15 @@ export interface GlobalHeaderProps {
  * @returns Elemento `<header>` fisso ad alto contrasto con selettore di contesto e stato hardware
  */
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
+  onNavigateDashboard,
   onProfileClick,
   isProfileMenuOpen,
   defaultSessionPopoverOpen = false,
   headerRef
 }) => {
-  const { tier, role, dataSilo, simulatorEnabled } = useTier();
+  const { tier, role, hasClinicalLicense, dataSilo, simulatorEnabled } = useTier();
   const auth = useOptionalAuth();
+  const [isBrandFocused, setIsBrandFocused] = useState<boolean>(false);
   const [isProfileFocused, setIsProfileFocused] = useState<boolean>(false);
   const profilePopoverId = useId();
 
@@ -71,12 +80,43 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   const {
     isOpen: isSessionPopoverOpen,
     toggle: toggleSessionPopover,
+    close: closeSessionPopover,
     containerRef: profileContainerRef,
     triggerRef: profileTriggerRef
   } = useDismissiblePopover({
     initialOpen: defaultSessionPopoverOpen,
     onClose: handleSessionPopoverClose
   });
+
+  const handleBrandClick = useCallback((): void => {
+    if (typeof onNavigateDashboard === 'function') {
+      onNavigateDashboard();
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.location.hash = '#dashboard';
+    }
+  }, [onNavigateDashboard]);
+
+  const handleBrandFocus = useCallback((event: React.FocusEvent<HTMLButtonElement>): void => {
+    if (isKeyboardFocusTarget(event.currentTarget)) {
+      setIsBrandFocused(true);
+    }
+  }, []);
+
+  const handleBrandBlur = useCallback((): void => {
+    setIsBrandFocused(false);
+  }, []);
+
+  const handleOpenOnboarding = useCallback(
+    (targetHash: string): void => {
+      closeSessionPopover(false);
+      if (typeof window !== 'undefined') {
+        window.location.hash = targetHash;
+      }
+    },
+    [closeSessionPopover]
+  );
 
   const hasCustomProfileHandler = typeof onProfileClick === 'function';
   const effectiveProfileExpanded =
@@ -115,6 +155,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   }, []);
 
   const tierStyle = TIER_STYLES[tier];
+  const simulatedProfile = resolveSimulatedUserProfile(role);
 
   return (
     <header
@@ -146,9 +187,34 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     >
       {/* Sezione Sinistra: Brand & Tier Badge */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <button
+          type="button"
+          onClick={handleBrandClick}
+          onFocus={handleBrandFocus}
+          onBlur={handleBrandBlur}
+          aria-label="Torna alla Dashboard"
+          title="Torna alla Dashboard"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            minHeight: `${PROFILE_BUTTON_SIZE_PX}px`,
+            padding: '0.25rem 0.45rem',
+            borderRadius: '10px',
+            border: 'none',
+            backgroundColor: 'transparent',
+            cursor: 'pointer',
+            ...(isBrandFocused
+              ? {
+                  outline: HEADER_FOCUS_OUTLINE,
+                  outlineOffset: '2px',
+                  boxShadow: HEADER_FOCUS_SHADOW
+                }
+              : {})
+          }}
+        >
           {/* Badge Logo T7 */}
-          <div
+          <span
             style={{
               width: `${LOGO_BADGE_SIZE_PX}px`,
               height: `${LOGO_BADGE_SIZE_PX}px`,
@@ -164,34 +230,21 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
             }}
           >
             T7
-          </div>
+          </span>
 
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span
-              style={{
-                fontFamily: "'Outfit', 'Inter', sans-serif",
-                fontSize: '0.95rem',
-                fontWeight: 700,
-                color: '#f8fafc',
-                letterSpacing: '0.04em',
-                lineHeight: 1.1
-              }}
-            >
-              WORKOUT
-            </span>
-            <span
-              style={{
-                fontSize: '0.65rem',
-                fontWeight: 600,
-                color: '#38bdf8',
-                letterSpacing: '0.12em',
-                textTransform: 'uppercase'
-              }}
-            >
-              Cockpit
-            </span>
-          </div>
-        </div>
+          <span
+            style={{
+              fontFamily: "'Outfit', 'Inter', sans-serif",
+              fontSize: '0.95rem',
+              fontWeight: 700,
+              color: '#f8fafc',
+              letterSpacing: '0.04em',
+              lineHeight: 1.1
+            }}
+          >
+            WORKOUT
+          </span>
+        </button>
 
         {/* Switcher Livello Tier */}
         <TierBadgeSwitcher />
@@ -292,11 +345,13 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                 Ruolo: <strong style={{ color: '#f8fafc' }}>{formatUserRoleLabel(role)}</strong>
               </div>
               <div>
-                Partizione: <strong style={{ color: '#38bdf8' }}>{formatDataSiloLabel(dataSilo)}</strong>
+                Spazio dati: <strong style={{ color: '#38bdf8' }}>{formatDataSiloLabel(dataSilo)}</strong>
               </div>
               <div>
                 Stato Auth: <strong style={{ color: auth?.isAuthenticated ? '#34d399' : '#94a3b8' }}>
-                  {auth?.isAuthenticated ? `Autenticato (${auth.claims?.email})` : 'Sessione locale'}
+                  {auth?.isAuthenticated
+                    ? `Autenticato (${auth.claims?.displayName} — ${auth.claims?.email})`
+                    : 'Sessione locale'}
                 </strong>
               </div>
               {auth && (auth.isAuthenticated || simulatorEnabled) && (
@@ -307,9 +362,11 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                       void auth.logout();
                     } else if (simulatorEnabled) {
                       void auth.login({
-                        email: DEV_SIMULATOR_DEFAULT_EMAIL,
+                        email: simulatedProfile.email,
+                        displayName: simulatedProfile.displayName,
                         requestedTier: tier,
-                        requestedRole: role
+                        requestedRole: role,
+                        hasClinicalLicense
                       });
                     }
                   }}
@@ -346,8 +403,48 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   {AUTH_REQUIRED_NOTICE}
                 </div>
               )}
-              <div style={{ marginTop: '0.35rem', paddingTop: '0.45rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '0.7rem', color: '#94a3b8' }}>
-                {PROFILE_POPOVER_NOTE}
+              <div
+                style={{
+                  marginTop: '0.35rem',
+                  paddingTop: '0.5rem',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.35rem'
+                }}
+              >
+                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Configurazione guidata
+                </div>
+                {ONBOARDING_SHORTCUTS.map((item) => {
+                  const isCurrentTier = item.tier === tier;
+                  return (
+                    <button
+                      key={item.hash}
+                      type="button"
+                      onClick={() => handleOpenOnboarding(item.hash)}
+                      style={{
+                        minHeight: `${PROFILE_BUTTON_SIZE_PX}px`,
+                        width: '100%',
+                        padding: '0.4rem 0.65rem',
+                        borderRadius: '8px',
+                        border: isCurrentTier
+                          ? '1px solid rgba(56, 189, 248, 0.45)'
+                          : '1px solid rgba(255, 255, 255, 0.1)',
+                        backgroundColor: isCurrentTier
+                          ? 'rgba(56, 189, 248, 0.14)'
+                          : 'rgba(15, 23, 42, 0.5)',
+                        color: isCurrentTier ? '#38bdf8' : '#e2e8f0',
+                        fontSize: '0.74rem',
+                        fontWeight: isCurrentTier ? 700 : 500,
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

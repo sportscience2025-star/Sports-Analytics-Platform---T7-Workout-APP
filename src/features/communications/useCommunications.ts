@@ -25,7 +25,6 @@ import {
   createCommunicationsClient,
   detectIosNonStandalonePollingFallback,
   ENDPOINT_PRIVATE_CHAT_SEND,
-  IN_APP_POLLING_INTERVAL_MS,
   type ApprovalRequest,
   type ApprovalSignatureSlot,
   type ChatChannel,
@@ -124,19 +123,6 @@ export function useCommunications(
       setSelectedChannelId(channels[0]?.id ?? '');
     }
   }, [channels, selectedChannelId]);
-
-  // Polling in-app periodico su iOS non standalone (dove Web Push non e supportato)
-  useEffect(() => {
-    if (!isIosPollingFallback || typeof window === 'undefined') {
-      return;
-    }
-    const timerId = window.setInterval(() => {
-      setNotifications((prev) => prev);
-    }, IN_APP_POLLING_INTERVAL_MS);
-    return () => {
-      window.clearInterval(timerId);
-    };
-  }, [isIosPollingFallback]);
 
   const activeChannel = useMemo(
     () => channels.find((ch) => ch.id === selectedChannelId) ?? channels[0] ?? null,

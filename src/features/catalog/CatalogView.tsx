@@ -85,7 +85,7 @@ const CUSTOM_EXERCISE_UPGRADE_TARGET: CanonicalModuleItem = {
   isMobilePrimary: false,
   upgradeBenefits: Object.freeze([
     'Creazione illimitata di esercizi custom nel catalogo personale',
-    'Isolamento automatico per atleta e partizione Silo Pro / Bunker',
+    'Isolamento automatico per atleta e profilo club',
     'Integrazione immediata nei preferiti e nella programmazione periodizzata',
   ]),
 };
@@ -100,9 +100,9 @@ const PRO_VIDEO_UPGRADE_TARGET: CanonicalModuleItem = {
   requiredTier: 'tier2',
   isMobilePrimary: false,
   upgradeBenefits: Object.freeze([
-    'Upload e trimming video fino a 1080p Full HD con controlli velocita',
+    'Upload e trimming video fino a 1080p Full HD con controlli velocità',
     'Correzioni tecniche AI Coach ancorate a 322 paper peer-reviewed',
-    'Condivisione privata 1:1 su Silo 1 Pro nel rispetto GDPR Art. 9',
+    'Condivisione privata 1:1 riservata nel rispetto GDPR Art. 9',
   ]),
 };
 
@@ -112,13 +112,13 @@ const ELITE_VIDEO_UPGRADE_TARGET: CanonicalModuleItem = {
   shortLabel: 'Suite Elite 4K',
   hash: '#catalog-elite-4k',
   description:
-    'Sincronizzazione multi-camera 4K, mappe stress muscolare FEA (N/MPa) e Secret Vault.',
+    'Sincronizzazione multi-camera 4K, mappe di stress muscolare FEA (N/MPa) e archivio a doppia firma.',
   requiredTier: 'tier3',
   isMobilePrimary: false,
   upgradeBenefits: Object.freeze([
-    'Player sincronizzato multi-camera 4K HLS-DRM con watermark forense',
+    'Player sincronizzato multi-camera 4K con filigrana di sicurezza',
     'Viewer 3D passivo delle mappe di stress muscolare FEA (N / MPa)',
-    'Doppia firma congiunta FIDO2 (Medico Sociale + Head S&C) su Silo 2',
+    'Doppia firma congiunta (Medico Sociale + Preparatore Atletico)',
   ]),
 };
 
@@ -550,7 +550,7 @@ export const CatalogView: React.FC = () => {
         <FeatureGate
           requiredTier="tier2"
           title="Esercizi Personalizzati"
-          description="La creazione di esercizi personalizzati e riservata ai piani Tier 2 Pro e Tier 3 Elite."
+          description="La creazione di esercizi personalizzati è riservata ai piani Pro ed Elite."
           fallback={null}
         >
           <AddExerciseModal

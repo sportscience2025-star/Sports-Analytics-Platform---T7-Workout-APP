@@ -10,30 +10,29 @@
  * - Regola R1: Strict TypeScript, zero any.
  */
 
-import React, { useState, useCallback } from 'react';
-import { useRag } from './useRag';
+import React, { useState, useCallback, useRef } from 'react';
+import { SUPPORTED_RAG_FORMATS_LABEL, useRag } from './useRag';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
-import { useTier } from '../../hooks/useTier';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { ActiveDocumentsList } from './ActiveDocumentsList';
 import { StructuredAnswerCard } from './StructuredAnswerCard';
 
 /**
- * View principale del modulo RAG & Knowledge Hub.
+ * View principale del modulo Assistente AI.
  */
 export const RagView: React.FC = () => {
   const { athleteFullName } = useAthleteContext();
-  const { dataSilo } = useTier();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const {
     searchQuery,
     setSearchQuery,
-    devMode,
-    setDevMode,
     documents,
     isIngesting,
     isSearching,
     searchError,
+    uploadFeedback,
+    clearUploadFeedback,
     ingestFile,
     deleteDocument,
     executeSearch,
@@ -103,7 +102,7 @@ export const RagView: React.FC = () => {
             </svg>
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem', flexWrap: 'wrap' }}>
               <span
                 style={{
                   fontSize: '0.7rem',
@@ -117,19 +116,16 @@ export const RagView: React.FC = () => {
                   border: '1px solid rgba(99, 102, 241, 0.3)',
                 }}
               >
-                KNOWLEDGE BASE OFFLINE
-              </span>
-              <span style={{ fontSize: '0.75rem', color: '#10b981' }}>
-                TF-IDF &amp; Cosine Sim Active
+                ARCHIVIO LOCALE RISERVATO
               </span>
               {athleteFullName && (
                 <span style={{ fontSize: '0.72rem', color: '#38bdf8' }}>
-                  • {athleteFullName} ({dataSilo})
+                  • {athleteFullName}
                 </span>
               )}
             </div>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
-              Assistente RAG &amp; Knowledge Hub
+              Assistente AI
             </h2>
           </div>
         </div>
@@ -143,37 +139,15 @@ export const RagView: React.FC = () => {
               border: '1px solid #334155',
               color: '#cbd5e1',
               padding: '0.45rem 0.85rem',
+              minHeight: '44px',
               borderRadius: '0.375rem',
               fontSize: '0.8rem',
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            Info RAG
+            Info Assistente AI
           </button>
-
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              fontSize: '0.8rem',
-              color: '#94a3b8',
-              cursor: 'pointer',
-              background: 'var(--bg-surface, #111827)',
-              padding: '0.4rem 0.75rem',
-              borderRadius: '0.375rem',
-              border: '1px solid var(--border, #1f293d)',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={devMode}
-              onChange={(e) => setDevMode(e.target.checked)}
-              style={{ cursor: 'pointer' }}
-            />
-            <span>Dev Mode</span>
-          </label>
         </div>
       </section>
 
@@ -201,6 +175,20 @@ export const RagView: React.FC = () => {
         >
           {/* Dropzone Drag & Drop */}
           <div
+            role="button"
+            tabIndex={0}
+            aria-label={`Carica documento da analizzare. Formati supportati: ${SUPPORTED_RAG_FORMATS_LABEL}`}
+            onClick={() => {
+              if (!isIngesting) {
+                fileInputRef.current?.click();
+              }
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !isIngesting) {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={async (e) => {
               e.preventDefault();
@@ -217,7 +205,7 @@ export const RagView: React.FC = () => {
               flexDirection: 'column',
               alignItems: 'center',
               gap: '0.65rem',
-              cursor: 'pointer',
+              cursor: isIngesting ? 'wait' : 'pointer',
             }}
           >
             <div
@@ -240,38 +228,88 @@ export const RagView: React.FC = () => {
             </div>
             <div>
               <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f1f5f9', display: 'block' }}>
-                {isIngesting ? 'Indicizzazione in corso...' : 'Trascina file da indicizzare'}
+                {isIngesting ? 'Acquisizione in corso...' : 'Trascina o clicca per caricare un file'}
               </span>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                Supporta .docx, .pdf, .xlsx, .txt, .csv, .md
+              <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginTop: '0.2rem' }}>
+                Formati supportati: {SUPPORTED_RAG_FORMATS_LABEL}
               </span>
             </div>
 
-            <label
+            <span
               style={{
                 marginTop: '0.35rem',
                 background: isIngesting ? '#475569' : '#6366f1',
                 color: '#ffffff',
-                padding: '0.45rem 0.85rem',
+                padding: '0.55rem 0.95rem',
+                minHeight: '44px',
                 borderRadius: '0.375rem',
                 fontSize: '0.8rem',
                 fontWeight: 600,
-                cursor: isIngesting ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                boxSizing: 'border-box',
               }}
             >
               {isIngesting ? 'Elaborazione...' : 'Seleziona File'}
-              <input
-                type="file"
-                accept=".docx,.pdf,.xlsx,.xls,.txt,.csv,.md,.json"
-                style={{ display: 'none' }}
-                disabled={isIngesting}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (file) await ingestFile(file);
-                }}
-              />
-            </label>
+            </span>
           </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,.txt,.csv,.md,.json"
+            style={{ display: 'none' }}
+            disabled={isIngesting}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                await ingestFile(file);
+              }
+              e.target.value = '';
+            }}
+          />
+
+          {uploadFeedback && (
+            <div
+              role={uploadFeedback.type === 'error' ? 'alert' : 'status'}
+              style={{
+                padding: '0.7rem 0.85rem',
+                borderRadius: '0.5rem',
+                fontSize: '0.8rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.5rem',
+                background:
+                  uploadFeedback.type === 'error'
+                    ? 'rgba(239, 68, 68, 0.14)'
+                    : 'rgba(16, 185, 129, 0.14)',
+                border:
+                  uploadFeedback.type === 'error'
+                    ? '1px solid rgba(239, 68, 68, 0.4)'
+                    : '1px solid rgba(16, 185, 129, 0.4)',
+                color: uploadFeedback.type === 'error' ? '#FCA5A5' : '#6EE7B7',
+              }}
+            >
+              <span>{uploadFeedback.message}</span>
+              <button
+                type="button"
+                aria-label="Chiudi avviso caricamento file"
+                onClick={clearUploadFeedback}
+                style={{
+                  minWidth: '32px',
+                  minHeight: '32px',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                }}
+              >
+                X
+              </button>
+            </div>
+          )}
 
           {/* Lista Documenti Attivi */}
           <ActiveDocumentsList
@@ -280,9 +318,9 @@ export const RagView: React.FC = () => {
           />
         </aside>
 
-        {/* Pannello Destro: Interrogazione Semantica & Risposta (usa <section> senza <main> annidato) */}
+        {/* Pannello Destro: Ricerca & Risposta Assistente AI */}
         <section
-          aria-label="Interrogazione Semantica e Risposta RAG"
+          aria-label="Interrogazione Assistente AI"
           style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
         >
           {/* Barra di Ricerca Semantica */}
@@ -322,6 +360,8 @@ export const RagView: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
                   width: '100%',
+                  minHeight: '44px',
+                  boxSizing: 'border-box',
                   background: 'var(--bg-body, #0b0e14)',
                   border: '1px solid var(--border, #1f293d)',
                   borderRadius: '0.375rem',
@@ -341,6 +381,7 @@ export const RagView: React.FC = () => {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '0.375rem',
+                minHeight: '44px',
                 padding: '0.65rem 1.25rem',
                 fontWeight: 700,
                 fontSize: '0.85rem',
@@ -371,10 +412,10 @@ export const RagView: React.FC = () => {
               loadingProps={{
                 variant: 'card',
                 rows: 4,
-                label: 'Interrogazione Knowledge Base RAG in corso...',
+                label: 'Elaborazione risposta Assistente AI in corso...',
               }}
               errorProps={{
-                title: 'Errore interrogazione RAG',
+                title: 'Errore interrogazione Assistente AI',
                 error: searchError,
                 onRetry: () => void executeSearch(),
               }}
@@ -403,28 +444,6 @@ export const RagView: React.FC = () => {
               </div>
 
               <StructuredAnswerCard answer={structuredAnswer} />
-
-              {/* Dev Mode Inspector se attivo */}
-              {devMode && (
-                <div
-                  style={{
-                    background: '#090d16',
-                    border: '1px solid #334155',
-                    borderRadius: '0.5rem',
-                    padding: '1rem',
-                    fontFamily: 'monospace',
-                    fontSize: '0.75rem',
-                    color: '#94a3b8',
-                  }}
-                >
-                  <strong style={{ color: '#38bdf8', display: 'block', marginBottom: '0.5rem' }}>
-                    DEV MODE: Vettori &amp; Chunk Matching Info
-                  </strong>
-                  <div>Query Normalizzata: {structuredAnswer.query.toLowerCase()}</div>
-                  <div>Fonti Correlate Mappate: {structuredAnswer.correlatedSources.length}</div>
-                  <div>Top Similarity Score: {structuredAnswer.correlatedSources[0]?.similarityScore}</div>
-                </div>
-              )}
             </div>
           ) : (
             /* Empty State Lampadina (Foto 3) */
@@ -463,7 +482,7 @@ export const RagView: React.FC = () => {
 
               <div>
                 <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary, #f1f5f9)', margin: '0 0 0.4rem 0' }}>
-                  Interroga la Knowledge Base
+                  Chiedi all&apos;Assistente AI
                 </h3>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary, #94a3b8)', margin: 0, maxWidth: '460px', lineHeight: 1.5 }}>
                   Inserisci una domanda, un protocollo atletico o un obiettivo di allenamento per analizzare i tuoi documenti caricati e le evidenze scientifiche peer-reviewed.
@@ -484,7 +503,8 @@ export const RagView: React.FC = () => {
                       border: '1px solid var(--border, #1f293d)',
                       color: '#cbd5e1',
                       borderRadius: '999px',
-                      padding: '0.35rem 0.75rem',
+                      minHeight: '44px',
+                      padding: '0.35rem 0.85rem',
                       fontSize: '0.8rem',
                       cursor: 'pointer',
                     }}
@@ -540,12 +560,12 @@ export const RagView: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
               <h3 id={infoTitleId} style={{ fontSize: '1.2rem', fontWeight: 700, color: '#f1f5f9', margin: 0 }}>
-                Architettura RAG Offline &amp; Privacy
+                Privacy e Funzionamento Assistente AI
               </h3>
               <button
                 type="button"
                 className="rag-modal-close-btn"
-                aria-label="Chiudi informativa RAG"
+                aria-label="Chiudi informativa Assistente AI"
                 onClick={handleCloseInfoModal}
                 style={{
                   background: 'transparent',
@@ -567,12 +587,12 @@ export const RagView: React.FC = () => {
               </button>
             </div>
             <p style={{ margin: 0, fontSize: '0.875rem', color: '#cbd5e1', lineHeight: 1.6 }}>
-              L&apos;Assistente RAG (Retrieval-Augmented Generation) di T7 Workout opera al <strong>100% in locale nel browser</strong> tramite IndexedDB, garantendo la totale riservatezza dei tuoi file e protocolli proprietari.
+              L&apos;Assistente AI di T7 Workout elabora i documenti caricati in <strong>archiviazione locale protetta nel browser</strong>, garantendo la totale riservatezza dei tuoi file e protocolli proprietari.
             </p>
             <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.6 }}>
-              <li>Nessun dato viene inviato a server esterni o terze parti.</li>
-              <li>Chunking client-side con sovrapposizione contestuale (stride).</li>
-              <li>Correlazione incrociata con l&apos;archivio di 322 fonti peer-reviewed integrate.</li>
+              <li>Nessun documento personale viene inviato a server esterni di terze parti.</li>
+              <li>Analisi immediata di fogli Excel, CSV, testi, Markdown e JSON.</li>
+              <li>Correlazione incrociata con l&apos;archivio di 322 pubblicazioni scientifiche integrate.</li>
             </ul>
             <button
               type="button"

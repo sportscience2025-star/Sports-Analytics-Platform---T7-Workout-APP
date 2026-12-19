@@ -133,7 +133,10 @@ export const RtpStatusTrafficLight: React.FC<RtpStatusTrafficLightProps> = ({
         color: descriptor.textColor,
         fontSize: compact ? '0.75rem' : '0.8125rem',
         fontWeight: 700,
-        whiteSpace: 'nowrap',
+        maxWidth: '100%',
+        whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
+        boxSizing: 'border-box',
       }}
     >
       <span
@@ -146,6 +149,7 @@ export const RtpStatusTrafficLight: React.FC<RtpStatusTrafficLightProps> = ({
           borderRadius: '999px',
           border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
           backgroundColor: 'rgba(9, 11, 14, 0.72)',
+          flexShrink: 0,
         }}
       >
         <span

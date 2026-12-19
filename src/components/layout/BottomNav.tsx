@@ -218,9 +218,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 onFocus={(e) => handleControlFocus(`more-${mod.id}`, e)}
                 onBlur={handleControlBlur}
                 aria-current={isActive ? 'page' : undefined}
+                title={mod.description}
                 aria-label={
                   allowed
-                    ? mod.label
+                    ? badgeCount > 0
+                      ? `${mod.label} (${badgeCount})`
+                      : mod.label
                     : `${mod.label} — Richiede ${requiredTierStyle.label}`
                 }
                 style={{
@@ -334,9 +337,16 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               onFocus={(e) => handleControlFocus(`bottom-${mod.id}`, e)}
               onBlur={handleControlBlur}
               aria-current={isActive ? 'page' : undefined}
+              title={
+                badgeCount > 0 && isAlertModule
+                  ? `${badgeCount} atleti richiedono verifica carico o clinica`
+                  : mod.description
+              }
               aria-label={
                 allowed
-                  ? badgeCount > 0
+                  ? badgeCount > 0 && isAlertModule
+                    ? `${mod.label} — ${badgeCount} atleti richiedono verifica carico o clinica`
+                    : badgeCount > 0
                     ? `${mod.label} (${badgeCount})`
                     : mod.label
                   : `${mod.label} — Richiede ${TIER_STYLES[mod.requiredTier].label}`
@@ -384,6 +394,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               {badgeCount > 0 && (
                 <span
                   aria-hidden="true"
+                  title={
+                    isAlertModule
+                      ? `${badgeCount} atleti richiedono verifica carico o clinica`
+                      : undefined
+                  }
                   style={{
                     position: 'absolute',
                     top: '4px',

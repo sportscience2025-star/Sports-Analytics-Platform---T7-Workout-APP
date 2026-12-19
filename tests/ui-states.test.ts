@@ -179,7 +179,7 @@ assert.ok(errorHtml.includes('data-ui-state="error"'));
 assert.ok(errorHtml.includes('role="alert"'));
 assert.ok(errorHtml.includes('aria-live="assertive"'));
 assert.ok(errorHtml.includes('Gateway 504 Timeout'));
-assert.ok(errorHtml.includes('modalita offline PWA attiva'));
+assert.ok(errorHtml.includes('modalità offline PWA attiva'));
 assert.ok(errorHtml.includes('aria-expanded="false"'));
 assert.ok(errorHtml.includes('>Riprova<'));
 assert.strictEqual(errorHtml.includes('outline:none'), false);

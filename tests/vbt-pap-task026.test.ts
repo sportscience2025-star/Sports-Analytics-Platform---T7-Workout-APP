@@ -207,7 +207,7 @@ function testSsrForceVelocityAndPap(): void {
   );
   assert.ok(fvHtml.includes('Polinomiale 2° grado'));
   assert.ok(fvHtml.includes('Outlier filtrati IQR: 1'));
-  assert.ok(fvHtml.includes('LOCAL SANDBOX'));
+  assert.ok(fvHtml.includes('Calcolo locale'));
   assert.strictEqual(EMOJI_PATTERN.test(fvHtml), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(fvHtml), false);
 

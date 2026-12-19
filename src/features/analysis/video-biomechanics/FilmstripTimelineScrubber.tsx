@@ -184,7 +184,7 @@ export const FilmstripTimelineScrubber: React.FC<FilmstripTimelineScrubberProps>
 
   return (
     <section
-      aria-label="Precision Filmstrip Timeline e Action Bar"
+      aria-label="Sequenza fotogrammi e controlli video"
       style={{
         backgroundColor: '#111827',
         border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -195,83 +195,95 @@ export const FilmstripTimelineScrubber: React.FC<FilmstripTimelineScrubberProps>
         gap: '0.75rem',
         color: '#f8fafc',
         fontVariantNumeric: 'tabular-nums',
+        minWidth: 0,
+        maxWidth: '100%',
+        boxSizing: 'border-box',
       }}
     >
-      {/* Filmstrip Server-Side (cap <= 20 frame iOS-safe) */}
+      {/* Sequenza miniature con scorrimento orizzontale accessibile (<= 20 frame iOS-safe) */}
       <div
         style={{
-          position: 'relative',
-          height: '56px',
-          backgroundColor: '#020408',
+          overflowX: 'auto',
           borderRadius: '8px',
           border: '1px solid rgba(255, 255, 255, 0.1)',
-          overflow: 'hidden',
-          display: 'flex',
+          backgroundColor: '#020408',
         }}
       >
-        {safeThumbs.map((thumb, idx) => {
-          const mappedFrame =
-            safeThumbs.length > 1
-              ? Math.round((idx / (safeThumbs.length - 1)) * (safeTotal - 1))
-              : 0;
-          return (
-            <button
-              key={`thumb-${idx}`}
-              type="button"
-              aria-label={`Vai al segmento filmstrip ${idx + 1}`}
-              onClick={() => onSelectFrameIndex(mappedFrame)}
-              style={{
-                flex: 1,
-                border: 'none',
-                borderRight: idx < safeThumbs.length - 1 ? '1px solid rgba(255, 255, 255, 0.08)' : 'none',
-                padding: 0,
-                backgroundColor: '#020408',
-                backgroundImage: `url("${thumb}")`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                cursor: 'pointer',
-              }}
-            />
-          );
-        })}
-
-        {/* Marker Eventi Touchdown / Toe-off */}
-        {durationSec > 0
-          ? events.map((evt) => {
-              const leftPct = Math.min(100, Math.max(0, (evt.timeSec / durationSec) * 100));
-              return (
-                <span
-                  key={evt.id}
-                  title={evt.label}
-                  style={{
-                    position: 'absolute',
-                    top: 6,
-                    left: `${leftPct}%`,
-                    transform: 'translateX(-50%)',
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    backgroundColor: evt.side === 'R' ? '#22c55e' : '#eab308',
-                    pointerEvents: 'none',
-                  }}
-                />
-              );
-            })
-          : null}
-
-        {/* Playhead Ambra */}
         <div
-          aria-hidden="true"
           style={{
-            position: 'absolute',
-            top: 0,
-            bottom: 0,
-            left: `${playheadPct}%`,
-            width: 2,
-            backgroundColor: '#fbbf24',
-            pointerEvents: 'none',
+            position: 'relative',
+            minHeight: '56px',
+            minWidth: '100%',
+            display: 'flex',
           }}
-        />
+        >
+          {safeThumbs.map((thumb, idx) => {
+            const mappedFrame =
+              safeThumbs.length > 1
+                ? Math.round((idx / (safeThumbs.length - 1)) * (safeTotal - 1))
+                : 0;
+            return (
+              <button
+                key={`thumb-${idx}`}
+                type="button"
+                aria-label={`Vai al fotogramma ${idx + 1}`}
+                onClick={() => onSelectFrameIndex(mappedFrame)}
+                style={{
+                  flex: '1 0 44px',
+                  minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  height: '56px',
+                  border: 'none',
+                  borderRight: idx < safeThumbs.length - 1 ? '1px solid rgba(255, 255, 255, 0.08)' : 'none',
+                  padding: 0,
+                  backgroundColor: '#020408',
+                  backgroundImage: `url("${thumb}")`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                  cursor: 'pointer',
+                }}
+              />
+            );
+          })}
+
+          {/* Marker Eventi Appoggio / Stacco */}
+          {durationSec > 0
+            ? events.map((evt) => {
+                const leftPct = Math.min(100, Math.max(0, (evt.timeSec / durationSec) * 100));
+                return (
+                  <span
+                    key={evt.id}
+                    title={evt.label}
+                    style={{
+                      position: 'absolute',
+                      top: 6,
+                      left: `${leftPct}%`,
+                      transform: 'translateX(-50%)',
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      backgroundColor: evt.side === 'R' ? '#22c55e' : '#eab308',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                );
+              })
+            : null}
+
+          {/* Cursore temporale */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: `${playheadPct}%`,
+              width: 2,
+              backgroundColor: '#fbbf24',
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
       </div>
 
       {/* Stepper & Action Bar */}
@@ -314,7 +326,7 @@ export const FilmstripTimelineScrubber: React.FC<FilmstripTimelineScrubberProps>
             }}
           >
             <div style={{ fontSize: '0.66rem', color: '#94a3b8', fontWeight: 700 }}>
-              {`FRAME ${currentFrameIndex + 1} / ${safeTotal}`}
+              {`FOTOGRAMMA ${currentFrameIndex + 1} / ${safeTotal}`}
             </div>
             <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#fbbf24' }}>
               {`${currentTimeSec.toFixed(TIME_DECIMALS)} s`}
@@ -340,7 +352,7 @@ export const FilmstripTimelineScrubber: React.FC<FilmstripTimelineScrubberProps>
           </button>
 
           <select
-            aria-label="Slow motion speed"
+            aria-label="Velocità rallentatore"
             value={playbackRate}
             onChange={(event) => onChangePlaybackRate(Number(event.target.value))}
             style={{
@@ -379,7 +391,7 @@ export const FilmstripTimelineScrubber: React.FC<FilmstripTimelineScrubberProps>
               cursor: 'pointer',
             }}
           >
-            GRIGLIA 10M
+            Griglia 10 m
           </button>
 
           <button
@@ -398,7 +410,7 @@ export const FilmstripTimelineScrubber: React.FC<FilmstripTimelineScrubberProps>
               cursor: 'pointer',
             }}
           >
-            {isCalibrating ? 'CHIUDI CALIBRAZIONE' : isCalibrated ? 'RICALIBRA 4-PT' : 'CALIBRA 4-PUNTI'}
+            {isCalibrating ? 'Chiudi calibrazione' : isCalibrated ? 'Ricalibra 4 punti' : 'Calibra 4 punti'}
           </button>
 
           <button
@@ -416,7 +428,7 @@ export const FilmstripTimelineScrubber: React.FC<FilmstripTimelineScrubberProps>
               cursor: 'pointer',
             }}
           >
-            SNAPSHOT PNG (WATERMARK)
+            Salva immagine PNG
           </button>
         </div>
       </div>

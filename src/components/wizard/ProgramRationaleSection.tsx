@@ -212,11 +212,12 @@ export const ProgramRationaleSection: React.FC<ProgramRationaleSectionProps> = (
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.35rem',
+                      minHeight: '44px',
                       fontSize: '0.75rem',
                       color: '#38bdf8',
                       textDecoration: 'none',
                       fontWeight: 600,
-                      marginTop: '0.5rem'
+                      marginTop: '0.25rem'
                     }}
                   >
                     <span>Leggi evidenza su PubMed</span>

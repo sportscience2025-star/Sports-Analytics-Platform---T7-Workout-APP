@@ -70,10 +70,14 @@ export interface SourcesFilterBarProps {
  * @returns Stringa formattata in Title Case
  */
 export function formatTaxonomyLabel(raw: string): string {
-  const cleaned = raw.trim().replace(/[_-]+/g, ' ');
-  if (!cleaned) {
+  const trimmed = raw.trim();
+  if (!trimmed) {
     return '';
   }
+  if (!trimmed.includes('_') && trimmed !== trimmed.toLowerCase()) {
+    return trimmed;
+  }
+  const cleaned = trimmed.replace(/[_-]+/g, ' ');
   return cleaned
     .split(/\s+/)
     .map((part) => (part.length > 0 ? `${part.charAt(0).toUpperCase()}${part.slice(1)}` : ''))
@@ -324,6 +328,8 @@ export const SourcesFilterBar: React.FC<SourcesFilterBarProps> = ({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span
+            role="status"
+            aria-live="polite"
             style={{
               fontSize: '0.78rem',
               fontWeight: 600,
@@ -411,7 +417,7 @@ export const SourcesFilterBar: React.FC<SourcesFilterBarProps> = ({
             <option value={ALL_FILTER_OPTION}>{ALL_FILTER_OPTION}</option>
             {options.muscleTargets.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {formatTaxonomyLabel(m)}
               </option>
             ))}
           </select>
@@ -436,7 +442,7 @@ export const SourcesFilterBar: React.FC<SourcesFilterBarProps> = ({
             <option value={ALL_FEM_FILTER_OPTION}>{ALL_FEM_FILTER_OPTION}</option>
             {options.trainingCategories.map((cat) => (
               <option key={cat} value={cat}>
-                {cat}
+                {formatTaxonomyLabel(cat)}
               </option>
             ))}
           </select>
@@ -461,7 +467,7 @@ export const SourcesFilterBar: React.FC<SourcesFilterBarProps> = ({
             <option value={ALL_FILTER_OPTION}>{ALL_FILTER_OPTION}</option>
             {options.sports.map((sp) => (
               <option key={sp} value={sp}>
-                {sp}
+                {formatTaxonomyLabel(sp)}
               </option>
             ))}
           </select>

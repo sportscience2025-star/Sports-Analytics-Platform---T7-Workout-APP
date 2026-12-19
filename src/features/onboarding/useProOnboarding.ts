@@ -96,7 +96,7 @@ export const PRO_ATECO_OPTIONS: readonly AtecoOptionItem[] = Object.freeze([
   },
   {
     code: CLINICAL_ATECO_CODES[0],
-    label: '86.90.29 — Altre attivita paramediche e nutrizione clinica',
+    label: '86.90.29 — Altre attività paramediche e nutrizione clinica',
     category: 'HEALTHCARE',
   },
   {

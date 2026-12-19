@@ -215,7 +215,7 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
                 border: { color: CHART_AXIS_BORDER_COLOR },
                 title: {
                   display: true,
-                  text: 'Velocita Media (m/s)',
+                  text: 'Velocità Media (m/s)',
                   color: CHART_TEXT_SECONDARY,
                   font: { family: CHART_FONT_FAMILY, size: CHART_TITLE_FONT_SIZE, weight: 600 },
                 },
@@ -381,7 +381,7 @@ export const VbtCharts: React.FC<VbtChartsProps> = ({ points, results, mvt }) =>
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)' }}>
-            Profilo Carico-Velocita (F-V)
+            Profilo Carico-Velocità (F-V)
           </span>
           {results && (
             <span

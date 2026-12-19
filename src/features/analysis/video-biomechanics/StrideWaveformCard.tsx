@@ -57,7 +57,7 @@ export const StrideWaveformCard: React.FC<StrideWaveformCardProps> = ({ waveform
         labels: [...waveform.cycleLabelsPct],
         datasets: [
           {
-            label: 'Right (R)',
+            label: 'Destra (D)',
             data: [...waveform.rightKneeDeg],
             borderColor: COLOR_RIGHT_LINE,
             backgroundColor: 'rgba(34, 197, 94, 0.14)',
@@ -66,7 +66,7 @@ export const StrideWaveformCard: React.FC<StrideWaveformCardProps> = ({ waveform
             tension: 0.35,
           },
           {
-            label: 'Left (L)',
+            label: 'Sinistra (S)',
             data: [...waveform.leftKneeDeg],
             borderColor: COLOR_LEFT_LINE,
             backgroundColor: 'rgba(234, 179, 8, 0.14)',
@@ -108,7 +108,7 @@ export const StrideWaveformCard: React.FC<StrideWaveformCardProps> = ({ waveform
 
   return (
     <section
-      aria-label="Stride Waveform Card"
+      aria-label="Andamento angolare del passo"
       style={{
         backgroundColor: '#111827',
         border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -124,16 +124,16 @@ export const StrideWaveformCard: React.FC<StrideWaveformCardProps> = ({ waveform
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
         <div>
           <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.07em', color: '#94a3b8' }}>
-            STRIDE · TO TOUCHDOWN · 180° STRAIGHT
+            PASSO · FINO ALL&apos;APPOGGIO · 180° ESTESO
           </span>
           <div style={{ display: 'flex', gap: '0.9rem', marginTop: '0.25rem', flexWrap: 'wrap', fontSize: '0.8rem', fontWeight: 700 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: COLOR_RIGHT_LINE }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: COLOR_RIGHT_LINE }} />
-              {`${formatAngle(waveform?.rightAverageDeg ?? null, 0)} RIGHT, AVERAGE`}
+              {`${formatAngle(waveform?.rightAverageDeg ?? null, 0)} destra, media`}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: COLOR_LEFT_LINE }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: COLOR_LEFT_LINE }} />
-              {`${formatAngle(waveform?.leftAverageDeg ?? null, 0)} LEFT, AVERAGE`}
+              {`${formatAngle(waveform?.leftAverageDeg ?? null, 0)} sinistra, media`}
             </span>
           </div>
         </div>
@@ -145,8 +145,8 @@ export const StrideWaveformCard: React.FC<StrideWaveformCardProps> = ({ waveform
 
       <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.45 }}>
         {waveform
-          ? `Confronto bilaterale sull'intero ciclo del passo (touchdown al ${waveform.touchdownCyclePct}%).`
-          : 'Dati Stride Waveform disponibili dopo la sincronizzazione cinematica.'}
+          ? `Confronto bilaterale sull'intero ciclo del passo (appoggio al ${waveform.touchdownCyclePct}%).`
+          : 'Curva del passo disponibile dopo la sincronizzazione dell\'analisi.'}
       </p>
     </section>
   );

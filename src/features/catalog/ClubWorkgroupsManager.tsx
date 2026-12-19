@@ -73,8 +73,8 @@ const DEPARTMENT_OPTIONS: readonly ClubDepartment[] = Object.freeze([
 
 const STAFF_ROLE_OPTIONS: readonly { readonly role: UserRole; readonly label: string }[] =
   Object.freeze([
-    { role: 'head_coach', label: 'Head Coach' },
-    { role: 'sc_coach', label: 'Head S&C' },
+    { role: 'head_coach', label: 'Allenatore Capo' },
+    { role: 'sc_coach', label: 'Preparatore Atletico' },
     { role: 'team_doctor', label: 'Medico Sociale' },
     { role: 'physiotherapist', label: 'Fisioterapista' },
     { role: 'match_analyst', label: 'Match Analyst' },
@@ -238,11 +238,11 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
       setSelectedWorkgroupId(response.data.id);
       setNewGroupName('');
       setStatusMessage(
-        `Workgroup "${response.data.name}" creato nel reparto ${formatDepartmentLabel(response.data.department)} (Silo 2).`
+        `Gruppo di lavoro "${response.data.name}" creato nel reparto ${formatDepartmentLabel(response.data.department)}.`
       );
     } catch (err: unknown) {
       setErrorMessage(
-        isApiGatewayError(err) ? err.message : 'Errore creazione workgroup Silo 2.'
+        isApiGatewayError(err) ? err.message : 'Errore creazione gruppo di lavoro.'
       );
     } finally {
       setIsBusy(false);
@@ -251,7 +251,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
 
   const handleShareExercise = async (): Promise<void> => {
     if (!activeWorkgroup) {
-      setErrorMessage('Selezionare un workgroup prima di condividere l esercizio.');
+      setErrorMessage('Selezionare un gruppo di lavoro prima di condividere l\'esercizio.');
       return;
     }
 
@@ -266,7 +266,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
         workgroupId: activeWorkgroup.id,
         exerciseId,
         technicalNotes:
-          shareNotes.trim() || `Protocollo condiviso: ${exerciseName} (${exerciseId})`,
+          shareNotes.trim() || `Protocollo condiviso: ${exerciseName}`,
         userId: resolvedUserId,
       });
 
@@ -274,7 +274,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
         prev.map((wg) => (wg.id === response.data.id ? response.data : wg))
       );
       setStatusMessage(
-        `Esercizio "${exerciseName}" condiviso con "${response.data.name}" su Silo 2 Bunker.`
+        `Esercizio "${exerciseName}" condiviso con "${response.data.name}".`
       );
     } catch (err: unknown) {
       setErrorMessage(
@@ -289,11 +289,11 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
       blockedRoles={BUNKER_BLOCKED_ROLES}
-      title="Club Workgroups per Reparto (Silo 2 Bunker)"
-      description="La creazione di gruppi tecnico-sanitari per reparto e la condivisione di esercizi su Silo 2 sono riservate allo staff abilitato del piano Tier 3 Elite Club Bunker."
+      title="Gruppi di lavoro per Reparto"
+      description="La creazione di gruppi tecnico-sanitari per reparto e la condivisione di esercizi sono riservate allo staff abilitato del piano Elite."
     >
       <section
-        aria-label="Gestione Workgroup Club per Reparto"
+        aria-label="Gestione Gruppi di lavoro per Reparto"
         style={{
           background: SURFACE_DARK_BG,
           border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -316,10 +316,10 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
         >
           <div>
             <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase', color: TEXT_PRIMARY_CONTRAST }}>
-              Club Workgroups &amp; Condivisione Reparto
+              Gruppi di lavoro &amp; Condivisione Reparto
             </h3>
             <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-              Partizione: <code>{dataSilo}</code> | Club: <code>{resolvedClubId}</code> | Target: <strong>{exerciseName}</strong>
+              Esercizio selezionato: <strong>{exerciseName}</strong>
             </p>
           </div>
 
@@ -475,7 +475,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
           }}
         >
           <strong style={{ fontSize: '0.84rem', color: TEXT_PRIMARY_CONTRAST }}>
-            Crea Nuovo Workgroup per Reparto (Silo 2)
+            Crea Nuovo Gruppo di Lavoro per Reparto
           </strong>
 
           <div
@@ -608,7 +608,7 @@ export const ClubWorkgroupsManager: React.FC<ClubWorkgroupsManagerProps> = ({
                 cursor: isBusy ? 'wait' : 'pointer',
               }}
             >
-              Crea Workgroup Reparto
+              Crea Gruppo di Lavoro
             </button>
           </div>
         </form>

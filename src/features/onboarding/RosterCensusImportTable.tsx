@@ -215,7 +215,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
 
   return (
     <section
-      aria-label="Censimento massivo organigramma club e optInResearchWarehouse"
+      aria-label="Censimento organigramma club e consenso ricerca scientifica"
       style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
       {/* Riepilogo e Import CSV/XLSX */}
@@ -236,7 +236,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
           Organico censito: <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{summary.total}</strong> |{' '}
           Sanitari EMR: <strong style={{ color: ACCENT_CYAN }}>{summary.clinicalCount}</strong> |{' '}
           Giocatori: <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{summary.playerCount}</strong> |{' '}
-          Opt-in Silo 3 Research:{' '}
+          Consenso Ricerca Scientifica:{' '}
           <strong style={{ color: '#34D399' }}>{summary.researchOptInCount}</strong>
         </div>
 
@@ -332,7 +332,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
         />
         <select
           value={newRole}
-          aria-label="Ruolo RBAC nuovo membro"
+          aria-label="Ruolo staff nuovo membro"
           onChange={(event) => setNewRole(event.target.value as ClubOrganigramRole)}
           style={{
             minHeight: `${MIN_TOUCH_TARGET_PX}px`,
@@ -345,7 +345,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
         >
           {CLUB_ORGANIGRAM_ROLES.map((role) => (
             <option key={role} value={role}>
-              {ROLE_DISPLAY_NAMES[role]} ({role})
+              {ROLE_DISPLAY_NAMES[role]}
             </option>
           ))}
         </select>
@@ -379,7 +379,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
             checked={newOptIn}
             onChange={(event) => setNewOptIn(event.target.checked)}
           />
-          <span>Opt-in Silo 3</span>
+          <span>Consenso Ricerca</span>
         </label>
         <button
           type="button"
@@ -431,7 +431,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
               <th style={{ padding: '0.6rem' }}>Email Aziendale</th>
               <th style={{ padding: '0.6rem' }}>Ruolo Organigramma</th>
               <th style={{ padding: '0.6rem' }}>Gruppo</th>
-              <th style={{ padding: '0.6rem' }}>Consenso Silo 3</th>
+              <th style={{ padding: '0.6rem' }}>Consenso Ricerca</th>
               <th style={{ padding: '0.6rem' }}>Azione</th>
             </tr>
           </thead>
@@ -439,7 +439,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
             {members.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ padding: '1rem', color: TEXT_SECONDARY_CONTRAST }}>
-                  Nessun membro censito. Importa un file CSV/XLSX oppure carica l organigramma demo.
+                  Nessun membro censito. Importa un file CSV/XLSX oppure carica l'organigramma demo.
                 </td>
               </tr>
             ) : (
@@ -470,7 +470,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
                     >
                       {CLUB_ORGANIGRAM_ROLES.map((role) => (
                         <option key={role} value={role}>
-                          {role}
+                          {ROLE_DISPLAY_NAMES[role] ?? role}
                         </option>
                       ))}
                     </select>
@@ -554,7 +554,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
                 cursor: members.length > 0 ? 'pointer' : 'not-allowed',
               }}
             >
-              Configura Matrice Permessi RBAC
+              Configura permessi staff
             </button>
           )}
         </div>

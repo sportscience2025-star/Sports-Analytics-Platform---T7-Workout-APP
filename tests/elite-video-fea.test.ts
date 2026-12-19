@@ -232,7 +232,7 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(feaNewtonHtml.includes('2480 N'));
-  assert.ok(feaNewtonHtml.includes('Viewer FEA Passivo'));
+  assert.ok(feaNewtonHtml.includes('Mappa Biomeccanica Tensioni Muscolari'));
 
   const feaMpaHtml = renderToStaticMarkup(
     React.createElement(FeaStressVisualizer3D, {
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
       currentHasClinicalLicense: false,
     })
   );
-  assert.ok(dualSignHtml.includes('Secret Vault Sbloccato (KMS + WORM)'));
+  assert.ok(dualSignHtml.includes('Archivio Sbloccato'));
   assert.ok(dualSignHtml.includes('role="status"'));
   assert.ok(dualSignHtml.includes('min-height:44px'));
 
@@ -274,7 +274,7 @@ async function main(): Promise<void> {
     )
   );
   assert.ok(tier3SuiteHtml.includes('Multi-Camera 4K'));
-  assert.ok(tier3SuiteHtml.includes('Viewer FEA Passivo'));
+  assert.ok(tier3SuiteHtml.includes('Mappa Biomeccanica Tensioni Muscolari'));
   assert.ok(tier3SuiteHtml.includes('session_team_doctor_account'));
   assert.strictEqual(tier3SuiteHtml.includes('staff_ath_01'), false);
 
@@ -290,7 +290,7 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(!tier3ResearcherBlockedHtml.includes('Viewer FEA Passivo'));
+  assert.ok(!tier3ResearcherBlockedHtml.includes('Mappa Biomeccanica Tensioni Muscolari'));
 
   const tier2BlockedHtml = renderToStaticMarkup(
     React.createElement(
@@ -303,7 +303,7 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(!tier2BlockedHtml.includes('Viewer FEA Passivo'), 'Tier 2 non deve accedere alla Suite Elite 4K');
+  assert.ok(!tier2BlockedHtml.includes('Mappa Biomeccanica Tensioni Muscolari'), 'Tier 2 non deve accedere alla Suite Elite 4K');
 
   // 6. Routing hash App.tsx
   assert.strictEqual(isEliteVideoCatalogHash('#catalog-elite-4k'), true);

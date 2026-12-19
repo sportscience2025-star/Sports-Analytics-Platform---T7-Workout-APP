@@ -213,7 +213,7 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(censusHtml.includes('Marco Verdi'));
-  assert.ok(censusHtml.includes('Opt-in Silo 3 Research'));
+  assert.ok(censusHtml.includes('Consenso Ricerca Scientifica'));
 
   const rbacHtml = renderToStaticMarkup(
     React.createElement(MultiStaffRbacMatrix, {
@@ -234,8 +234,8 @@ async function main(): Promise<void> {
       wormAuditLogs: provisionResult.data.wormAuditLogs,
     })
   );
-  assert.ok(auditHtml.includes(ENTERPRISE_PREVIEW_TAG));
-  assert.ok(auditHtml.includes(SILO2_CLUB_BUNKER));
+  assert.ok(auditHtml.includes('Anteprima locale'));
+  assert.ok(auditHtml.includes('Area Riservata Club'));
 
   const modalHtml = renderToStaticMarkup(
     React.createElement(EnterpriseOnboardingModal, {
@@ -245,8 +245,8 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(modalHtml.includes('role="dialog"'));
-  assert.ok(modalHtml.includes('FLOW-1C'));
-  assert.ok(modalHtml.includes('SILO 2 CLUB BUNKER KMS'));
+  assert.ok(modalHtml.includes('Configurazione Club &amp; Staff (Piano Squadra / Club)'));
+  assert.ok(modalHtml.includes('Avanzamento Configurazione Area Riservata Club'));
 
   console.log('enterprise-onboarding.test.ts: ALL ASSERTIONS PASSED');
 }

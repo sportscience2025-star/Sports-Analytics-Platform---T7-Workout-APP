@@ -57,6 +57,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
   const { addCustomExercise } = useFavorites();
 
   const certifiedExercises = useMemo(() => getAllExercises(), []);
+  const [baseExerciseFilter, setBaseExerciseFilter] = useState<string>('');
 
   const [exerciseTitle, setExerciseTitle] = useState<string>('Squat Tecnico Personalizzato Pro');
   const [baseExerciseId, setBaseExerciseId] = useState<string>(() => {
@@ -71,9 +72,36 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
       setBaseExerciseId(initialExerciseId);
     }
   }, [initialExerciseId, certifiedExercises]);
+
+  const filteredBaseExercises = useMemo(() => {
+    const query = baseExerciseFilter.trim().toLowerCase();
+    if (!query) {
+      return certifiedExercises;
+    }
+    const matches = certifiedExercises.filter(
+      (ex) =>
+        ex.name.toLowerCase().includes(query) ||
+        ex.primaryMuscle.toLowerCase().includes(query)
+    );
+    if (matches.some((ex) => ex.id === baseExerciseId)) {
+      return matches;
+    }
+    const selected = certifiedExercises.find((ex) => ex.id === baseExerciseId);
+    return selected ? [selected, ...matches] : matches;
+  }, [baseExerciseFilter, baseExerciseId, certifiedExercises]);
   const [fileName, setFileName] = useState<string>('clip_pro_1080p.mp4');
   const [mimeType, setMimeType] = useState<string>('video/mp4');
   const [videoUrl, setVideoUrl] = useState<string>('');
+
+  // Rilascia eventuali object URL `blob:` al cambio sorgente o allo smontaggio per evitare memory leak
+  useEffect(() => {
+    if (!videoUrl.startsWith('blob:') || typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') {
+      return;
+    }
+    return () => {
+      URL.revokeObjectURL(videoUrl);
+    };
+  }, [videoUrl]);
   const [widthPx, setWidthPx] = useState<number>(MAX_PRO_VIDEO_WIDTH_PX);
   const [heightPx, setHeightPx] = useState<number>(MAX_PRO_VIDEO_HEIGHT_PX);
   const [preferredFps, setPreferredFps] = useState<30 | 60>(MAX_PRO_VIDEO_FPS_IDEAL);
@@ -97,6 +125,14 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
     () => certifiedExercises.find((ex) => ex.id === baseExerciseId) ?? certifiedExercises[0],
     [certifiedExercises, baseExerciseId]
   );
+
+  const assignedAthleteLabel = useMemo(() => {
+    if (!shareReceipt) {
+      return '';
+    }
+    const athlete = roster.find((a) => a.id === shareReceipt.assignedAthleteId);
+    return athlete ? `${athlete.name} ${athlete.surname}` : 'Atleta selezionato';
+  }, [roster, shareReceipt]);
 
   const validation = useMemo(
     () =>
@@ -202,7 +238,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
     <FeatureGate
       requiredTier={TIER_LEVEL_PRO}
       title="Studio Video Pro 1080p & AI Coach"
-      description="Il caricamento di video personalizzati 1080p, trimmer biomeccanico e condivisione 1:1 su Silo 1 Pro sono riservati ai piani Tier 2 Pro e Tier 3 Elite."
+      description="Il caricamento di video personalizzati 1080p, l'editor biomeccanico e la condivisione privata 1:1 sono riservati ai piani Pro ed Elite."
     >
       <div
         aria-label="Studio Video Pro 1080p e Trimmer Biomeccanico"
@@ -241,24 +277,11 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
                   border: '1px solid rgba(99, 102, 241, 0.35)',
                 }}
               >
-                FLOW-2B #08 | MAX {MAX_PRO_VIDEO_RES} ({preferredFps}fps ideal)
-              </span>
-              <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontFamily: 'monospace',
-                  padding: '0.2rem 0.55rem',
-                  borderRadius: '4px',
-                  background: '#111827',
-                  color: '#38bdf8',
-                  border: '1px solid #1e293b',
-                }}
-              >
-                {validation.transcodingStrategy ?? 'formato-non-valido'}
+                STUDIO VIDEO PRO | MAX {MAX_PRO_VIDEO_RES} ({preferredFps} fps)
               </span>
             </div>
             <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: '#f8fafc' }}>
-              Pro Custom Video Uploader &amp; AI Coach Studio
+              Studio Video Pro &amp; Analisi Tecnica
             </h2>
           </div>
 
@@ -267,7 +290,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
               type="button"
               onClick={onClose}
               style={{
-                minHeight: '42px',
+                minHeight: '44px',
                 padding: '0.45rem 0.9rem',
                 background: '#1e293b',
                 color: '#e2e8f0',
@@ -303,7 +326,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
               value={exerciseTitle}
               onChange={(e) => setExerciseTitle(e.target.value)}
               style={{
-                minHeight: '42px',
+                minHeight: '44px',
                 background: '#080c16',
                 color: '#f8fafc',
                 border: '1px solid #334155',
@@ -313,13 +336,29 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
             />
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
-            <span>Modello 3D di Riferimento (`baseExerciseId`)</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
+            <span>Modello 3D di Riferimento</span>
+            <input
+              type="search"
+              aria-label="Filtra modelli 3D per nome o muscolo"
+              placeholder="Filtra esercizi certificati..."
+              value={baseExerciseFilter}
+              onChange={(e) => setBaseExerciseFilter(e.target.value)}
+              style={{
+                minHeight: '44px',
+                background: '#080c16',
+                color: '#f8fafc',
+                border: '1px solid #334155',
+                borderRadius: '0.375rem',
+                padding: '0.45rem 0.65rem',
+              }}
+            />
             <select
+              aria-label="Seleziona modello 3D di riferimento"
               value={baseExerciseId}
               onChange={(e) => setBaseExerciseId(e.target.value)}
               style={{
-                minHeight: '42px',
+                minHeight: '44px',
                 background: '#080c16',
                 color: '#f8fafc',
                 border: '1px solid #334155',
@@ -327,13 +366,13 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
                 padding: '0.45rem 0.65rem',
               }}
             >
-              {certifiedExercises.slice(0, 60).map((ex) => (
+              {filteredBaseExercises.map((ex) => (
                 <option key={ex.id} value={ex.id}>
-                  {ex.name} ({ex.id})
+                  {ex.name}
                 </option>
               ))}
             </select>
-          </label>
+          </div>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
             <span>File Video (.mp4, .mov, .webm)</span>
@@ -342,7 +381,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
               accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
               onChange={handleFileChange}
               style={{
-                minHeight: '42px',
+                minHeight: '44px',
                 background: '#080c16',
                 color: '#cbd5e1',
                 border: '1px solid #334155',
@@ -354,7 +393,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
 
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'end' }}>
             <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
-              <span>FPS Ideal</span>
+              <span>Frequenza fotogrammi (fps)</span>
               <select
                 value={preferredFps}
                 onChange={(e) =>
@@ -365,7 +404,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
                   )
                 }
                 style={{
-                  minHeight: '42px',
+                  minHeight: '44px',
                   background: '#080c16',
                   color: '#f8fafc',
                   border: '1px solid #334155',
@@ -373,8 +412,8 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
                   padding: '0.4rem',
                 }}
               >
-                <option value={30}>30 fps (ideal)</option>
-                <option value={60}>60 fps (ideal)</option>
+                <option value={30}>30 fps</option>
+                <option value={60}>60 fps</option>
               </select>
             </label>
 
@@ -389,7 +428,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
                   setWidthPx(Math.round((h * 16) / 9));
                 }}
                 style={{
-                  minHeight: '42px',
+                  minHeight: '44px',
                   background: '#080c16',
                   color: '#f8fafc',
                   border: '1px solid #334155',
@@ -453,8 +492,8 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
         >
           <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
             {shareReceipt
-              ? `Assegnato 1:1 all atleta ${shareReceipt.assignedAthleteId} su ${shareReceipt.siloPartition}`
-              : 'Condivisione limitata a 1 singolo allievo su Silo 1 Pro (consenso GDPR Art. 9 richiesto).'}
+              ? `Assegnato in modalità privata 1:1 all'atleta ${assignedAthleteLabel}`
+              : 'Condivisione privata limitata a un singolo atleta (consenso GDPR Art. 9 richiesto).'}
           </div>
 
           <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
@@ -492,7 +531,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
                 cursor: validation.valid ? 'pointer' : 'not-allowed',
               }}
             >
-              Salva Scheda Video Pro (Silo 1 Pro)
+              Salva Scheda Video Pro
             </button>
           </div>
         </footer>
@@ -509,7 +548,7 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
               fontSize: '0.84rem',
             }}
           >
-            Esercizio video Pro salvato con successo (ID: <code>{savedExerciseId}</code>, toggle Video 1080p Reale vs Modello 3D attivo).
+            Esercizio video Pro salvato con successo (modalità confronto Video 1080p Reale vs Modello 3D attiva).
           </div>
         )}
 

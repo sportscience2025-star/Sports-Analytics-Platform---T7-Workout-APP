@@ -222,7 +222,7 @@ async function main(): Promise<void> {
       onSign: async () => null,
     })
   );
-  assert.ok(cardHtml.includes('APPROVED'));
+  assert.ok(cardHtml.includes('APPROVATO'));
   assert.ok(cardHtml.includes('Dott.ssa Neri'));
 
   const inboxHtml = renderToStaticMarkup(
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(inboxHtml.includes('role="dialog"'));
-  assert.ok(inboxHtml.includes('BADGE ATTIVI: 6'));
+  assert.ok(inboxHtml.includes('NON LETTE: 6'));
 
   const viewTier2Html = renderToStaticMarkup(
     React.createElement(
@@ -256,8 +256,8 @@ async function main(): Promise<void> {
       React.createElement(PrivateStaffChatView, { clientOverride: simClient })
     )
   );
-  assert.ok(viewTier2Html.includes('TLS + KMS + WORM'));
-  assert.ok(viewTier2Html.includes('esclusivamente messaggistica 1:1'));
+  assert.ok(viewTier2Html.includes('CANALE PRIVATO CIFRATO | ISOLATO DAI FEED SOCIAL'));
+  assert.ok(viewTier2Html.includes('messaggistica privata diretta 1:1'));
   assert.ok(!viewTier2Html.includes('Sala Staff Tecnico-Sanitaria'));
 
   const viewTier3Html = renderToStaticMarkup(

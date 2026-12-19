@@ -199,7 +199,7 @@ export const StructuredAnswerCard: React.FC<StructuredAnswerCardProps> = ({ answ
                     borderRadius: '4px',
                   }}
                 >
-                  Similarity Score: {src.similarityScore.toFixed(4)}
+                  Pertinenza: {Math.round(src.similarityScore * 100)}%
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: '0.8rem', color: '#94a3b8', fontStyle: 'italic', lineHeight: 1.45 }}>

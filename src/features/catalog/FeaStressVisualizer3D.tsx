@@ -128,18 +128,15 @@ export const FeaStressVisualizer3D: React.FC<FeaStressVisualizer3DProps> = ({
                 border: `1px solid ${SUCCESS_BORDER_COLOR}`,
               }}
             >
-              Viewer FEA Passivo | Solver Server-Side ({payload.solverJobId})
-            </span>
-            <span style={{ fontSize: '0.7rem', fontFamily: 'monospace', color: TEXT_SECONDARY_CONTRAST }}>
-              Silo: {payload.siloPartition}
+              Mappa Biomeccanica Tensioni Muscolari
             </span>
           </div>
           <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST, textTransform: 'uppercase' }}>
-            Mappa Tensione Fibre Muscolari FEA ({unit})
+            Mappa Tensione Fibre Muscolari ({unit})
           </h3>
         </div>
 
-        <div role="group" aria-label="Selettore unita metrologica FEA" style={{ display: 'inline-flex', gap: '0.4rem' }}>
+        <div role="group" aria-label="Selettore unità metrologica FEA" style={{ display: 'inline-flex', gap: '0.4rem' }}>
           {[
             { id: FEA_STRESS_UNIT_NEWTON, label: 'Newton (N)' },
             { id: FEA_STRESS_UNIT_MPA, label: 'Megapascal (MPa)' },

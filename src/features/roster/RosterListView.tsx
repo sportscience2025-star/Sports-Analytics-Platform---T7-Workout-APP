@@ -10,13 +10,14 @@
  * Conforme a ADR-01, ADR-02, Regola 01 (zero emoji, strict TS) e Regola 02.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Athlete, AthleticAvailabilityStatus, TacticalRole } from '../../types/athlete';
 import {
   MAX_ATHLETES_TIER2,
   SILO1_PRO,
   SILO2_CLUB_BUNKER,
   TIER_LEVEL_PRO,
+  type UserRole,
 } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
@@ -46,11 +47,38 @@ import {
 } from '../../components/common/ui-state-utils';
 import { RtpStatusTrafficLight } from './RtpStatusTrafficLight';
 import { AthleteMedicalRecordDrawer } from './AthleteMedicalRecordDrawer';
+import {
+  formatAvailabilityStatusLabel,
+  formatContractStatusLabel,
+  formatSquadGroupLabel,
+  formatTacticalRoleLabel,
+  formatUserRoleLabel,
+} from './role-labels';
 
 export const ROSTER_VIEW_MAX_WIDTH_PX = 1280;
 export const ROSTER_VIEW_PADDING_CSS = '1.25rem';
 
 const ALL_FILTER_VALUE = 'ALL' as const;
+const ROSTER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
+
+/**
+ * Estrae l'eventuale parametro `?emr=<athleteId>` dall'hash URL corrente.
+ *
+ * @returns ID atleta richiesto oppure null se assente
+ */
+function parseEmrQueryFromHash(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const hash = window.location.hash || '';
+  const queryIdx = hash.indexOf('?');
+  if (queryIdx < 0) {
+    return null;
+  }
+  const params = new URLSearchParams(hash.slice(queryIdx + 1));
+  const emrId = params.get('emr');
+  return emrId && emrId.trim().length > 0 ? emrId.trim() : null;
+}
 
 export interface RosterListViewProps {
   /** Override opzionale dello stato 4-stati UI per test/storybook. */
@@ -96,6 +124,36 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
 
   const canOpenEmr = canAccessMedicalRecord(role, hasClinicalLicense);
 
+  useEffect(() => {
+    const syncEmrFromHash = (): void => {
+      const emrAthleteId = parseEmrQueryFromHash();
+      if (!emrAthleteId) {
+        return;
+      }
+      const target = projection.items.find((item) => item.athleteId === emrAthleteId);
+      if (target) {
+        setEmrTargetAthlete(target);
+      }
+    };
+
+    syncEmrFromHash();
+    if (typeof window === 'undefined') {
+      return;
+    }
+    window.addEventListener('hashchange', syncEmrFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncEmrFromHash);
+    };
+  }, [projection.items]);
+
+  const handleCloseEmrDrawer = useCallback((): void => {
+    setEmrTargetAthlete(null);
+    if (typeof window !== 'undefined' && window.location.hash.includes('emr=')) {
+      const baseHash = window.location.hash.split('?')[0] || '#roster';
+      window.location.hash = baseHash;
+    }
+  }, []);
+
   const availableRoles = useMemo(() => {
     const roles = new Set<TacticalRole>();
     for (const item of projection.items) {
@@ -114,7 +172,8 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
         return false;
       }
       if (cleanQuery.length > 0) {
-        const hay = `${item.fullName} ${item.tacticalRole} ${item.squadGroup}`.toLowerCase();
+        const roleLabel = formatTacticalRoleLabel(item.tacticalRole);
+        const hay = `${item.fullName} ${roleLabel} ${item.squadGroup}`.toLowerCase();
         if (!hay.includes(cleanQuery)) {
           return false;
         }
@@ -130,8 +189,9 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
     <FeatureGate
       moduleId="roster"
       requiredTier="tier2"
-      title="Gestione Roster & Cartella Clinica EMR (Tier 2 Pro / Tier 3 Bunker)"
-      description="Modulo riservato ai piani Pro Coach P.IVA (fino a 50 atleti su silo1_pro) ed Enterprise Bunker (silo2_club_bunker)."
+      blockedRoles={ROSTER_BLOCKED_ROLES}
+      title="Atleti e cartella clinica"
+      description="Modulo riservato allo staff autorizzato dei piani Professionisti e Club per la gestione del roster e della cartella clinica protetta."
     >
       <div
         style={{
@@ -161,13 +221,13 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
         >
           <div>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT_CYAN }}>
-              GESTIONE ROSTER & SEMAFORO RTP | PARTIZIONE {effectiveSilo.toUpperCase()}
+              GESTIONE ROSA ATLETI &amp; SEMAFORO DISPONIBILITÀ
             </span>
             <h1 style={{ margin: '0.2rem 0 0', fontSize: '1.25rem', color: TEXT_PRIMARY_CONTRAST }}>
-              Rosa Atleti & Segregazione Cartella Clinica EMR
+              Atleti e cartella clinica
             </h1>
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: TEXT_SECONDARY_CONTRAST }}>
-              Vista amministrativa/sportiva separata dalle diagnosi mediche (GDPR Art. 9 & Art. 348 c.p.).
+              Vista operativa separata dai referti medici riservati (GDPR Art. 9 &amp; Art. 348 c.p.).
             </p>
           </div>
 
@@ -182,8 +242,8 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
           >
             <span style={{ color: TEXT_PRIMARY_CONTRAST, fontWeight: 700 }}>
               {tier === TIER_LEVEL_PRO
-                ? `Capacita Tier 2 Pro: ${projection.items.length} / ${MAX_ATHLETES_TIER2} atleti`
-                : `Rosa Enterprise Bunker: ${projection.items.length} atleti`}
+                ? `Capacità Piano Pro: ${projection.items.length} / ${MAX_ATHLETES_TIER2} atleti`
+                : `Rosa Club: ${projection.items.length} atleti`}
             </span>
             <span
               style={{
@@ -193,8 +253,8 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
               }}
             >
               {canOpenEmr
-                ? `Accesso EMR Abilitato (${role})`
-                : `Accesso EMR Bloccato per ruolo ${role} (solo Semaforo RTP)`}
+                ? `Accesso Cartella Clinica Abilitato (${formatUserRoleLabel(role)})`
+                : `Accesso Cartella Clinica Riservato (${formatUserRoleLabel(role)}: solo semaforo disponibilità)`}
             </span>
           </div>
         </header>
@@ -211,8 +271,8 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
               fontSize: '0.85rem',
             }}
           >
-            Tetto Tier 2 raggiunto: visualizzati i primi {MAX_ATHLETES_TIER2} atleti su{' '}
-            {projection.totalCount}. Aggiorna a Tier 3 Enterprise Bunker per roster illimitati.
+            Tetto del piano Pro raggiunto: visualizzati i primi {MAX_ATHLETES_TIER2} atleti su{' '}
+            {projection.totalCount}. Passa al piano Elite Club per roster illimitati.
           </div>
         )}
 
@@ -268,14 +328,14 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
               <option value={ALL_FILTER_VALUE}>Tutti i Ruoli Tattici</option>
               {availableRoles.map((tacticalRole) => (
                 <option key={tacticalRole} value={tacticalRole}>
-                  {tacticalRole}
+                  {formatTacticalRoleLabel(tacticalRole)}
                 </option>
               ))}
             </select>
 
             <select
               value={statusFilter}
-              aria-label="Filtra per disponibilita RTP"
+              aria-label="Filtra per disponibilità RTP"
               onChange={(event) => setStatusFilter(event.target.value)}
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
@@ -286,11 +346,11 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
                 color: TEXT_PRIMARY_CONTRAST,
               }}
             >
-              <option value={ALL_FILTER_VALUE}>Tutti gli Stati RTP</option>
-              <option value="fit">Verde — fit (Disponibile)</option>
-              <option value="caution">Giallo — caution (Differenziato)</option>
-              <option value="rehab">Giallo — rehab (Limitazioni ROM)</option>
-              <option value="injured">Rosso — injured (Indisponibile)</option>
+              <option value={ALL_FILTER_VALUE}>Tutti gli Stati di Disponibilità</option>
+              <option value="fit">Verde — Disponibile</option>
+              <option value="caution">Giallo — Lavoro differenziato</option>
+              <option value="rehab">Giallo — Limitazioni ROM</option>
+              <option value="injured">Rosso — Indisponibile</option>
             </select>
           </div>
 
@@ -315,6 +375,8 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '0.65rem',
+                    minWidth: 0,
+                    boxSizing: 'border-box',
                   }}
                 >
                   <div
@@ -323,37 +385,26 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
                       justifyContent: 'space-between',
                       alignItems: 'flex-start',
                       gap: '0.5rem',
+                      minWidth: 0,
                     }}
                   >
-                    <div>
-                      <h2 style={{ margin: 0, fontSize: '1rem', color: TEXT_PRIMARY_CONTRAST }}>
+                    <div style={{ minWidth: 0 }}>
+                      <h2 style={{ margin: 0, fontSize: '1rem', color: TEXT_PRIMARY_CONTRAST, overflowWrap: 'anywhere' }}>
                         {athlete.fullName}
                       </h2>
-                      <div style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST, marginTop: '0.15rem' }}>
-                        Ruolo: {athlete.tacticalRole} | Gruppo: {athlete.squadGroup}
+                      <div style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST, marginTop: '0.15rem', overflowWrap: 'anywhere' }}>
+                        Ruolo: {formatTacticalRoleLabel(athlete.tacticalRole)} | Gruppo: {formatSquadGroupLabel(athlete.squadGroup)}
                       </div>
                     </div>
-                    <span
-                      style={{
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        padding: '0.2rem 0.5rem',
-                        borderRadius: '999px',
-                        backgroundColor: SURFACE_SUBTLE_BG,
-                        color: ACCENT_CYAN,
-                      }}
-                    >
-                      {athlete.siloPartition}
-                    </span>
                   </div>
 
-                  <div>
+                  <div style={{ minWidth: 0, maxWidth: '100%' }}>
                     <RtpStatusTrafficLight status={athlete.availabilityStatus as AthleticAvailabilityStatus} />
                   </div>
 
                   <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>
-                    Contratto: {athlete.contractStatus.toUpperCase()} | Silo 3 Research:{' '}
-                    {athlete.optInResearchWarehouse ? 'OPT-IN' : 'NO'}
+                    Contratto: {formatContractStatusLabel(athlete.contractStatus)} | Ricerca scientifica anonima:{' '}
+                    {athlete.optInResearchWarehouse ? 'Consenso attivo' : 'Non attivo'}
                   </div>
 
                   <div
@@ -432,7 +483,7 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
           isOpen={emrTargetAthlete !== null}
           athleteSummary={emrTargetAthlete}
           client={client}
-          onClose={() => setEmrTargetAthlete(null)}
+          onClose={handleCloseEmrDrawer}
         />
       </div>
     </FeatureGate>

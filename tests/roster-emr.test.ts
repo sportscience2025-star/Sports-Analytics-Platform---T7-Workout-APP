@@ -221,7 +221,7 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(injuryTableHtml.includes('Tendinopatia rotulea destra'));
-  assert.ok(injuryTableHtml.includes('POST /clinical/triage-impact'));
+  assert.ok(injuryTableHtml.includes('Esegui Analisi Carichi Sicuri'));
 
   const drawerBlockedHtml = renderToStaticMarkup(
     React.createElement(AthleteMedicalRecordDrawer, {
@@ -253,7 +253,7 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(rosterTier2CoachHtml.includes('Capacita Tier 2 Pro'));
+  assert.ok(rosterTier2CoachHtml.includes('Capacità Piano Pro'));
   assert.ok(rosterTier2CoachHtml.includes('EMR Riservato Staff Sanitario'));
   assert.ok(!rosterTier2CoachHtml.includes('Apri Cartella Clinica EMR'));
 
@@ -274,7 +274,7 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(rosterTier3DoctorHtml.includes('Rosa Enterprise Bunker'));
+  assert.ok(rosterTier3DoctorHtml.includes('Rosa Club'));
   assert.ok(rosterTier3DoctorHtml.includes('Apri Cartella Clinica EMR'));
 
   console.log('roster-emr.test.ts: ALL ASSERTIONS PASSED');

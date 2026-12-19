@@ -16,6 +16,7 @@ import {
   isThirdPartyEncoderSource,
   parseMeasurementBuffer,
   parseMeasurementFile,
+  resolveAthleteName,
   type MeasurementFileResult,
 } from '../../parser';
 import type { EngineExecutionSource, VbtAnalysisResponse } from '../../services/api/contracts';
@@ -209,6 +210,7 @@ export interface UseVbtAnalysisReturn {
   livePowerW: Watts | null;
   latestRepetition: LinearTransducerRepetition | null;
   liveBleRepsCount: number;
+  bleNotice?: string | null;
 }
 
 /**
@@ -289,7 +291,7 @@ function mapApiResponseToVbtResults(
  */
 export function useVbtAnalysis(): UseVbtAnalysisReturn {
   const { selectedAthlete, athleteFullName } = useAthleteContext();
-  const { tier, dataSilo } = useTier();
+  const { tier, dataSilo, isTier1 } = useTier();
   const {
     isVbtConnected,
     isSimulatorActive,
@@ -297,7 +299,6 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     vbtVelocity,
     vbtPower,
     latestRepetition,
-    liveTelemetry,
   } = useBle();
   const { analyzeVbt, executionSource } = useEngineApi();
 
@@ -316,53 +317,71 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [liveBleRepsCount, setLiveBleRepsCount] = useState<number>(0);
+  const [bleNotice, setBleNotice] = useState<string | null>(null);
 
   const lastSyncedAthleteIdRef = useRef<string | null>(selectedAthlete?.id ?? null);
-  const lastBleRepKeyRef = useRef<string | null>(null);
+  const lastBleRepRef = useRef<LinearTransducerRepetition | null>(null);
+  const lastConfiguredLoadKgRef = useRef<number | null>(
+    DEMO_VBT_POINTS.length > 0 ? DEMO_VBT_POINTS[DEMO_VBT_POINTS.length - 1].load : null
+  );
 
-  // Sincronizza nome atleta quando cambia l'atleta selezionato nel Selettore Globale
+  // Mantiene aggiornato l'ultimo carico bilanciere configurato per l'acquisizione BLE
+  useEffect(() => {
+    const lastValidPoint = [...points]
+      .reverse()
+      .find((pt) => Number.isFinite(pt.load) && pt.load >= MIN_LOAD_KG && pt.load <= MAX_LOAD_KG);
+    lastConfiguredLoadKgRef.current = lastValidPoint ? lastValidPoint.load : null;
+  }, [points]);
+
+  // Sincronizza e isola lo stato VBT quando cambia l'atleta selezionato nel Selettore Globale
   useEffect(() => {
     const nextId = selectedAthlete?.id ?? null;
     if (nextId !== lastSyncedAthleteIdRef.current) {
       lastSyncedAthleteIdRef.current = nextId;
+      lastBleRepRef.current = null;
+      lastConfiguredLoadKgRef.current = null;
+      setPoints([]);
+      setResults(null);
+      setDetectedInstrumentLabel(null);
+      setAnalysisError(null);
       setLiveBleRepsCount(0);
+      setBleNotice(null);
     }
     setAthleteName(athleteFullName.trim() || DEFAULT_FALLBACK_ATHLETE_NAME);
   }, [selectedAthlete?.id, athleteFullName]);
 
-  // Sottoscrive la sessione VBT alle ripetizioni BLE live/simulate quando un encoder o simulatore e attivo
+  // Sottoscrive la sessione VBT alle nuove ripetizioni BLE identificandole per identità oggetto (no timestamp 10 Hz)
   useEffect(() => {
     if ((!isVbtConnected && !isSimulatorActive) || !latestRepetition) {
       return;
     }
-    const repTimestamp = liveTelemetry?.lastUpdatedMs ?? latestRepetition.durationMs;
-    const repKey = `${latestRepetition.repNumber}:${repTimestamp}`;
-    if (lastBleRepKeyRef.current === repKey) {
+    if (latestRepetition === lastBleRepRef.current) {
       return;
     }
-    lastBleRepKeyRef.current = repKey;
+    lastBleRepRef.current = latestRepetition;
 
-    const meanForceN = latestRepetition.meanForceN ?? 0;
-    const derivedLoadKg = roundWithFactor(
-      meanForceN / GRAVITY_MPS2,
-      DECIMAL_1_FACTOR
-    );
+    const configuredLoadKg = lastConfiguredLoadKgRef.current;
+    if (configuredLoadKg === null || !Number.isFinite(configuredLoadKg) || configuredLoadKg < MIN_LOAD_KG) {
+      setBleNotice(
+        'Carico bilanciere non impostato: inserisci almeno un carico di riferimento prima di acquisire le ripetizioni dal sensore.'
+      );
+      return;
+    }
+
     const derivedVelocityMps = roundWithFactor(
       latestRepetition.meanPropulsiveVelocityMps,
       DECIMAL_2_FACTOR
     );
 
     if (
-      Number.isFinite(derivedLoadKg) &&
-      derivedLoadKg >= MIN_LOAD_KG &&
-      derivedLoadKg <= MAX_LOAD_KG &&
       Number.isFinite(derivedVelocityMps) &&
       derivedVelocityMps >= MIN_VELOCITY_MPS &&
       derivedVelocityMps <= MAX_VELOCITY_MPS
     ) {
+      setBleNotice(null);
       setPoints((prev) => {
         const nextPoint: LoadVelocityPoint = {
-          load: derivedLoadKg,
+          load: configuredLoadKg,
           velocity: derivedVelocityMps,
           exercise: exerciseName,
           athlete: athleteName,
@@ -380,13 +399,20 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     isVbtConnected,
     isSimulatorActive,
     latestRepetition,
-    liveTelemetry?.lastUpdatedMs,
     exerciseName,
     athleteName,
   ]);
 
-  // Esegue la modellazione biomeccanica esclusivamente attraverso l'API Gateway (ADR-01)
+  // Esegue la modellazione biomeccanica esclusivamente attraverso l'API Gateway (ADR-01),
+  // saltando la chiamata quando il piano attivo è Base (isTier1 === true)
   useEffect(() => {
+    if (isTier1) {
+      setResults(null);
+      setAnalysisError(null);
+      setIsAnalyzing(false);
+      return;
+    }
+
     const valid = points.filter((p) => Number.isFinite(p.load) && p.load >= MIN_LOAD_KG && p.velocity > 0);
     if (valid.length < MIN_POINTS_OLS) {
       setResults(null);
@@ -441,6 +467,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
       cancelled = true;
     };
   }, [
+    isTier1,
     points,
     mvt,
     regressionModel,
@@ -474,6 +501,15 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
   }, []);
 
   const updatePoint = useCallback((index: number, field: 'load' | 'velocity', value: number) => {
+    if (!Number.isFinite(value)) {
+      return;
+    }
+    if (field === 'load' && (value < MIN_LOAD_KG || value > MAX_LOAD_KG)) {
+      return;
+    }
+    if (field === 'velocity' && (value <= 0 || value > MAX_VELOCITY_MPS)) {
+      return;
+    }
     setPoints((prev) => {
       const updated = [...prev];
       if (updated[index]) {
@@ -530,7 +566,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
         ) {
           return {
             success: false,
-            message: `${ERR_THIRD_PARTY_ENCODER_TIER3_ONLY}: in Tier 2 Pro sono consentiti solo upload manuali CSV/XLSX ed encoder proprietari T7. L'importazione diretta da "${parsedResult.instrument.label}" richiede Tier 3 Elite.`,
+            message: `${ERR_THIRD_PARTY_ENCODER_TIER3_ONLY}: nel Piano Pro sono consentiti solo caricamenti manuali CSV/XLSX ed encoder proprietari T7. L'importazione diretta da "${parsedResult.instrument.label}" richiede il Piano Elite.`,
           };
         }
 
@@ -553,7 +589,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
           return {
             success: false,
             message:
-              'Trovati meno di 2 punti validi nel file. Assicurati che contenga colonne per Carico (kg) e Velocita (m/s).',
+              'Trovati meno di 2 punti validi nel file. Assicurati che contenga colonne per Carico (kg) e Velocità (m/s).',
           };
         }
 
@@ -575,25 +611,32 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
           setExerciseName('Panca Piana');
         }
 
-        const cleanFileName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
-        if (
-          parsedResult.athleteName &&
-          parsedResult.athleteName !== GENERIC_PARSER_ATHLETE &&
-          !parsedResult.athleteName.toLowerCase().includes('data') &&
-          !parsedResult.athleteName.toLowerCase().includes('test')
-        ) {
-          setAthleteName(parsedResult.athleteName);
-        } else if (
-          cleanFileName.length > MIN_ATHLETE_FILENAME_LEN &&
-          !cleanFileName.toLowerCase().includes('data') &&
-          !cleanFileName.toLowerCase().includes('test')
-        ) {
-          setAthleteName(cleanFileName);
+        // Mantieni sempre l'atleta reale attivo nel contesto globale senza sovrascriverlo col filename
+        const trimmedContextAthlete = athleteFullName.trim();
+        const hasGlobalAthlete =
+          trimmedContextAthlete.length > 0 &&
+          trimmedContextAthlete !== GENERIC_PARSER_ATHLETE &&
+          trimmedContextAthlete !== DEFAULT_FALLBACK_ATHLETE_NAME;
+
+        if (!hasGlobalAthlete) {
+          const resolvedFromFile = resolveAthleteName(
+            parsedResult.athleteName === GENERIC_PARSER_ATHLETE ? '' : parsedResult.athleteName,
+            GENERIC_PARSER_ATHLETE,
+            file.name
+          );
+          const candidateLower = resolvedFromFile.toLowerCase();
+          const finalAthleteLabel =
+            resolvedFromFile.length >= MIN_ATHLETE_FILENAME_LEN &&
+            !candidateLower.includes('data') &&
+            !candidateLower.includes('test')
+              ? resolvedFromFile
+              : GENERIC_PARSER_ATHLETE;
+          setAthleteName(finalAthleteLabel);
         }
 
         return {
           success: true,
-          message: `Acquisiti con successo ${extractedPoints.length} punti Carico-Velocita da "${file.name}" (${parsedResult.instrument.label}).`,
+          message: `Acquisiti con successo ${extractedPoints.length} punti Carico-Velocità da "${file.name}" (${parsedResult.instrument.label}).`,
           count: extractedPoints.length,
         };
       } catch (err) {
@@ -603,7 +646,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
         };
       }
     },
-    [setExerciseName, tier]
+    [setExerciseName, tier, athleteFullName]
   );
 
   return {
@@ -640,5 +683,6 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     livePowerW: vbtPower,
     latestRepetition,
     liveBleRepsCount,
+    bleNotice,
   };
 }

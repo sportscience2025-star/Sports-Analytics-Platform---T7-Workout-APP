@@ -80,11 +80,11 @@ export function mapCalendarEventToMicrocycleSlot(
 
   const sessionType: MicrocycleDaySlot['sessionType'] =
     event.category === 'match'
-      ? 'Match'
+      ? 'Partita'
       : event.category === 'test'
       ? 'Test'
       : event.category === 'recovery'
-      ? 'Recovery'
+      ? 'Recupero'
       : 'Forza/VBT';
 
   const loadFocus: MicrocycleDaySlot['loadFocus'] =
@@ -388,13 +388,13 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
   }, []);
 
   const contextHeading = isResearcherRole
-    ? 'Research Hub — Vista De-identificata Silo 3'
+    ? 'Archivio Ricerca — Vista Anonimizzata'
     : isTeamMode
-    ? `Control Room Squadra • ${teamName || 'Rosa Attiva'}`
-    : `Control Room Atleta • ${athleteFullName || 'Atleta'}`;
+    ? `Dashboard Squadra • ${teamName || 'Rosa Attiva'}`
+    : `Dashboard Atleta • ${athleteFullName || 'Atleta'}`;
 
   const contextSubtitle = isResearcherRole
-    ? 'Accesso statistico anonimizzato: nessuna PII individuale di Club esposta.'
+    ? 'Accesso statistico anonimizzato: nessun dato personale individuale esposto.'
     : isTeamMode
     ? `${roster.length} atleti monitorati nel microciclo corrente.`
     : 'Riepilogo giornaliero, storico certificato T7 e calendario personalizzato.';
@@ -411,20 +411,20 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
     >
       <ViewStateContainer
         state={resolvedState}
-        populatedAriaLabel="Control Room & Home Dashboard"
+        populatedAriaLabel="Dashboard principale"
         loadingProps={{
           variant: 'card',
           rows: 4,
-          label: 'Sincronizzazione Control Room in corso...'
+          label: 'Sincronizzazione Dashboard in corso...'
         }}
         errorProps={{
-          title: 'Impossibile caricare la Control Room',
+          title: 'Impossibile caricare la Dashboard',
           error,
           onRetry,
           isOffline
         }}
         emptyProps={{
-          title: 'Control Room pronta per la configurazione',
+          title: 'Dashboard pronta per la configurazione',
           description:
             'Nessuna sessione o dato microciclo associato al contesto selezionato. Pianifica la prima scheda operativa.',
           checklist: [
@@ -452,7 +452,7 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
           >
             <div>
               <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: ACCENT_CYAN }}>
-                T7 Control Room • {isTeamMode && selectedTeam ? selectedTeam.clubCode : 'Cockpit'}
+                T7 Dashboard • {isTeamMode && selectedTeam ? selectedTeam.clubCode : 'Panoramica'}
               </span>
               <h2 style={{ margin: '0.2rem 0 0', fontSize: '1.25rem', fontWeight: 800, color: TEXT_PRIMARY_CONTRAST }}>
                 {contextHeading}
@@ -491,7 +491,7 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
 
           {isResearcherRole ? (
             <section
-              aria-label="Workspace ricerca anonimizzata Silo 3"
+              aria-label="Area ricerca anonimizzata"
               style={{
                 padding: '1.25rem',
                 backgroundColor: SURFACE_CARD_BG,
@@ -503,10 +503,10 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
               }}
             >
               <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-                Partizione Research Warehouse Attiva (Silo 3)
+                Area Ricerca Anonimizzata Attiva
               </h3>
               <p style={{ margin: 0, fontSize: '0.875rem', color: TEXT_SECONDARY_CONTRAST, lineHeight: 1.5 }}>
-                Per conformita GDPR ed isolamento Silo 3, i profili individuali e gli alert operativi di Club non sono esposti in questa vista. Accedi a Data Analisi o Libreria Fonti per serie temporali de-identificate.
+                Per conformità GDPR e tutela della privacy, i profili individuali e gli avvisi operativi del club non sono esposti in questa vista. Accedi a Data Analysis o Libreria Fonti per serie temporali de-identificate.
               </p>
             </section>
           ) : (

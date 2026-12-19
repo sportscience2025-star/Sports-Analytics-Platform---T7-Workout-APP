@@ -84,13 +84,13 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
   const privacySummary = useMemo(() => {
     if (tier === TIER_LEVEL_ELITE) {
       return role === 'athlete' || role === 'researcher'
-        ? 'Tier 3: calendario collettivo squadra riservato allo staff autorizzato'
-        : 'Tier 3 Elite: pianificazione Match Day di squadra (MD-4 .. MD+1) su Silo 2';
+        ? 'Piano Club: calendario collettivo squadra riservato allo staff autorizzato'
+        : 'Piano Club: pianificazione Match Day di squadra (MD-4 .. MD+1)';
     }
     if (tier === TIER_LEVEL_PRO) {
-      return 'Tier 2 Pro: agenda 1:1 con prevenzione collisioni slot e privacy cross-cliente';
+      return 'Piano Professionista: agenda 1:1 con prevenzione collisioni slot e privacy clienti';
     }
-    return 'Tier 1 Consumer: agenda personale sincronizzata con la Daily Workout Card';
+    return 'Piano Base: agenda personale sincronizzata con la scheda giornaliera';
   }, [role, tier]);
 
   const resolvedState: ViewStateStatus =
@@ -204,7 +204,7 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
           border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
         }}
       >
-        <div role="group" aria-label="Modalita vista calendario" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+        <div role="group" aria-label="Modalità vista calendario" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
           {VIEW_MODE_OPTIONS.map((opt) => {
             const active = schedule.viewMode === opt.id;
             return (
@@ -359,28 +359,30 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
 
               {!ev.isMaskedPrivacySlot && (
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (typeof window !== 'undefined') {
-                        window.location.hash = '#workout-player';
-                      }
-                    }}
-                    style={{
-                      flex: '1 1 130px',
-                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                      padding: '0 0.75rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: ACCENT_INDIGO,
-                      color: TEXT_PRIMARY_CONTRAST,
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Avvia nel Player
-                  </button>
+                  {ev.category !== 'match' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof window !== 'undefined') {
+                          window.location.hash = `#workout-player?title=${encodeURIComponent(ev.title)}`;
+                        }
+                      }}
+                      style={{
+                        flex: '1 1 130px',
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        padding: '0 0.75rem',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: ACCENT_INDIGO,
+                        color: TEXT_PRIMARY_CONTRAST,
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Avvia nel Player
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleOpenReschedule(ev)}

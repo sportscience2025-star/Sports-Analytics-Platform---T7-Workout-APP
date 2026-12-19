@@ -6,8 +6,9 @@
  * Conforme a Regola 01 (zero emoji, strict TS) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { useTier } from '../../hooks/useTier';
+import { useOptionalAthleteContext } from '../../context/AthleteContext';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { AVAILABILITY_COLORS, AVAILABILITY_LABELS } from '../../components/layout/ContextSelectorDropdown';
 import {
@@ -51,7 +52,17 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
   onInspectAthlete
 }) => {
   const { tier, role, isClinical } = useTier();
+  const athleteContext = useOptionalAthleteContext();
   const [focusedAlertId, setFocusedAlertId] = useState<string | null>(null);
+
+  const acknowledgedIds = athleteContext?.acknowledgedAlertIds;
+  const visibleAlerts = useMemo(() => {
+    if (!acknowledgedIds || acknowledgedIds.length === 0) {
+      return alerts;
+    }
+    const ackSet = new Set(acknowledgedIds);
+    return alerts.filter((alert) => !ackSet.has(alert.athleteId));
+  }, [alerts, acknowledgedIds]);
 
   const handleFocus = useCallback((id: string, event: React.FocusEvent<HTMLButtonElement>): void => {
     if (isKeyboardFocusTarget(event.currentTarget)) {
@@ -63,19 +74,19 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
     setFocusedAlertId(null);
   }, []);
 
-  // Guardia fail-closed RBAC + ADR-02 (Silo 2 Club Bunker)
+  // Guardia fail-closed RBAC + ADR-02 (Area Club protetta)
   if (!isAuthorizedForTeamAlerts(tier, role)) {
     return null;
   }
 
-  if (alerts.length === 0) {
+  if (visibleAlerts.length === 0) {
     return null;
   }
 
   return (
     <section
-      aria-label="Alert prioritari salute e carico rosa Tier 3"
-      data-rbac-silo="silo2_club_bunker"
+      aria-label="Avvisi prioritari salute e carico squadra"
+      data-rbac-scope="club_staff"
       style={{
         padding: '1.15rem 1.25rem',
         backgroundColor: ERROR_SURFACE_BG,
@@ -95,7 +106,7 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
           <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            Alert Prioritari Squadra ({alerts.length})
+            Alert Prioritari Squadra ({visibleAlerts.length})
           </h3>
         </div>
 
@@ -105,7 +116,7 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-        {alerts.map((alert) => {
+        {visibleAlerts.map((alert) => {
           const statusColor = AVAILABILITY_COLORS[alert.availabilityStatus];
           const statusLabel = AVAILABILITY_LABELS[alert.availabilityStatus];
           const hasHighAcwr =
@@ -165,8 +176,9 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      athleteContext?.selectAthleteAndMode(alert.athleteId);
                       if (typeof window !== 'undefined') {
-                        window.location.hash = '#roster';
+                        window.location.hash = `#roster?emr=${encodeURIComponent(alert.athleteId)}`;
                       }
                     }}
                     onFocus={(e) => handleFocus(`clinical-${alert.id}`, e)}
@@ -186,34 +198,60 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
                       ...getCommonFocusStyle(focusedAlertId === `clinical-${alert.id}`)
                     }}
                   >
-                    Triage sanitario richiesto — Apri Cartella Clinica (Silo 2)
+                    Triage sanitario richiesto — Apri cartella clinica
                   </button>
                 )}
               </div>
 
-              {onInspectAthlete && (
-                <button
-                  type="button"
-                  onClick={() => onInspectAthlete(alert.athleteId)}
-                  onFocus={(e) => handleFocus(`alert-${alert.id}`, e)}
-                  onBlur={handleBlur}
-                  style={{
-                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '8px',
-                    border: `1px solid ${ERROR_BORDER_COLOR}`,
-                    backgroundColor: ERROR_SURFACE_BG,
-                    color: ERROR_TEXT_SAFE,
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                    ...getCommonFocusStyle(focusedAlertId === `alert-${alert.id}`)
-                  }}
-                >
-                  Apri Analisi Atleta
-                </button>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {athleteContext && (
+                  <button
+                    type="button"
+                    onClick={() => athleteContext.acknowledgeAthleteAlert(alert.athleteId)}
+                    onFocus={(e) => handleFocus(`ack-${alert.id}`, e)}
+                    onBlur={handleBlur}
+                    style={{
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.45rem 0.85rem',
+                      borderRadius: '8px',
+                      border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                      color: '#34d399',
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      ...getCommonFocusStyle(focusedAlertId === `ack-${alert.id}`)
+                    }}
+                  >
+                    Conferma presa in carico
+                  </button>
+                )}
+
+                {onInspectAthlete && (
+                  <button
+                    type="button"
+                    onClick={() => onInspectAthlete(alert.athleteId)}
+                    onFocus={(e) => handleFocus(`alert-${alert.id}`, e)}
+                    onBlur={handleBlur}
+                    style={{
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.45rem 0.9rem',
+                      borderRadius: '8px',
+                      border: `1px solid ${ERROR_BORDER_COLOR}`,
+                      backgroundColor: ERROR_SURFACE_BG,
+                      color: ERROR_TEXT_SAFE,
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      ...getCommonFocusStyle(focusedAlertId === `alert-${alert.id}`)
+                    }}
+                  >
+                    Apri Analisi Atleta
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

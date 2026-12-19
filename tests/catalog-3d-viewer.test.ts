@@ -165,7 +165,7 @@ async function main(): Promise<void> {
   const viewerHtml = renderToStaticMarkup(
     React.createElement(Exercise3DViewer, { exercise: squatLikeExercise, force2DFallback: true })
   );
-  assert.ok(viewerHtml.includes('Modalita 2D Anatomica (Fallback WebGL)'));
+  assert.ok(viewerHtml.includes('Modalità 2D Anatomica (Fallback WebGL)'));
   assert.ok(viewerHtml.includes('Draco: /draco/'));
   assert.ok(viewerHtml.includes('Anteriore (0 deg)'));
   assert.ok(viewerHtml.includes('Laterale (90 deg)'));
@@ -193,7 +193,7 @@ async function main(): Promise<void> {
       initialTab: 'viewer3d',
     })
   );
-  assert.ok(modal3dHtml.includes('Modalita 2D Anatomica (Fallback WebGL)'));
+  assert.ok(modal3dHtml.includes('Modalità 2D Anatomica (Fallback WebGL)'));
 
   const modalHeatmapHtml = renderToStaticMarkup(
     React.createElement(ExerciseBiomechanicsModal, {

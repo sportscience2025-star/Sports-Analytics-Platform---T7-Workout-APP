@@ -24,7 +24,6 @@ import {
   type UnifiedExportResult,
 } from '../../services/export/UnifiedExportService';
 import type { TacticalRole } from '../../types/athlete';
-import { SILO2_CLUB_BUNKER } from '../../types/tier';
 import { formatNumericValue } from '../../utils/number-format';
 import { ColdStartCohortBadge } from './ColdStartCohortBadge';
 import { DualRoleWeightingPanel } from './DualRoleWeightingPanel';
@@ -122,7 +121,7 @@ export const TeamLoadFusionView: React.FC = () => {
       try {
         const res = await teamLoadFusionClient.calculateMicrocycleZScore({
           tier,
-          siloPartition: dataSilo === SILO2_CLUB_BUNKER ? SILO2_CLUB_BUNKER : SILO2_CLUB_BUNKER,
+          siloPartition: dataSilo,
           clubId: DEFAULT_CLUB_ID,
           athleteId: selectedAthlete?.id ?? 'ath_01',
           athleteHistoryDays,
@@ -147,7 +146,7 @@ export const TeamLoadFusionView: React.FC = () => {
       } catch (err: unknown) {
         if (!cancelled) {
           setFusionError(
-            err instanceof Error ? err.message : 'Errore chiamata Engine 3 Team Load Fusion.'
+            err instanceof Error ? err.message : 'Errore durante il calcolo di carico squadra e recupero.'
           );
         }
       }
@@ -261,19 +260,19 @@ export const TeamLoadFusionView: React.FC = () => {
         filename: `team-load-fusion-${selectedAthlete?.id ?? 'club'}`,
         tier,
         role,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: DEFAULT_CLUB_ID,
-        title: `Team GPS/HRV Fusion — ${targetName}`,
-        subtitle: `Vendor: ${gpsVendor} | Cold Start: ${fusionResult?.baselineMode ?? 'N/D'}`,
-        headers: ['Metrica', 'Valore', 'Unita SI'],
+        title: `Carico squadra e recupero — ${targetName}`,
+        subtitle: `Sorgente GPS: ${gpsVendor} | Riferimento: ${fusionResult?.baselineMode ?? 'N/D'}`,
+        headers: ['Metrica', 'Valore', 'Unità SI'],
         rows: [
-          ['Composite Readiness Z', fusionResult?.compositeReadinessZ ?? '--', 'SD'],
+          ['Indice di recupero combinato (Z)', fusionResult?.compositeReadinessZ ?? '--', 'SD'],
           ['ln(rMSSD)', fusionResult?.lnRmssd ?? '--', 'ln(ms)'],
           ['HRV rMSSD', hrvRmssdMs, 'ms'],
           ['Distanza GPS Totale', totalGpsDistanceM, 'm'],
-          ['High Speed Running (HSR)', hsrDistanceM, 'm'],
-          ['Sprint Distance', sprintDistanceM, 'm'],
-          ['Coupling Lag 48h', fusionResult?.laggedCoupling48hR ?? '--', 'r'],
+          ['Corsa ad alta velocità (HSR)', hsrDistanceM, 'm'],
+          ['Distanza sprint', sprintDistanceM, 'm'],
+          ['Correlazione ritardata 48h', fusionResult?.laggedCoupling48hR ?? '--', 'r'],
         ],
         preferCloudEngine5,
         autoDownload: typeof document !== 'undefined',
@@ -281,7 +280,7 @@ export const TeamLoadFusionView: React.FC = () => {
       setExportStatus(result);
     } catch (err: unknown) {
       setExportError(
-        err instanceof Error ? err.message : 'Errore durante esportazione dossier Engine 5.'
+        err instanceof Error ? err.message : 'Errore durante l\'esportazione del report di squadra.'
       );
     } finally {
       setIsExporting(false);
@@ -294,8 +293,8 @@ export const TeamLoadFusionView: React.FC = () => {
     <FeatureGate
       requiredTier="tier3"
       featureKey="canAccessMultiStaffBunker"
-      title="Team GPS/HRV Fusion, Doppio Ruolo & Export Engine 5 (Tier 3 Elite)"
-      description="La fusione lagged GPS/HRV (24-72h), la ponderazione doppio ruolo, il Fallback Cold Start a 3 livelli e i dossier PowerPoint/Word su Engine 5 sono riservati a Tier 3 Elite."
+      title="Carico squadra e recupero"
+      description="L'analisi integrata di carico GPS e recupero HRV, la ponderazione del doppio ruolo tattico, la stima iniziale del profilo e l'esportazione del report di squadra sono riservate al Piano Elite."
     >
       <div
         data-testid="team-load-fusion-root"
@@ -309,9 +308,12 @@ export const TeamLoadFusionView: React.FC = () => {
           padding: '1.15rem',
           color: '#f8fafc',
           fontVariantNumeric: 'tabular-nums',
+          minWidth: 0,
+          maxWidth: '100%',
+          boxSizing: 'border-box',
         }}
       >
-        {/* Header Dashboard Fusion */}
+        {/* Header Carico squadra e recupero */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -326,7 +328,7 @@ export const TeamLoadFusionView: React.FC = () => {
                   color: '#38bdf8',
                 }}
               >
-                ENGINE 3 · SILO 2 BUNKER KMS
+                Analisi protetta del club
               </span>
               <span
                 style={{
@@ -338,11 +340,11 @@ export const TeamLoadFusionView: React.FC = () => {
                   color: '#34d399',
                 }}
               >
-                Zero serie Art. 9 raw nel browser
+                Dati sensibili elaborati in sicurezza sul server
               </span>
             </div>
             <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.18rem', color: '#f8fafc' }}>
-              Team GPS/HRV Fusion &amp; Doppio Ruolo — {athleteFullName || 'Atleta Club'}
+              Carico squadra e recupero — {athleteFullName || 'Atleta Club'}
             </h3>
           </div>
 
@@ -374,7 +376,7 @@ export const TeamLoadFusionView: React.FC = () => {
           </label>
         </div>
 
-        {/* Badge 3-Livelli Fallback Cold Start + Selettori Rapidi Storico/Coorte */}
+        {/* Badge Stima iniziale del profilo + Selettori Rapidi Storico/Coorte */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           <ColdStartCohortBadge
             baselineMode={fusionResult?.baselineMode ?? 'CLUB_COHORT_WEIGHTED_MEDIAN'}
@@ -391,8 +393,8 @@ export const TeamLoadFusionView: React.FC = () => {
                 setClubCohortSize(6);
               }}
               style={{
-                minHeight: '36px',
-                padding: '0 0.75rem',
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                padding: '0 0.85rem',
                 borderRadius: '999px',
                 border: '1px solid rgba(52, 211, 153, 0.35)',
                 backgroundColor: '#0b0e14',
@@ -402,7 +404,7 @@ export const TeamLoadFusionView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Simula Storico &gt;= 28 gg
+              Simula storico &gt;= 28 gg
             </button>
             <button
               type="button"
@@ -411,8 +413,8 @@ export const TeamLoadFusionView: React.FC = () => {
                 setClubCohortSize(5);
               }}
               style={{
-                minHeight: '36px',
-                padding: '0 0.75rem',
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                padding: '0 0.85rem',
                 borderRadius: '999px',
                 border: '1px solid rgba(56, 189, 248, 0.35)',
                 backgroundColor: '#0b0e14',
@@ -422,7 +424,7 @@ export const TeamLoadFusionView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Simula Coorte Club (n=5)
+              Simula gruppo di reparto (n=5)
             </button>
             <button
               type="button"
@@ -431,8 +433,8 @@ export const TeamLoadFusionView: React.FC = () => {
                 setClubCohortSize(1);
               }}
               style={{
-                minHeight: '36px',
-                padding: '0 0.75rem',
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                padding: '0 0.85rem',
                 borderRadius: '999px',
                 border: '1px solid rgba(251, 191, 36, 0.4)',
                 backgroundColor: '#0b0e14',
@@ -442,7 +444,7 @@ export const TeamLoadFusionView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Simula Nuovo Acquisto (Silo 3 ±20%)
+              Simula stima iniziale del profilo (±20%)
             </button>
           </div>
         </div>
@@ -475,8 +477,10 @@ export const TeamLoadFusionView: React.FC = () => {
               borderRadius: '0.75rem',
               padding: '1rem',
               display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
               gap: '0.65rem',
+              minWidth: 0,
+              boxSizing: 'border-box',
             }}
           >
             <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
@@ -490,7 +494,7 @@ export const TeamLoadFusionView: React.FC = () => {
                   width: '100%',
                   boxSizing: 'border-box',
                   marginTop: '0.2rem',
-                  minHeight: '40px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -510,7 +514,7 @@ export const TeamLoadFusionView: React.FC = () => {
                   width: '100%',
                   boxSizing: 'border-box',
                   marginTop: '0.2rem',
-                  minHeight: '40px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -531,7 +535,7 @@ export const TeamLoadFusionView: React.FC = () => {
                   width: '100%',
                   boxSizing: 'border-box',
                   marginTop: '0.2rem',
-                  minHeight: '40px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -542,7 +546,7 @@ export const TeamLoadFusionView: React.FC = () => {
               />
             </label>
             <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-              HSR &gt;19.8 km/h (m)
+              HSR &gt;19,8 km/h (m)
               <input
                 type="number"
                 step="50"
@@ -552,7 +556,7 @@ export const TeamLoadFusionView: React.FC = () => {
                   width: '100%',
                   boxSizing: 'border-box',
                   marginTop: '0.2rem',
-                  minHeight: '40px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -563,7 +567,7 @@ export const TeamLoadFusionView: React.FC = () => {
               />
             </label>
             <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-              Sprint Distance (m)
+              Distanza sprint (m)
               <input
                 type="number"
                 step="25"
@@ -573,7 +577,7 @@ export const TeamLoadFusionView: React.FC = () => {
                   width: '100%',
                   boxSizing: 'border-box',
                   marginTop: '0.2rem',
-                  minHeight: '40px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -593,7 +597,7 @@ export const TeamLoadFusionView: React.FC = () => {
                   width: '100%',
                   boxSizing: 'border-box',
                   marginTop: '0.2rem',
-                  minHeight: '40px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -695,9 +699,9 @@ export const TeamLoadFusionView: React.FC = () => {
           </div>
         ) : null}
 
-        {/* Barra Esportazione Universale Multi-Formato (Excel sbloccato + Cloud Engine 5) */}
+        {/* Barra Esportazione Report di squadra */}
         <section
-          aria-label="Esportazione Universale Dossier Club"
+          aria-label="Esporta report di squadra"
           style={{
             backgroundColor: '#0b0e14',
             border: '1px solid #1e293b',
@@ -706,14 +710,16 @@ export const TeamLoadFusionView: React.FC = () => {
             display: 'flex',
             flexDirection: 'column',
             gap: '0.65rem',
+            minWidth: 0,
+            overflowX: 'auto',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
             <strong style={{ fontSize: '0.84rem', color: '#f8fafc' }}>
-              Suite Esportazione Club (Regola 05 `.xlsx` sbloccato + Cloud Run Engine 5)
+              Esporta report di squadra
             </strong>
             <span style={{ fontSize: '0.72rem', color: '#34d399' }}>
-              PPTX / DOCX / Dossier PDF pesanti delegati a Engine 5
+              Excel modificabile, CSV, PDF, Word e PowerPoint
             </span>
           </div>
 
@@ -736,7 +742,7 @@ export const TeamLoadFusionView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Excel (.xlsx Sbloccato)
+              Excel (.xlsx modificabile)
             </button>
             <button
               type="button"
@@ -776,7 +782,7 @@ export const TeamLoadFusionView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              PDF Dossier (Engine 5)
+              Report PDF (.pdf)
             </button>
             <button
               type="button"
@@ -796,7 +802,7 @@ export const TeamLoadFusionView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Word (.docx Engine 5)
+              Word (.docx)
             </button>
             <button
               type="button"
@@ -816,13 +822,13 @@ export const TeamLoadFusionView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              PowerPoint (.pptx Engine 5)
+              PowerPoint (.pptx)
             </button>
           </div>
 
           {exportStatus ? (
             <div role="status" style={{ fontSize: '0.78rem', color: '#6ee7b7' }}>
-              {`${exportStatus.message} · protected=${String(exportStatus.protected)} · mode=${exportStatus.deliveryMode}`}
+              {exportStatus.message}
             </div>
           ) : null}
 

@@ -106,7 +106,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault();
     if (!name.trim()) {
-      setValidationError('Il nome dell esercizio è obbligatorio.');
+      setValidationError('Il nome dell\'esercizio è obbligatorio.');
       return;
     }
 
@@ -135,7 +135,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
           {
             error: commonError.trim(),
             why: 'Movimento scorretto o compensazione cinematica.',
-            fix: errorFix.trim() || 'Correggi l assetto tecnico riducendo il carico.',
+            fix: errorFix.trim() || 'Correggi l\'assetto tecnico riducendo il carico.',
           },
         ]
       : [];
@@ -454,9 +454,9 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
               }}
             >
               <option value="">-- Nessun modello 3D base collegato --</option>
-              {certifiedBaseExercises.slice(0, 60).map((ex) => (
+              {certifiedBaseExercises.map((ex) => (
                 <option key={ex.id} value={ex.id}>
-                  {ex.name} ({ex.id})
+                  {ex.name}
                 </option>
               ))}
             </select>

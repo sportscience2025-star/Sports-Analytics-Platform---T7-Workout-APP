@@ -33,8 +33,22 @@ import {
   TEXT_SECONDARY_CONTRAST,
   extractSafeErrorMessage,
 } from '../../components/common/ui-state-utils';
+import { formatItalianDate } from './role-labels';
 
 export const DEFAULT_INJURY_STATUS: InjuryRecordStatus = 'rehab';
+
+const INJURY_STATUS_LABELS: Readonly<Record<InjuryRecordStatus, string>> = Object.freeze({
+  active: 'Acuto / Fermo',
+  rehab: 'Riabilitazione',
+  resolved: 'Risolto',
+});
+
+const RISK_LEVEL_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  low: 'Basso',
+  moderate: 'Moderato',
+  high: 'Elevato',
+  critical: 'Critico',
+});
 
 export interface InjuryRegisterTableProps {
   readonly athleteId: string;
@@ -161,8 +175,8 @@ export const InjuryRegisterTable: React.FC<InjuryRegisterTableProps> = ({
           }}
         >
           {triageLoading
-            ? 'Analisi Triage API...'
-            : 'Esegui Triage Carichi (POST /clinical/triage-impact)'}
+            ? 'Analisi carichi in corso...'
+            : 'Esegui Analisi Carichi Sicuri'}
         </button>
       </div>
 
@@ -180,7 +194,7 @@ export const InjuryRegisterTable: React.FC<InjuryRegisterTableProps> = ({
           }}
         >
           <div style={{ color: ACCENT_CYAN, fontWeight: 700 }}>
-            Esito Triage Server-Side: Livello {triageResult.riskProfile.level.toUpperCase()} (Score{' '}
+            Esito Analisi Clinica: Rischio {RISK_LEVEL_LABELS[triageResult.riskProfile.level] ?? triageResult.riskProfile.level} (Indice{' '}
             {triageResult.riskProfile.score})
           </div>
           <div style={{ color: TEXT_SECONDARY_CONTRAST }}>
@@ -220,7 +234,7 @@ export const InjuryRegisterTable: React.FC<InjuryRegisterTableProps> = ({
               injuries.map((injury) => (
                 <tr key={injury.id} style={{ borderBottom: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
                   <td style={{ padding: '0.5rem 0.55rem', whiteSpace: 'nowrap' }}>
-                    {injury.eventDateIso}
+                    {formatItalianDate(injury.eventDateIso)}
                   </td>
                   <td style={{ padding: '0.5rem 0.55rem' }}>
                     <div style={{ fontWeight: 600 }}>{injury.injuryType}</div>
@@ -231,7 +245,7 @@ export const InjuryRegisterTable: React.FC<InjuryRegisterTableProps> = ({
                     {injury.therapyPlan}
                   </td>
                   <td style={{ padding: '0.5rem 0.55rem', fontWeight: 700 }}>
-                    {injury.status.toUpperCase()}
+                    {INJURY_STATUS_LABELS[injury.status] ?? injury.status}
                   </td>
                 </tr>
               ))
@@ -317,9 +331,9 @@ export const InjuryRegisterTable: React.FC<InjuryRegisterTableProps> = ({
                 color: TEXT_PRIMARY_CONTRAST,
               }}
             >
-              <option value="active">Acuto / Fermo (ACTIVE)</option>
-              <option value="rehab">Riabilitazione (REHAB)</option>
-              <option value="resolved">Risolto (RESOLVED)</option>
+              <option value="active">Acuto / Fermo</option>
+              <option value="rehab">Riabilitazione</option>
+              <option value="resolved">Risolto</option>
             </select>
             <input
               type="text"
@@ -354,8 +368,8 @@ export const InjuryRegisterTable: React.FC<InjuryRegisterTableProps> = ({
             <input
               type="text"
               value={conditionId}
-              placeholder="ID Condizione (es. lower_back_pain)"
-              aria-label="ID condizione clinica"
+              placeholder="Condizione clinica (es. tendinopatia rotulea)"
+              aria-label="Condizione clinica associata"
               onChange={(event) => setConditionId(event.target.value)}
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,

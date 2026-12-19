@@ -86,7 +86,7 @@ const TRAINING_CATEGORY_RULES: readonly TrainingCategoryRule[] = Object.freeze([
     keywords: ['velocity', 'velocita', 'vbt', 'force-velocity', 'forza-velocita', 'encoder', 'mvt', 'pmax', 'barbell'],
   },
   {
-    category: 'Velocita & Sprint',
+    category: 'Velocità & Sprint',
     keywords: ['sprint', 'acceleration', 'accelerazione', 'plyometric', 'pliometr', 'agility', 'cod', 'change of direction'],
   },
   {

@@ -31,7 +31,7 @@ import {
 import { ROLE_DISPLAY_NAMES } from './RosterCensusImportTable';
 
 export const HERMETIC_EMR_SEGREGATION_NOTICE =
-  'Segregazione ermetica GDPR Art. 9: l accesso alla Cartella Clinica EMR e bloccato in modo non aggirabile per Head Coach, S&C, Match Analyst, Data Scientist, Admin e Giocatori.';
+  'Segregazione ermetica GDPR Art. 9: l’accesso alla Cartella Clinica è bloccato in modo non aggirabile per Head Coach, Preparatori, Match Analyst, Data Scientist, Amministratori e Giocatori.';
 
 export interface MultiStaffRbacMatrixProps {
   readonly matrix: readonly RbacRolePermissionRow[];
@@ -72,7 +72,7 @@ export const MultiStaffRbacMatrix: React.FC<MultiStaffRbacMatrixProps> = ({
 
   return (
     <section
-      aria-label="Matrice permessi RBAC multi-ruolo e segregazione EMR"
+      aria-label="Matrice permessi staff multi-ruolo e segregazione cartella clinica"
       style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
       <div
@@ -105,7 +105,7 @@ export const MultiStaffRbacMatrix: React.FC<MultiStaffRbacMatrixProps> = ({
             cursor: 'pointer',
           }}
         >
-          Ripristina Default RBAC
+          Ripristina Permessi Predefiniti
         </button>
       </div>
 
@@ -125,8 +125,8 @@ export const MultiStaffRbacMatrix: React.FC<MultiStaffRbacMatrixProps> = ({
               <th style={{ padding: '0.6rem' }}>EMR Clinico (Art. 9)</th>
               <th style={{ padding: '0.6rem' }}>Schede Carico</th>
               <th style={{ padding: '0.6rem' }}>Video Tattico</th>
-              <th style={{ padding: '0.6rem' }}>Ricerca Silo 3</th>
-              <th style={{ padding: '0.6rem' }}>Admin Bunker</th>
+              <th style={{ padding: '0.6rem' }}>Ricerca Scientifica</th>
+              <th style={{ padding: '0.6rem' }}>Amministrazione Club</th>
             </tr>
           </thead>
           <tbody>
@@ -136,7 +136,6 @@ export const MultiStaffRbacMatrix: React.FC<MultiStaffRbacMatrixProps> = ({
                 <tr key={row.role} style={{ borderBottom: `1px solid ${SURFACE_BORDER_SUBTLE}` }}>
                   <td style={{ padding: '0.55rem 0.6rem', fontWeight: 600 }}>
                     <div>{ROLE_DISPLAY_NAMES[row.role]}</div>
-                    <div style={{ fontSize: '0.7rem', color: TEXT_SECONDARY_CONTRAST }}>{row.role}</div>
                   </td>
 
                   <td style={{ padding: '0.55rem 0.6rem' }}>
@@ -199,7 +198,7 @@ export const MultiStaffRbacMatrix: React.FC<MultiStaffRbacMatrixProps> = ({
                   <td style={{ padding: '0.55rem 0.6rem' }}>
                     <input
                       type="checkbox"
-                      aria-label={`Ricerca Silo 3 per ${row.role}`}
+                      aria-label={`Ricerca scientifica per ${row.role}`}
                       checked={row.canExportResearchSilo3}
                       onChange={() => togglePermission(row.role, 'canExportResearchSilo3')}
                     />
@@ -208,7 +207,7 @@ export const MultiStaffRbacMatrix: React.FC<MultiStaffRbacMatrixProps> = ({
                   <td style={{ padding: '0.55rem 0.6rem' }}>
                     <input
                       type="checkbox"
-                      aria-label={`Admin Bunker per ${row.role}`}
+                      aria-label={`Amministrazione club per ${row.role}`}
                       checked={row.canManageClubAdmin}
                       onChange={() => togglePermission(row.role, 'canManageClubAdmin')}
                     />
@@ -274,7 +273,7 @@ export const MultiStaffRbacMatrix: React.FC<MultiStaffRbacMatrixProps> = ({
                 cursor: isSubmitting ? 'wait' : 'pointer',
               }}
             >
-              {isSubmitting ? 'Inizializzazione Bunker KMS...' : 'Provisiona Bunker Silo 2 KMS'}
+              {isSubmitting ? 'Attivazione area riservata club...' : 'Attiva area riservata club'}
             </button>
           )}
         </div>

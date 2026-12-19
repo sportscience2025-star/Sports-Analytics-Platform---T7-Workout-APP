@@ -273,10 +273,10 @@ function testSsrTier2Components(): void {
       )
     )
   );
-  assert.ok(liveHtml.includes('Videocamera Live AI 70%'));
-  assert.ok(liveHtml.includes('pro_analysis_sessions'));
+  assert.ok(liveHtml.includes('Fotocamera dal vivo e sensori T7'));
+  assert.ok(liveHtml.includes('Sessione privata separata dal catalogo esercizi'));
   assert.ok(liveHtml.includes('ios-ble-fallback-banner'));
-  assert.ok(liveHtml.includes('T7 Wearable BLE'));
+  assert.ok(liveHtml.includes('Sensori T7 e analisi soglie lattato'));
   assert.strictEqual(EMOJI_PATTERN.test(liveHtml), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(liveHtml), false);
 
@@ -296,7 +296,7 @@ function testSsrTier2Components(): void {
       )
     )
   );
-  assert.ok(panelHtml.includes('ECOSISTEMA PROPRIETARIO T7 ONLY'));
+  assert.ok(panelHtml.includes('Sensori proprietari T7'));
   assert.ok(panelHtml.includes('Web Bluetooth non supportato'));
 
   const modalHtml = renderToStaticMarkup(
@@ -345,8 +345,8 @@ function testSsrTier2Components(): void {
       )
     )
   );
-  assert.ok(analysisTier2Html.includes('Live Camera AI 70%'));
-  assert.ok(analysisTier2Html.includes('Goniometro 2D'));
+  assert.ok(analysisTier2Html.includes('Fotocamera dal vivo e sensori T7'));
+  assert.ok(analysisTier2Html.includes('Goniometro video'));
   assert.strictEqual(EMOJI_PATTERN.test(analysisTier2Html), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(analysisTier2Html), false);
 }

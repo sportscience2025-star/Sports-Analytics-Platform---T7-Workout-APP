@@ -8,3 +8,4 @@ export * from './RtpStatusTrafficLight';
 export * from './InjuryRegisterTable';
 export * from './AthleteMedicalRecordDrawer';
 export * from './RosterListView';
+export * from './role-labels';

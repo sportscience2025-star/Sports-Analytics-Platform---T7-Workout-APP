@@ -66,10 +66,10 @@ const ENTERPRISE_STEPS: readonly EnterpriseOnboardingStepId[] = Object.freeze([
 ]);
 
 const ENTERPRISE_STEP_LABELS: Readonly<Record<EnterpriseOnboardingStepId, string>> = Object.freeze({
-  kyb_saml: '1. KYB Societaria, Federazione SAML 2.0 & Hardware FIDO2/mTLS',
-  roster_census: '2. Censimento Organico RBAC & Consenso Silo 3 Research',
-  rbac_matrix: '3. Matrice Permessi Multi-Staff & Segregazione EMR (GDPR Art. 9)',
-  security_audit: '4. Stato Enclave Cloud KMS & Registro Audit WORM (Silo 2)',
+  kyb_saml: '1. Verifica Societaria, Accesso Unificato SAML 2.0 & Sicurezza FIDO2/mTLS',
+  roster_census: '2. Censimento Organico & Consenso Ricerca Scientifica',
+  rbac_matrix: '3. Matrice Permessi Multi-Staff & Segregazione Cartella Clinica (GDPR Art. 9)',
+  security_audit: '4. Stato Sicurezza Crittografica & Registro Audit Immutabile',
 });
 
 /** Riepilogo non sensibile salvabile in AthleteScopedStorage sotto `silo2_club_bunker` */
@@ -178,7 +178,7 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
       setKybResult(res.data);
       setCurrentStep('roster_census');
     } catch (error) {
-      setErrorMessage(extractSafeErrorMessage(error, 'Verifica KYB societaria fallita.'));
+      setErrorMessage(extractSafeErrorMessage(error, 'Verifica societaria non riuscita.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -221,7 +221,7 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
       onComplete?.(sanitized);
     } catch (error) {
       setErrorMessage(
-        extractSafeErrorMessage(error, 'Provisioning Bunker Silo 2 KMS non riuscito.')
+        extractSafeErrorMessage(error, 'Attivazione dell’area riservata club non riuscita.')
       );
     } finally {
       setIsSubmitting(false);
@@ -300,7 +300,7 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
                 marginBottom: '0.2rem',
               }}
             >
-              FLOW-1C | TIER 3 ENTERPRISE | SILO 2 CLUB BUNKER KMS
+              Configurazione Club & Staff (Piano Squadra / Club)
             </span>
             <h2 id={titleId} style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
               {ENTERPRISE_STEP_LABELS[currentStep]}
@@ -309,14 +309,14 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
               id={descriptionId}
               style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: TEXT_SECONDARY_CONTRAST }}
             >
-              Onboarding autonomo per club professionistici e centri ricerca: KYB REA/UBO,
-              federazione SAML/FIDO2/mTLS server-side, censimento CSV/XLSX e segregazione EMR.
+              Configurazione autonoma per club professionistici e centri ricerca: verifica societaria,
+              accesso federato con chiave di sicurezza, censimento CSV/XLSX e protezione cartella clinica.
             </p>
           </div>
 
           <button
             type="button"
-            aria-label="Chiudi Onboarding Enterprise Bunker"
+            aria-label="Chiudi configurazione club"
             onClick={onClose}
             onFocus={(event) => {
               if (isKeyboardFocusTarget(event.currentTarget)) {
@@ -352,12 +352,12 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
               marginBottom: '0.35rem',
             }}
           >
-            <span>Avanzamento Configurazione Bunker Silo 2</span>
+            <span>Avanzamento Configurazione Area Riservata Club</span>
             <span>{progressPercent}%</span>
           </div>
           <div
             role="progressbar"
-            aria-label="Avanzamento wizard Enterprise Bunker"
+            aria-label="Avanzamento configurazione club"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progressPercent}
@@ -384,7 +384,7 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
         {/* STEP 1: KYB & SAML/FIDO2/mTLS */}
         {currentStep === 'kyb_saml' && (
           <section
-            aria-label="Verifica KYB societaria e configurazione SAML/KMS"
+            aria-label="Verifica societaria e configurazione sicurezza club"
             style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
           >
             <div
@@ -481,7 +481,11 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
                 >
                   {SAML_PROVIDERS.map((provider) => (
                     <option key={provider} value={provider}>
-                      {provider}
+                      {provider === 'MICROSOFT_ENTRA_ID'
+                        ? 'Microsoft Entra ID (Azure AD)'
+                        : provider === 'CUSTOM_SAML2'
+                        ? 'Provider SAML 2.0 Personalizzato'
+                        : 'Okta Enterprise SSO'}
                     </option>
                   ))}
                 </select>
@@ -506,21 +510,23 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.8rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minHeight: `${MIN_TOUCH_TARGET_PX}px`, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={requireFido2}
                   onChange={(event) => setRequireFido2(event.target.checked)}
+                  style={{ width: '18px', height: '18px', flexShrink: 0, cursor: 'pointer' }}
                 />
-                <span>Richiedi WebAuthn / FIDO2 Hardware Key (server-side)</span>
+                <span>Richiedi chiave di sicurezza hardware</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minHeight: `${MIN_TOUCH_TARGET_PX}px`, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={requireMtls}
                   onChange={(event) => setRequireMtls(event.target.checked)}
+                  style={{ width: '18px', height: '18px', flexShrink: 0, cursor: 'pointer' }}
                 />
-                <span>Richiedi Certificato Client X.509 mTLS (Gateway Envoy)</span>
+                <span>Richiedi certificato digitale del dispositivo</span>
               </label>
             </div>
 
@@ -558,7 +564,7 @@ export const EnterpriseOnboardingModal: React.FC<EnterpriseOnboardingModalProps>
                   cursor: isSubmitting ? 'wait' : 'pointer',
                 }}
               >
-                {isSubmitting ? 'Verifica KYB & KMS...' : 'Verifica KYB & Procedi a Censimento'}
+                {isSubmitting ? 'Verifica in corso...' : 'Verifica dati e procedi al censimento'}
               </button>
             </div>
           </section>

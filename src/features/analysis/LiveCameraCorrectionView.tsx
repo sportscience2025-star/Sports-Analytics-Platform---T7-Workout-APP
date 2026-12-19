@@ -16,8 +16,6 @@ import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import { ApiGatewayError } from '../../services/api/contracts';
 import {
-  AI_INFERENCE_TIER_PRO_70,
-  PRO_ANALYSIS_STORAGE_DESTINATION,
   proAnalysisClient,
   type PoseLandmark2D,
   type ProLiveSessionResponse,
@@ -65,11 +63,11 @@ const BASELINE_POSE_LANDMARKS: readonly PoseLandmark2D[] = Object.freeze([
   { id: 'ankle_l', x: 0.56, y: 0.87, confidence: 0.93 },
 ]);
 
-const EXERCISE_OPTIONS: readonly string[] = Object.freeze([
-  'FORWARD_LUNGE',
-  'BACK_SQUAT',
-  'SINGLE_LEG_SQUAT',
-  'TREADMILL_GAIT',
+const EXERCISE_OPTIONS: readonly { readonly value: string; readonly label: string }[] = Object.freeze([
+  { value: 'FORWARD_LUNGE', label: 'Affondo frontale' },
+  { value: 'BACK_SQUAT', label: 'Back Squat' },
+  { value: 'SINGLE_LEG_SQUAT', label: 'Squat monopodalico' },
+  { value: 'TREADMILL_GAIT', label: 'Camminata / corsa su tapis roulant' },
 ]);
 
 /**
@@ -194,8 +192,10 @@ export function LiveCameraCorrectionView(): React.ReactElement {
   const workerUrlRef = useRef<string | null>(null);
   const tickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const tickCountRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(true);
+  const cameraRequestIdRef = useRef<number>(0);
 
-  const [exerciseName, setExerciseName] = useState<string>(EXERCISE_OPTIONS[0]);
+  const [exerciseName, setExerciseName] = useState<string>(EXERCISE_OPTIONS[0].value);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraMode, setCameraMode] = useState<'idle' | 'webrtc' | 'worker_sim'>('idle');
   const [activeFps, setActiveFps] = useState<number>(IDEAL_CAMERA_FPS_HIGH);
@@ -212,6 +212,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
   });
 
   const stopLivePipeline = useCallback((): void => {
+    cameraRequestIdRef.current += 1;
     if (tickTimerRef.current !== null) {
       clearInterval(tickTimerRef.current);
       tickTimerRef.current = null;
@@ -237,7 +238,9 @@ export function LiveCameraCorrectionView(): React.ReactElement {
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       stopLivePipeline();
     };
   }, [stopLivePipeline]);
@@ -322,7 +325,16 @@ export function LiveCameraCorrectionView(): React.ReactElement {
         ) {
           void createImageBitmap(videoRef.current)
             .then((bitmap) => {
-              workerRef.current?.postMessage({ type: 'POSE_FRAME', tick, bitmap }, [bitmap]);
+              const activeWorker = workerRef.current;
+              if (!activeWorker) {
+                bitmap.close();
+                return;
+              }
+              try {
+                activeWorker.postMessage({ type: 'POSE_FRAME', tick, bitmap }, [bitmap]);
+              } catch {
+                bitmap.close();
+              }
             })
             .catch(() => {
               workerRef.current?.postMessage({ type: 'POSE_FRAME', tick });
@@ -346,15 +358,22 @@ export function LiveCameraCorrectionView(): React.ReactElement {
    */
   const handleStartLiveCamera = async (): Promise<void> => {
     stopLivePipeline();
+    const requestId = cameraRequestIdRef.current;
     setCameraError(null);
     setSaveError(null);
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setCameraError(
-        'Fotocamera WebRTC non disponibile in questo ambiente: puoi avviare la simulazione Pose Worker on-device.'
+        'Fotocamera dal vivo non disponibile in questo browser: puoi avviare l\'anteprima simulata del movimento.'
       );
       return;
     }
+
+    const stopStreamTracks = (target: MediaStream): void => {
+      for (const track of target.getTracks()) {
+        track.stop();
+      }
+    };
 
     let stream: MediaStream | null = null;
     let resolvedFps = IDEAL_CAMERA_FPS_HIGH;
@@ -370,13 +389,21 @@ export function LiveCameraCorrectionView(): React.ReactElement {
           buildLiveCameraConstraints(facingMode, IDEAL_CAMERA_FPS_FALLBACK)
         );
       } catch (fallbackErr: unknown) {
+        if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+          return;
+        }
         setCameraError(
           fallbackErr instanceof Error
-            ? `Accesso fotocamera negato o non disponibile: ${fallbackErr.message}`
-            : 'Accesso fotocamera non disponibile.'
+            ? `Accesso alla fotocamera negato o non disponibile: ${fallbackErr.message}`
+            : 'Accesso alla fotocamera non disponibile.'
         );
         return;
       }
+    }
+
+    if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+      stopStreamTracks(stream);
+      return;
     }
 
     mediaStreamRef.current = stream;
@@ -386,9 +413,18 @@ export function LiveCameraCorrectionView(): React.ReactElement {
       try {
         await videoRef.current.play();
       } catch {
-        // Ignora blocchi autoplay su mobile se playsInline e gestito dal browser
+        // Ignora blocchi autoplay su mobile se playsInline è gestito dal browser
       }
     }
+
+    if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+      stopStreamTracks(stream);
+      if (mediaStreamRef.current === stream) {
+        mediaStreamRef.current = null;
+      }
+      return;
+    }
+
     setCameraMode('webrtc');
     startPoseWorkerLoop(true);
   };
@@ -434,7 +470,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
       if (err instanceof ApiGatewayError) {
         setSaveError(err.message);
       } else {
-        setSaveError('Errore durante la valutazione AI 70% o il salvataggio in Data Analisi.');
+        setSaveError('Errore durante la valutazione assistita o il salvataggio in Data Analysis.');
       }
     } finally {
       setIsEvaluatingAi(false);
@@ -445,7 +481,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* Sezione 1: Live Camera AI 70% + Overlay Scheletrico + Salvataggio Silo 1 Pro */}
       <section
-        aria-label="Live Camera AI 70% e Correzioni Real-Time"
+        aria-label="Fotocamera dal vivo e sensori T7"
         style={{
           backgroundColor: '#111827',
           border: '1px solid #1f293d',
@@ -472,7 +508,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                   color: '#38bdf8',
                 }}
               >
-                {AI_INFERENCE_TIER_PRO_70} · LIVE CAMERA
+                Fotocamera dal vivo
               </span>
               <span
                 style={{
@@ -484,21 +520,22 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                   color: '#34d399',
                 }}
               >
-                Solo pro_analysis_sessions (Isolato dal Catalogo)
+                Sessione privata separata dal catalogo esercizi
               </span>
             </div>
             <h3 style={{ margin: '0.3rem 0 0', fontSize: '1.15rem', color: '#f8fafc' }}>
-              Videocamera Live AI 70% &amp; Skeleton Pose Overlay
+              Fotocamera dal vivo e sensori T7
             </h3>
           </div>
 
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <select
-              aria-label="Esercizio live camera"
+              aria-label="Esercizio da analizzare con la fotocamera"
               value={exerciseName}
               onChange={(e) => setExerciseName(e.target.value)}
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                boxSizing: 'border-box',
                 padding: '0 0.75rem',
                 borderRadius: '0.55rem',
                 border: '1px solid #334155',
@@ -509,8 +546,8 @@ export function LiveCameraCorrectionView(): React.ReactElement {
               }}
             >
               {EXERCISE_OPTIONS.map((ex) => (
-                <option key={ex} value={ex}>
-                  {ex}
+                <option key={ex.value} value={ex.value}>
+                  {ex.label}
                 </option>
               ))}
             </select>
@@ -520,6 +557,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
               onClick={() => setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))}
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                boxSizing: 'border-box',
                 padding: '0 0.85rem',
                 borderRadius: '0.55rem',
                 border: '1px solid #334155',
@@ -595,11 +633,11 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                   }}
                 >
                   <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
-                    WORKER POSE ON-DEVICE · ZERO STREAMING RAW
+                    Elaborazione locale · Nessun video inviato all&apos;esterno
                   </span>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#94a3b8', maxWidth: '380px' }}>
-                    Avvia la fotocamera live (1080p ideal, 30/60fps) o la simulazione Pose Worker per
-                    estrarre i landmark 2D in locale e inviare al server AI 70% i soli payload JSON (~2 KB).
+                    Avvia la fotocamera dal vivo oppure prova l&apos;anteprima simulata del movimento per
+                    rilevare i punti articolari principali e ricevere suggerimenti tecnici immediati.
                   </p>
                 </div>
               ) : (
@@ -621,12 +659,14 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                       padding: '4px 9px',
                       borderRadius: '999px',
                       backgroundColor: 'rgba(11, 14, 20, 0.85)',
-                      color: '#34d399',
+                      color: cameraMode === 'worker_sim' ? '#fbbf24' : '#34d399',
                       fontSize: '0.72rem',
                       fontWeight: 700,
                     }}
                   >
-                    Modello AI T7 (70%) attivo
+                    {cameraMode === 'worker_sim'
+                      ? 'Anteprima simulata attiva (senza fotocamera reale)'
+                      : 'Rilevamento movimento dal vivo attivo'}
                   </span>
                   <span
                     style={{
@@ -639,13 +679,29 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {`${activeFps} FPS ideal · ${landmarks.length} landmark`}
+                    {`${activeFps} FPS · ${landmarks.length} punti`}
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Controlli Avvio Camera / Stop / Salva in Data Analisi */}
+            {cameraMode === 'worker_sim' ? (
+              <div
+                role="status"
+                style={{
+                  backgroundColor: 'rgba(251, 191, 36, 0.12)',
+                  border: '1px solid rgba(251, 191, 36, 0.4)',
+                  borderRadius: '0.6rem',
+                  padding: '0.65rem 0.85rem',
+                  fontSize: '0.78rem',
+                  color: '#fde68a',
+                }}
+              >
+                Stai visualizzando una simulazione dimostrativa del movimento, non una ripresa reale da fotocamera.
+              </div>
+            ) : null}
+
+            {/* Controlli Avvio Camera / Stop / Salva in Data Analysis */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
               {cameraMode === 'idle' ? (
                 <>
@@ -656,6 +712,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                     }}
                     style={{
                       minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      boxSizing: 'border-box',
                       padding: '0 1rem',
                       borderRadius: '0.55rem',
                       border: 'none',
@@ -666,13 +723,14 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                       cursor: 'pointer',
                     }}
                   >
-                    Avvia Live Camera (1080p)
+                    Avvia fotocamera dal vivo
                   </button>
                   <button
                     type="button"
                     onClick={handleStartSimulatedPoseWorker}
                     style={{
                       minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      boxSizing: 'border-box',
                       padding: '0 0.95rem',
                       borderRadius: '0.55rem',
                       border: '1px solid #334155',
@@ -683,7 +741,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                       cursor: 'pointer',
                     }}
                   >
-                    Avvia Pose Worker Demo
+                    Avvia anteprima simulata
                   </button>
                 </>
               ) : (
@@ -692,6 +750,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                   onClick={stopLivePipeline}
                   style={{
                     minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    boxSizing: 'border-box',
                     padding: '0 1rem',
                     borderRadius: '0.55rem',
                     border: '1px solid rgba(244, 63, 94, 0.4)',
@@ -702,7 +761,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                     cursor: 'pointer',
                   }}
                 >
-                  Ferma Acquisizione Live
+                  Ferma ripresa
                 </button>
               )}
 
@@ -714,6 +773,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                 }}
                 style={{
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0 1rem',
                   borderRadius: '0.55rem',
                   border: 'none',
@@ -724,7 +784,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                   cursor: isEvaluatingAi ? 'wait' : 'pointer',
                 }}
               >
-                {isEvaluatingAi ? 'Valutazione AI 70%...' : 'Analizza AI 70% & Salva in Data Analisi'}
+                {isEvaluatingAi ? 'Valutazione in corso...' : 'Analizza e salva in Data Analysis'}
               </button>
             </div>
 
@@ -757,12 +817,12 @@ export function LiveCameraCorrectionView(): React.ReactElement {
               gap: '0.85rem',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
               <strong style={{ fontSize: '0.92rem', color: '#f8fafc' }}>
-                Feedback Biomeccanico AI 70%
+                Feedback Biomeccanico
               </strong>
               <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                {aiEvaluation ? aiEvaluation.storageDestination : PRO_ANALYSIS_STORAGE_DESTINATION}
+                Archivio privato Data Analysis
               </span>
             </div>
 
@@ -822,8 +882,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
                     color: '#6ee7b7',
                   }}
                 >
-                  Sessione salvata in <strong>pro_analysis_sessions</strong> ({aiEvaluation.analysisSessionId}).
-                  Sincronizzazione Catalogo: <strong>DISABILITATA</strong>.
+                  Sessione salvata in <strong>Data Analysis</strong>. Non pubblicata nel catalogo esercizi.
                 </div>
 
                 {aiEvaluation.realtimeCorrections.map((cue, idx) => (
@@ -872,8 +931,7 @@ export function LiveCameraCorrectionView(): React.ReactElement {
               </div>
             ) : (
               <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.45 }}>
-                Avvia la Live Camera o la demo Pose Worker e premi &quot;Analizza AI 70% &amp; Salva in
-                Data Analisi&quot; per ottenere gli angoli specifici e sbloccare la condivisione 1:1.
+                Avvia la fotocamera dal vivo o l&apos;anteprima simulata e premi &quot;Analizza e salva in Data Analysis&quot; per ottenere gli angoli articolari e sbloccare la condivisione 1:1.
               </p>
             )}
 

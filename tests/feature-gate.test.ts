@@ -135,14 +135,14 @@ function renderGate(
 const ragTier1Html = renderGate('tier1', 'athlete', { moduleId: 'rag' });
 assert.strictEqual(ragTier1Html.includes('protected-payload'), false);
 assert.ok(ragTier1Html.includes(FEATURE_GATE_CLASS_NAME));
-assert.ok(ragTier1Html.includes('RICHIEDE TIER 3'));
+assert.ok(ragTier1Html.includes('RICHIEDE Piano Club • SQUADRA E STAFF'));
 assert.ok(ragTier1Html.includes(`min-height:${FEATURE_GATE_BUTTON_MIN_HEIGHT_PX}px`));
-assert.ok(ragTier1Html.includes('Sblocca con TIER 3'));
+assert.ok(ragTier1Html.includes('Sblocca con Piano Club'));
 
 // 3b. Modulo 'rag' bloccato anche in Tier 2 -> non deve esporre RagView
 const ragTier2Html = renderGate('tier2', 'head_coach', { moduleId: 'rag', requiredTier: 'tier3' });
 assert.strictEqual(ragTier2Html.includes('protected-payload'), false);
-assert.ok(ragTier2Html.includes('RICHIEDE TIER 3'));
+assert.ok(ragTier2Html.includes('RICHIEDE Piano Club • SQUADRA E STAFF'));
 
 // 3c. Modulo 'rag' autorizzato in Tier 3 -> renderizza children
 const ragTier3Html = renderGate('tier3', 'head_coach', { moduleId: 'rag', requiredTier: 'tier3' });
@@ -185,10 +185,10 @@ const customFallbackHtml = renderGate('tier1', 'athlete', {
 assert.ok(customFallbackHtml.includes('custom-lock'));
 assert.strictEqual(customFallbackHtml.includes(FEATURE_GATE_CLASS_NAME), false);
 
-// 3h. Modalita produzione (simulatorEnabled: false) mostra CTA "Scopri TIER 3"
+// 3h. Modalita produzione (simulatorEnabled: false) mostra CTA "Scopri Piano Club"
 const prodGateHtml = renderGate('tier1', 'athlete', { moduleId: 'rag' }, false);
-assert.ok(prodGateHtml.includes('Scopri TIER 3'));
-assert.strictEqual(prodGateHtml.includes('Sblocca con TIER 3'), false);
+assert.ok(prodGateHtml.includes('Scopri Piano Club • Squadra e Staff'));
+assert.strictEqual(prodGateHtml.includes('Sblocca con Piano Club'), false);
 
 // -------------------------------------------------------------
 // 4. Verifica Zero Emoji (Regola 01)

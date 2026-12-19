@@ -359,7 +359,7 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(contractHtml.includes('50'));
-  assert.ok(contractHtml.includes(SILO1_PRO));
+  assert.ok(contractHtml.includes('area professionale riservata'));
 
   const modalHtml = renderToStaticMarkup(
     React.createElement(ProOnboardingModal, {
@@ -369,8 +369,8 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(modalHtml.includes('role="dialog"'));
-  assert.ok(modalHtml.includes('FLOW-1B'));
-  assert.ok(modalHtml.includes('SILO 1 PRO'));
+  assert.ok(modalHtml.includes('Configurazione Studio Professionale (Piano Professionisti)'));
+  assert.ok(modalHtml.includes('Avanzamento Onboarding Pro'));
 
   console.log('pro-onboarding.test.ts: ALL ASSERTIONS PASSED');
 }

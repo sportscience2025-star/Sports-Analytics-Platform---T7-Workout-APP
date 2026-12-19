@@ -98,7 +98,7 @@ export const WhyAndFixSection: React.FC<WhyAndFixSectionProps> = ({ exercise }) 
               letterSpacing: '0.04em',
             }}
           >
-            Criteri Oggettivi di Validita
+            Criteri Oggettivi di Validità
           </h3>
           <ul style={{ margin: 0, paddingLeft: '1.25rem', color: '#d1fae5', fontSize: '0.875rem' }}>
             {criteria.map((crit, idx) => (
@@ -166,7 +166,7 @@ export const WhyAndFixSection: React.FC<WhyAndFixSectionProps> = ({ exercise }) 
                 <span>Errore Comune: {err.error}</span>
               </div>
               <div style={{ fontSize: '0.84rem', color: '#cbd5e1', lineHeight: 1.45 }}>
-                <strong style={{ color: '#fca5a5' }}>Perche Accade (Why):</strong> {err.why}
+                <strong style={{ color: '#fca5a5' }}>Perché Accade (Why):</strong> {err.why}
               </div>
               <div style={{ fontSize: '0.84rem', color: '#bbf7d0', lineHeight: 1.45 }}>
                 <strong style={{ color: '#4ade80' }}>Correzione Tecnica (Fix):</strong> {err.fix}

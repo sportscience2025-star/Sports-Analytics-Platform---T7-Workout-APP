@@ -33,7 +33,7 @@ export const ActiveDocumentsList: React.FC<ActiveDocumentsListProps> = ({
         </span>
         <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
-          IndexedDB Attivo
+          Archivio locale attivo
         </span>
       </div>
 
@@ -50,7 +50,7 @@ export const ActiveDocumentsList: React.FC<ActiveDocumentsListProps> = ({
             lineHeight: 1.5,
           }}
         >
-          Nessun documento caricato in memoria locale. Trascina un file per avviare l&apos;indicizzazione vettoriale.
+          Nessun documento caricato. Trascina o seleziona un file per renderlo disponibile all&apos;Assistente AI.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '340px', overflowY: 'auto' }}>
@@ -109,9 +109,7 @@ export const ActiveDocumentsList: React.FC<ActiveDocumentsListProps> = ({
                     <div style={{ fontSize: '0.725rem', color: '#94a3b8', display: 'flex', gap: '0.4rem', marginTop: '0.15rem' }}>
                       <span>{kbSize} KB</span>
                       <span>•</span>
-                      <span>~{doc.tokenCount} token</span>
-                      <span>•</span>
-                      <span>{doc.chunksCount} chunk</span>
+                      <span>Caricato il {doc.uploadedAt}</span>
                     </div>
                   </div>
                 </div>
@@ -119,11 +117,14 @@ export const ActiveDocumentsList: React.FC<ActiveDocumentsListProps> = ({
                 <button
                   type="button"
                   onClick={() => onDeleteDocument(doc.id)}
+                  aria-label={`Elimina documento ${doc.name}`}
                   title="Elimina documento"
                   style={{
                     background: 'transparent',
                     border: 'none',
                     color: '#f87171',
+                    minWidth: '44px',
+                    minHeight: '44px',
                     padding: '0.35rem',
                     borderRadius: '0.25rem',
                     cursor: 'pointer',

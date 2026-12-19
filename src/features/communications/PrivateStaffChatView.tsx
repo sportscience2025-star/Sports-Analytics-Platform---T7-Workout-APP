@@ -10,7 +10,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { TIER_LEVEL_PRO } from '../../types/tier';
+import { TIER_LEVEL_PRO, type UserRole } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
 import { useOptionalAuth } from '../../hooks/useAuth';
 import { FeatureGate } from '../../components/common/FeatureGate';
@@ -36,9 +36,11 @@ import {
 } from '../../components/common/ui-state-utils';
 import { useCommunications } from './useCommunications';
 import { InboxApprovalsPanel } from './InboxApprovalsPanel';
+import { formatItalianDateTime, formatUserRoleLabel } from '../roster/role-labels';
 
 export const COMMUNICATIONS_MAX_WIDTH_PX = 1280;
 export const COMMUNICATIONS_PADDING_CSS = '1.25rem';
+const COMMUNICATIONS_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
 
 export interface PrivateStaffChatViewProps {
   /** Override stato 4-stati UI per test deterministici. */
@@ -64,7 +66,7 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
   const auth = useOptionalAuth();
 
   const accountId = auth?.claims?.sub ?? `acc_${role}_local`;
-  const accountLabel = auth?.claims?.displayName ?? `Operatore (${role})`;
+  const accountLabel = auth?.claims?.displayName ?? `Operatore (${formatUserRoleLabel(role)})`;
   const clubId = auth?.claims?.tenantId;
 
   const comm = useCommunications({
@@ -88,8 +90,8 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
   const channelTypeSummary = useMemo(
     () =>
       tier === TIER_LEVEL_PRO
-        ? 'Tier 2 Pro: consentita esclusivamente messaggistica 1:1 (canali di gruppo disabilitati)'
-        : 'Tier 3 Bunker: canali 1:1 + Sala Staff Tecnico-Sanitaria attivi su Silo 2 KMS',
+        ? 'Piano Pro: messaggistica privata diretta 1:1 tra staff e atleta'
+        : 'Piano Elite Club: canali diretti 1:1 e sala privata staff tecnico-sanitario',
     [tier]
   );
 
@@ -100,12 +102,18 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
     }
   };
 
+  const handleComposerSubmit = (event: React.FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    void handleSend();
+  };
+
   return (
     <FeatureGate
       moduleId="inbox"
       requiredTier="tier2"
-      title="Centro Notifiche, Approvazioni & Chat Privata (Tier 2 / Tier 3)"
-      description="Canali cifrati TLS + KMS + Audit WORM isolati dai feed social e approvazioni Human-in-the-Loop."
+      blockedRoles={COMMUNICATIONS_BLOCKED_ROLES}
+      title="Chat e notifiche"
+      description="Canali privati cifrati separati dai feed social e richieste di approvazione a doppia firma."
     >
       <div
         style={{
@@ -135,10 +143,10 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
         >
           <div>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT_CYAN }}>
-              CANALE PRIVATO CIFRATO (TLS + KMS + WORM) | ISOLATO DA FEED SOCIAL
+              CANALE PRIVATO CIFRATO | ISOLATO DAI FEED SOCIAL
             </span>
             <h1 style={{ margin: '0.2rem 0 0', fontSize: '1.25rem', color: TEXT_PRIMARY_CONTRAST }}>
-              Comunicazioni Protette & Approvazioni Staff
+              Chat e notifiche
             </h1>
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: TEXT_SECONDARY_CONTRAST }}>
               {channelTypeSummary}
@@ -190,7 +198,7 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
               fontSize: '0.82rem',
             }}
           >
-            Modalita iOS non standalone rilevata: aggiornamento notifiche e chat gestito tramite
+            Modalità iOS non standalone rilevata: aggiornamento notifiche e chat gestito tramite
             polling sicuro in-app ogni 15 secondi.
           </div>
         )}
@@ -250,8 +258,8 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
                   >
                     <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>{channel.title}</span>
                     <span style={{ fontSize: '0.72rem', color: TEXT_SECONDARY_CONTRAST }}>
-                      {channel.type === 'staff_group' ? 'GRUPPO STAFF TIER 3' : 'DIRETTO 1:1'} |{' '}
-                      {channel.encryptionBadge}
+                      {channel.type === 'staff_group' ? 'GRUPPO STAFF' : 'DIRETTO 1:1'} |{' '}
+                      Canale protetto
                     </span>
                   </button>
                 );
@@ -282,8 +290,7 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
                     {comm.activeChannel.title}
                   </div>
                   <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>
-                    Partecipanti: {comm.activeChannel.participantLabels.join(', ')} | Partizione:{' '}
-                    {comm.activeChannel.siloPartition}
+                    Partecipanti: {comm.activeChannel.participantLabels.join(', ')}
                   </div>
                 </div>
               )}
@@ -302,18 +309,15 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
                       gap: '0.25rem',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.74rem' }}>
                       <strong style={{ color: ACCENT_CYAN }}>
-                        {msg.senderLabel} ({msg.senderRole})
+                        {msg.senderLabel} ({formatUserRoleLabel(msg.senderRole)})
                       </strong>
                       <span style={{ color: TEXT_MUTED_SAFE }}>
-                        {msg.queuedOffline ? 'IN CODA OFFLINE (SyncQueue)' : msg.sentAtUtc}
+                        {msg.queuedOffline ? 'In coda offline (sincronizzazione automatica)' : formatItalianDateTime(msg.sentAtUtc)}
                       </span>
                     </div>
                     <div style={{ fontSize: '0.85rem', color: TEXT_PRIMARY_CONTRAST }}>{msg.body}</div>
-                    <div style={{ fontSize: '0.68rem', color: TEXT_MUTED_SAFE, fontFamily: 'monospace' }}>
-                      WORM SHA-256: {msg.wormAuditSealSha256.slice(0, 16)}...
-                    </div>
                   </div>
                 ))}
               </div>
@@ -334,11 +338,14 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
                 </div>
               )}
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+              <form
+                onSubmit={handleComposerSubmit}
+                style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}
+              >
                 <input
                   type="text"
                   value={composerBody}
-                  placeholder="Scrivi un messaggio cifrato (TLS + KMS + WORM)..."
+                  placeholder="Scrivi un messaggio cifrato..."
                   aria-label="Testo messaggio privato"
                   onChange={(event) => setComposerBody(event.target.value)}
                   style={{
@@ -352,11 +359,8 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
                   }}
                 />
                 <button
-                  type="button"
+                  type="submit"
                   disabled={comm.isSubmitting || composerBody.trim().length === 0}
-                  onClick={() => {
-                    void handleSend();
-                  }}
                   style={{
                     minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                     padding: '0 1.15rem',
@@ -365,12 +369,12 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
                     backgroundColor: ACCENT_INDIGO,
                     color: TEXT_PRIMARY_CONTRAST,
                     fontWeight: 700,
-                    cursor: comm.isSubmitting ? 'wait' : 'pointer',
+                    cursor: comm.isSubmitting || composerBody.trim().length === 0 ? 'not-allowed' : 'pointer',
                   }}
                 >
                   {comm.isSubmitting ? 'Invio...' : 'Invia Messaggio Cifrato'}
                 </button>
-              </div>
+              </form>
             </section>
           </div>
         </ViewStateContainer>

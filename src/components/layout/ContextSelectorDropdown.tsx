@@ -37,7 +37,7 @@ export const SELECTED_BORDER_WIDTH_PX = 3;
 
 export const POPOVER_GLASS_BG = 'rgba(15, 23, 42, 0.98)';
 export const SINGLE_ATHLETE_LOCK_TOOLTIP =
-  'Gestione multi-atleta e squadre disponibile dal piano Tier 2 Pro Coach';
+  'Gestione multi-atleta e squadre disponibile dal Piano Professionista';
 export const TRIGGER_BG_CLOSED = 'rgba(15, 23, 42, 0.75)';
 export const TRIGGER_BG_OPEN = 'rgba(30, 41, 59, 0.9)';
 export const SEARCH_INPUT_BG = 'rgba(30, 41, 59, 0.6)';
@@ -448,7 +448,7 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
         title={isSingleAthleteLocked ? SINGLE_ATHLETE_LOCK_TOOLTIP : undefined}
         aria-label={
           isSingleAthleteLocked
-            ? 'Profilo atleta singolo bloccato nel piano Tier 1'
+            ? 'Profilo atleta singolo nel Piano Base'
             : 'Selettore globale contesto atleta o squadra'
         }
         style={{
@@ -596,7 +596,7 @@ export const ContextSelectorDropdown: React.FC<ContextSelectorDropdownProps> = (
           {hasTeams && (
             <div
               role="tablist"
-              aria-label="Modalita contesto"
+              aria-label="Modalità contesto"
               style={{
                 display: 'flex',
                 borderBottom: '1px solid rgba(255, 255, 255, 0.08)',

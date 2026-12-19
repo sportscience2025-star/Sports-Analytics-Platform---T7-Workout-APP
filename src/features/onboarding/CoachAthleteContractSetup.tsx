@@ -22,7 +22,7 @@ import {
   TEXT_SECONDARY_CONTRAST,
 } from '../../components/common/ui-state-utils';
 
-export const CONTRACT_CAP_BADGE_TEXT = `Tetto massimo contrattuale Tier 2 Pro: ${MAX_ATHLETES_TIER2} atleti gestiti (${SILO1_PRO})`;
+export const CONTRACT_CAP_BADGE_TEXT = `Limite massimo del Piano Professionisti: ${MAX_ATHLETES_TIER2} atleti gestiti`;
 
 export interface CoachAthleteContractSetupProps {
   readonly studioDisplayName: string;
@@ -82,7 +82,7 @@ export const CoachAthleteContractSetup: React.FC<CoachAthleteContractSetupProps>
 
   return (
     <section
-      aria-label="Contrattualistica digitale Coach-Atleta Tier 2"
+      aria-label="Contrattualistica digitale Coach-Atleta Piano Professionisti"
       style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
       <div
@@ -195,8 +195,8 @@ export const CoachAthleteContractSetup: React.FC<CoachAthleteContractSetupProps>
             fontSize: '0.85rem',
           }}
         >
-          Il piano Tier 2 Pro consente al massimo {MAX_ATHLETES_TIER2} atleti gestiti. Per roster
-          superiori e necessario il profilo Enterprise Tier 3 Club Bunker.
+          Il piano Professionisti consente al massimo {MAX_ATHLETES_TIER2} atleti gestiti. Per gruppi
+          superiori è necessario il piano Squadra / Club.
         </div>
       )}
 
@@ -221,7 +221,7 @@ export const CoachAthleteContractSetup: React.FC<CoachAthleteContractSetupProps>
             onChange={(event) => onClinicalDisclaimerChange(event.target.checked)}
           />
           <span>
-            Confermo il perimetro operativo legale ai sensi dell Art. 348 c.p. (atti sanitari
+            Confermo il perimetro operativo legale ai sensi dell'Art. 348 c.p. (atti sanitari
             riservati ai soli iscritti ad Albi FNOMCEO, FNOFI, TSRM-PSTRP, FNOB; escluso ORCID).
           </span>
         </label>
@@ -246,7 +246,7 @@ export const CoachAthleteContractSetup: React.FC<CoachAthleteContractSetupProps>
             onChange={(event) => onGdprNoticeChange(event.target.checked)}
           />
           <span>
-            Accetto la nomina a Responsabile del Trattamento su partizione isolata {SILO1_PRO}.
+            Accetto la nomina a Responsabile del Trattamento nell'area professionale riservata.
           </span>
         </label>
 
@@ -326,7 +326,7 @@ export const CoachAthleteContractSetup: React.FC<CoachAthleteContractSetupProps>
             cursor: canSubmit ? 'pointer' : 'not-allowed',
           }}
         >
-          {isSubmitting ? 'Attivazione Silo 1 Pro...' : 'Attiva Studio Pro (Silo 1 Pro)'}
+          {isSubmitting ? 'Attivazione area professionale...' : 'Attiva Studio Professionale'}
         </button>
       </div>
     </section>

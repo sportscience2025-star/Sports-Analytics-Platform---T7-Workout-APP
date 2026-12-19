@@ -212,7 +212,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
           setErrorMessage(
             isApiGatewayError(err)
               ? err.message
-              : 'Impossibile caricare il documento telestrator da Silo 2.'
+              : 'Impossibile caricare il documento delle annotazioni video.'
           );
         }
       });
@@ -383,12 +383,12 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
       });
       setStatusMessage(
         response.data.queuedOffline
-          ? `Documento telestrator accodato offline su SyncQueue Silo 2 (tx ${response.data.queueTransactionId ?? 'n/d'}).`
-          : `Documento telestrator salvato su ${dataSilo} (${response.data.document.annotations.length} annotazioni, separateFromVideoFrames: true).`
+          ? 'Annotazioni video accodate offline per la sincronizzazione automatica.'
+          : `Annotazioni video salvate (${response.data.document.annotations.length} annotazioni non distruttive).`
       );
     } catch (err: unknown) {
       setErrorMessage(
-        isApiGatewayError(err) ? err.message : 'Errore salvataggio telestrator su Silo 2.'
+        isApiGatewayError(err) ? err.message : 'Errore durante il salvataggio delle annotazioni video.'
       );
     } finally {
       setIsBusy(false);
@@ -401,11 +401,11 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
       const serialized = serializeTelestratorDocument(currentDocument);
       setJsonBuffer(serialized);
       setStatusMessage(
-        'JSON vettoriale esportato con separateFromVideoFrames: true (zero alterazione fotogrammi).'
+        'JSON vettoriale esportato senza alterare i fotogrammi video.'
       );
     } catch (err: unknown) {
       setErrorMessage(
-        isApiGatewayError(err) ? err.message : 'Impossibile serializzare il documento telestrator.'
+        isApiGatewayError(err) ? err.message : 'Impossibile serializzare il documento di annotazione.'
       );
     }
   };
@@ -413,7 +413,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
   const handleImportJson = (): void => {
     setErrorMessage(null);
     if (!jsonBuffer.trim()) {
-      setErrorMessage('Incollare prima un payload JSON telestrator valido nell area sottostante.');
+      setErrorMessage('Incollare prima un payload JSON valido nell\'area sottostante.');
       return;
     }
     try {
@@ -446,11 +446,11 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
       blockedRoles={BUNKER_BLOCKED_ROLES}
-      title="Vector Telestrator Non Distruttivo (Silo 2)"
-      description="Annotazione vettoriale frame-anchored (line, arrow, angle, focus_zone) separata dai fotogrammi video riservata allo staff autorizzato Tier 3 Elite Bunker."
+      title="Annotazioni video"
+      description="Annotazione vettoriale ancorata al fotogramma (linea, freccia, angolo, area focus) separata dai fotogrammi video, riservata allo staff autorizzato del piano Elite."
     >
       <section
-        aria-label="Vector Telestrator Overlay Non Distruttivo"
+        aria-label="Annotazioni video non distruttive"
         style={{
           background: SURFACE_DARK_BG,
           border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -474,10 +474,10 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
         >
           <div>
             <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase', color: TEXT_PRIMARY_CONTRAST }}>
-              Vector Telestrator Overlay (Silo 2)
+              Annotazioni video
             </h3>
             <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-              {exerciseName} | Stream: <code>{streamId}</code> | Frame: <strong>{currentFrame}</strong> | Timestamp: <strong>{formatTimestampSec(currentTimeSec)}</strong>
+              {exerciseName} | Fotogramma: <strong>{currentFrame}</strong> | Timestamp: <strong>{formatTimestampSec(currentTimeSec)}</strong>
             </p>
           </div>
 
@@ -492,7 +492,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
               border: `1px solid ${INFO_BORDER_COLOR}`,
             }}
           >
-            separateFromVideoFrames: true | Coordinate [0..1]
+            Livello vettoriale non distruttivo
           </span>
         </header>
 
@@ -722,7 +722,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
             }
             telestratorStrokes={canvasStrokes}
             eventMarkers={eventMarkers}
-            watermarkText={`${resolvedClubId} | ${dataSilo.toUpperCase()} TELESTRATOR | ${streamId}`}
+            watermarkText={`${resolvedClubId} | ANNOTAZIONI VIDEO`}
             onFrameChange={handleFrameChange}
             onAngleChange={handleAngleChange}
           />
@@ -885,7 +885,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                 onChange={(e) => setSimulateOffline(e.target.checked)}
                 style={{ width: 18, height: 18 }}
               />
-              <span>Simula offline (accoda JSON su SyncQueue Silo 2)</span>
+              <span>Simula modalità offline (accoda annotazioni per sincronizzazione differita)</span>
             </label>
 
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -939,17 +939,17 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
                   cursor: isBusy ? 'wait' : 'pointer',
                 }}
               >
-                Salva su Silo 2
+                Salva Annotazioni Video
               </button>
             </div>
           </div>
 
           <textarea
-            aria-label="Payload JSON Telestrator separato dai fotogrammi video"
+            aria-label="Payload JSON Annotazioni video separato dai fotogrammi"
             rows={4}
             value={jsonBuffer}
             onChange={(e) => setJsonBuffer(e.target.value)}
-            placeholder="JSON vettoriale separato dai fotogrammi video (separateFromVideoFrames: true)..."
+            placeholder="JSON vettoriale separato dai fotogrammi video..."
             style={{
               background: SURFACE_DARK_BG,
               color: TEXT_MUTED_SAFE,

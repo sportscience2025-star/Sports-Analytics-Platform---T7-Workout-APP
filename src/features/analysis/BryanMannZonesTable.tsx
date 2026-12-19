@@ -78,36 +78,36 @@ export const BryanMannZonesTable: React.FC<BryanMannZonesTableProps> = ({ result
         <h4 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)', margin: '0 0 0.75rem 0' }}>
           Zone di Forza Velocity-Based (Bryan Mann)
         </h4>
-        <table className="t7-timeline-table" style={{ fontSize: '0.8rem' }}>
+        <table className="t7-timeline-table" style={{ fontSize: '0.78rem' }}>
           <thead>
             <tr>
-              <th>Zona</th>
-              <th className="t7-col-nowrap">%1RM</th>
-              <th className="t7-col-nowrap">Velocità Target</th>
-              <th className="t7-col-nowrap">Carico Stimato</th>
-              <th className="t7-col-nowrap">Velocità Stimata</th>
-              <th className="t7-col-nowrap">Forza</th>
-              <th className="t7-col-nowrap">Potenza</th>
+              <th style={{ padding: '0.5rem 0.45rem' }}>Zona</th>
+              <th className="t7-col-nowrap" style={{ padding: '0.5rem 0.45rem' }}>%1RM</th>
+              <th className="t7-col-nowrap" style={{ padding: '0.5rem 0.45rem' }}>Vel. Target</th>
+              <th className="t7-col-nowrap" style={{ padding: '0.5rem 0.45rem' }}>Carico</th>
+              <th className="t7-col-nowrap" style={{ padding: '0.5rem 0.45rem' }}>Vel. Stima</th>
+              <th className="t7-col-nowrap" style={{ padding: '0.5rem 0.45rem' }}>Forza</th>
+              <th className="t7-col-nowrap" style={{ padding: '0.5rem 0.45rem' }}>Potenza</th>
             </tr>
           </thead>
           <tbody>
             {results.mannZones.map((z) => (
               <tr key={z.zone}>
-                <td style={{ fontWeight: 600, color: z.color, whiteSpace: 'nowrap' }}>
+                <td style={{ padding: '0.55rem 0.45rem', fontWeight: 600, color: z.color, whiteSpace: 'nowrap' }}>
                   {z.zone}
                 </td>
-                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-secondary, #A3ADBD)' }}>{z.pctRange}</td>
-                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-secondary, #A3ADBD)' }}>{z.targetVelocity}</td>
-                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-primary, #F3F5F7)', fontWeight: 700 }}>
+                <td className="t7-col-nowrap" style={{ padding: '0.55rem 0.45rem', color: 'var(--t7-text-secondary, #A3ADBD)' }}>{z.pctRange}</td>
+                <td className="t7-col-nowrap" style={{ padding: '0.55rem 0.45rem', color: 'var(--t7-text-secondary, #A3ADBD)' }}>{z.targetVelocity}</td>
+                <td className="t7-col-nowrap" style={{ padding: '0.55rem 0.45rem', color: 'var(--t7-text-primary, #F3F5F7)', fontWeight: 700 }}>
                   {z.load2_5kg} kg
                 </td>
-                <td className="t7-col-nowrap" style={{ color: 'var(--t7-status-info, #38BDF8)' }}>
+                <td className="t7-col-nowrap" style={{ padding: '0.55rem 0.45rem', color: 'var(--t7-status-info, #38BDF8)' }}>
                   {z.velocity.toFixed(2)} m/s
                 </td>
-                <td className="t7-col-nowrap" style={{ color: 'var(--t7-text-secondary, #A3ADBD)' }}>
+                <td className="t7-col-nowrap" style={{ padding: '0.55rem 0.45rem', color: 'var(--t7-text-secondary, #A3ADBD)' }}>
                   {Math.round(z.forceN)} N
                 </td>
-                <td className="t7-col-nowrap" style={{ color: 'var(--t7-status-caution, #F0B429)' }}>
+                <td className="t7-col-nowrap" style={{ padding: '0.55rem 0.45rem', color: 'var(--t7-status-caution, #F0B429)' }}>
                   {Math.round(z.powerW)} W
                 </td>
               </tr>

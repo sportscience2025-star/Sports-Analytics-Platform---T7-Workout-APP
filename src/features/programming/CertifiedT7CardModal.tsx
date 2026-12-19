@@ -19,6 +19,9 @@ import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
   ACCENT_CYAN,
   ACCENT_INDIGO,
+  ERROR_BORDER_COLOR,
+  ERROR_SURFACE_BG,
+  ERROR_TEXT_SAFE,
   MIN_TOUCH_TARGET_PX,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
@@ -84,11 +87,13 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
   });
 
   const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
   const [focusedBtn, setFocusedBtn] = useState<string | null>(null);
 
   useEffect(() => {
     setActionStatus(null);
+    setActionError(null);
     setIsBusy(false);
   }, [isOpen, card?.id]);
 
@@ -102,9 +107,17 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
       return;
     }
     setIsBusy(true);
+    setActionError(null);
     try {
       await onSavePrivate(card);
       setActionStatus(`Card "${card.certificationCode}" salvata nello storico privato T7.`);
+    } catch (err: unknown) {
+      setActionStatus(null);
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Errore durante il salvataggio della card nello storico privato.'
+      );
     } finally {
       setIsBusy(false);
     }
@@ -115,10 +128,18 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
       return;
     }
     setIsBusy(true);
+    setActionError(null);
     try {
       await onShareToTogether(shareableSummary, card);
       setActionStatus(
         `Card "${shareableSummary.workoutTitle}" condivisa su Together Social con dati sanitizzati.`
+      );
+    } catch (err: unknown) {
+      setActionStatus(null);
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Errore durante la condivisione su Together Social.'
       );
     } finally {
       setIsBusy(false);
@@ -130,10 +151,21 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
       return;
     }
     setIsBusy(true);
+    setActionError(null);
     try {
       const res = await exportSessionSummaryReadOnlyPdf(card, session, { autoDownload: true });
-      setActionStatus(
-        res.ok ? `PDF riepilogativo "${res.filename}" generato.` : res.message
+      if (res.ok) {
+        setActionStatus(`PDF riepilogativo "${res.filename}" generato.`);
+      } else {
+        setActionStatus(null);
+        setActionError(res.message);
+      }
+    } catch (err: unknown) {
+      setActionStatus(null);
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Errore durante la generazione del riepilogo PDF.'
       );
     } finally {
       setIsBusy(false);
@@ -175,6 +207,13 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        }}
         style={{
           width: '100%',
           maxWidth: '580px',
@@ -237,7 +276,7 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
         </div>
 
         <p id={descriptionId} style={{ margin: 0, fontSize: '0.84rem', color: TEXT_SECONDARY_CONTRAST }}>
-          Scegli se archiviare questa sessione esclusivamente nello storico privato dell atleta
+          Scegli se archiviare questa sessione esclusivamente nello storico privato dell&apos;atleta
           oppure pubblicare il riepilogo certificato e privo di dati clinici su Together Social.
         </p>
 
@@ -332,6 +371,23 @@ export const CertifiedT7CardModal: React.FC<CertifiedT7CardModalProps> = ({
         >
           {PRIVACY_ALLOWLIST_NOTICE}
         </div>
+
+        {actionError && (
+          <div
+            role="alert"
+            style={{
+              padding: '0.65rem 0.85rem',
+              borderRadius: '10px',
+              backgroundColor: ERROR_SURFACE_BG,
+              border: `1px solid ${ERROR_BORDER_COLOR}`,
+              color: ERROR_TEXT_SAFE,
+              fontSize: '0.82rem',
+              fontWeight: 600,
+            }}
+          >
+            {actionError}
+          </div>
+        )}
 
         {actionStatus && (
           <div

@@ -4447,13 +4447,18 @@ body {
     }
 
     /* 5. Data Analysis Section & Inline Grids Overrides */
-    .analysis-container {
+    .analysis-view-container,
+    .pap-analysis-container {
         padding: 1rem !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
     }
 
-    .analysis-container > div[style*="grid-template-columns"],
-    .analysis-container div[style*="grid-template-columns"] {
-        grid-template-columns: 1fr !important;
+    .analysis-view-container > div[style*="grid-template-columns"],
+    .analysis-view-container div[style*="grid-template-columns"],
+    .pap-analysis-container > div[style*="grid-template-columns"],
+    .pap-analysis-container div[style*="grid-template-columns"] {
+        grid-template-columns: minmax(0, 1fr) !important;
         gap: 1rem !important;
     }
 
@@ -5614,7 +5619,7 @@ body {
 
 .vbt-dashboard-grid {
     display: grid;
-    grid-template-columns: minmax(300px, 380px) 1fr;
+    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
     gap: 1.5rem;
     align-items: start;
 }
@@ -5681,6 +5686,33 @@ body {
 .bottom-nav a {
     min-width: 44px;
     min-height: 44px;
+}
+
+@media (max-width: 420px) {
+    .t7-bottom-nav nav button {
+        padding-left: 0.05rem !important;
+        padding-right: 0.05rem !important;
+    }
+
+    .t7-bottom-nav nav button span {
+        font-size: 0.58rem !important;
+        letter-spacing: -0.02em;
+    }
+}
+
+.readiness-table-wrapper {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+}
+
+.workout-wizard-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .modal-close-btn:focus-visible,
@@ -5908,8 +5940,8 @@ textarea:focus-visible,
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    min-height: 36px;
-    padding: 0.4rem 0.85rem;
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
     border-radius: var(--t7-radius-sm);
     background: var(--t7-bg-surface-2);
     border: 1px solid var(--t7-border-default);

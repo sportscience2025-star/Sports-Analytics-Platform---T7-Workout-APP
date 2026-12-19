@@ -21,7 +21,7 @@ import {
   type GroundCalibrationPoint,
   type VideoBiomechanicsResponse,
 } from '../../../services/api/video-biomechanics-client';
-import { SILO2_CLUB_BUNKER } from '../../../types/tier';
+import { sanitizeDisplayText } from '../../../components/common/ui-state-utils';
 import { BilateralJointMatrix } from './BilateralJointMatrix';
 import {
   FilmstripTimelineScrubber,
@@ -38,6 +38,7 @@ import { StrideWaveformCard } from './StrideWaveformCard';
 
 const MIN_TOUCH_TARGET_PX = 44;
 const DEFAULT_CLUB_ID = 'CLUB_ELITE_01';
+const DEFAULT_CLUB_DISPLAY_NAME = 'Club T7';
 
 /**
  * Vista master del Sprint Gait Cockpit Tier 3 (`FLOW-4C #16`).
@@ -92,7 +93,7 @@ export const SprintGaitCockpitView: React.FC = () => {
       try {
         const response = await videoBiomechanicsClient.analyzeBiomechanics({
           tier,
-          siloPartition: dataSilo === SILO2_CLUB_BUNKER ? SILO2_CLUB_BUNKER : SILO2_CLUB_BUNKER,
+          siloPartition: dataSilo,
           clubId: DEFAULT_CLUB_ID,
           athleteId: selectedAthlete?.id ?? 'ath_01',
           fps,
@@ -107,7 +108,7 @@ export const SprintGaitCockpitView: React.FC = () => {
       } catch (err: unknown) {
         if (!cancelled) {
           setAnalysisError(
-            err instanceof Error ? err.message : 'Errore caricamento analisi cinematica Tier 3.'
+            err instanceof Error ? err.message : 'Errore durante il caricamento dell\'analisi corsa e scatto.'
           );
         }
       }
@@ -188,12 +189,14 @@ export const SprintGaitCockpitView: React.FC = () => {
     });
   }, [analysisData, activeSample, homography, showGrid, isCalibrated]);
 
+  const safeAthleteWatermarkName = sanitizeDisplayText(athleteFullName, 'Atleta selezionato');
+
   return (
     <FeatureGate
       requiredTier="tier3"
       featureKey="canAccessMultiStaffBunker"
-      title="Kinepose Kinematic Viewport & Sprint Gait Cockpit (Tier 3 Elite)"
-      description="Lo split-screen VIDEO | STICKMAN 60/120fps, la calibrazione omografica 10m..1m, lo Sprint Profile (DRIVER vs BOUNCER) e il Watermark Forense su Silo 2 KMS sono riservati al piano Tier 3 Elite."
+      title="Analisi corsa e scatto"
+      description="Il confronto video e modello scheletrico a 60/120 fotogrammi al secondo, la calibrazione prospettica su 10 metri e il profilo di sprint sono riservati al Piano Elite."
     >
       <div
         data-testid="kinepose-cockpit-root"
@@ -207,7 +210,7 @@ export const SprintGaitCockpitView: React.FC = () => {
           border: '1px solid rgba(255, 255, 255, 0.08)',
         }}
       >
-        {/* Header Cockpit & Stato Calibrazione Omografica */}
+        {/* Header Analisi corsa e scatto & Stato Calibrazione Omografica */}
         <div
           style={{
             display: 'flex',
@@ -231,7 +234,7 @@ export const SprintGaitCockpitView: React.FC = () => {
                   border: '1px solid rgba(251, 191, 36, 0.35)',
                 }}
               >
-                FLOW-4C #16 · KINEPOSE GAIT COCKPIT
+                Analisi corsa e scatto
               </span>
               <span
                 style={{
@@ -245,11 +248,11 @@ export const SprintGaitCockpitView: React.FC = () => {
                   color: isCalibrated ? '#34d399' : '#fbbf24',
                 }}
               >
-                {isCalibrated ? 'OMOGRAFIA 4-PT CALIBRATA (10m..1m)' : 'NON CALIBRATO (10M/STEP = --)'}
+                {isCalibrated ? 'Calibrazione 4 punti attiva (10 m)' : 'Non calibrato (10 m e passo non disponibili)'}
               </span>
             </div>
             <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.15rem', color: '#f8fafc' }}>
-              {`${athleteFullName || 'Atleta Club'} · ${clipLabel}`}
+              {`${safeAthleteWatermarkName} · ${clipLabel}`}
             </h3>
           </div>
 
@@ -358,14 +361,14 @@ export const SprintGaitCockpitView: React.FC = () => {
             }}
           >
             <span>
-              Trascina i 4 vertici dorati sui coni 0m e 10m della pista e conferma per sbloccare{' '}
-              <strong>10 M TIME</strong> e <strong>STEP (m)</strong>.
+              Trascina i 4 vertici dorati sui coni 0 m e 10 m della pista e conferma per calcolare{' '}
+              <strong>Tempo 10 m</strong> e <strong>Lunghezza passo (m)</strong>.
             </span>
             <button
               type="button"
               onClick={handleConfirmCalibration}
               style={{
-                minHeight: '36px',
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 padding: '0 0.85rem',
                 borderRadius: '6px',
                 border: 'none',
@@ -403,10 +406,7 @@ export const SprintGaitCockpitView: React.FC = () => {
           fps={fps}
           stickmanLandmarks={activeSample?.landmarks ?? []}
           stickmanEdges={analysisData?.edges ?? []}
-          watermarkText={
-            analysisData?.forensicWatermark ??
-            `T7-ELITE | ${DEFAULT_CLUB_ID} | ${selectedAthlete?.id ?? 'ath_01'}`
-          }
+          watermarkText={`${DEFAULT_CLUB_DISPLAY_NAME} | ${safeAthleteWatermarkName}`}
           homography={homography}
           calibrationPoints={calibrationPoints}
           showGrid={showGrid && (isCalibrated || isCalibrating)}

@@ -157,8 +157,8 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
 
   const tierStyle = TIER_STYLES[targetModule.requiredTier];
   const ctaLabel = simulatorEnabled
-    ? `Simula Upgrade a ${tierStyle.label}`
-    : `Richiedi Upgrade a ${tierStyle.label}`;
+    ? `Simula passaggio a ${tierStyle.label}`
+    : `Richiedi passaggio a ${tierStyle.label}`;
 
   return (
     <div
@@ -264,7 +264,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
           }}
         >
           <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: tierStyle.textColor, marginBottom: '0.5rem' }}>
-            Funzionalita incluse con l'upgrade
+            Funzionalità incluse con il piano
           </div>
           <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.825rem', color: NAV_TEXT_PRIMARY }}>
             {targetModule.upgradeBenefits.map((benefit) => (

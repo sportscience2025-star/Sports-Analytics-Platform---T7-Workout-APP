@@ -116,7 +116,7 @@ export const ConflictAlertBanner: React.FC<ConflictAlertBannerProps> = ({
   const clinicalPayload = mapRagConflictToClinicalPayload(conflict, athleteName);
   const cleanSourceName = sanitizeDisplayText(
     conflict.sourceCitation.sourceName,
-    'Referto clinico interno protetto (Silo 2 KMS)'
+    'Referto clinico interno protetto'
   );
   const cleanDate = sanitizeDisplayText(conflict.sourceCitation.date, 'N/D');
   const cleanSuggestion = sanitizeDisplayText(
@@ -143,7 +143,7 @@ export const ConflictAlertBanner: React.FC<ConflictAlertBannerProps> = ({
 
       <div
         role="region"
-        aria-label="Dettagli regola deterministica e citazione RAG"
+        aria-label="Dettagli regola di sicurezza e fonte interna"
         style={{
           background: SURFACE_CARD_BG,
           border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -173,20 +173,7 @@ export const ConflictAlertBanner: React.FC<ConflictAlertBannerProps> = ({
               borderRadius: '999px',
             }}
           >
-            club_conflict_rules — Human-in-the-Loop
-          </span>
-          <span
-            style={{
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              color: TEXT_PRIMARY_CONTRAST,
-              background: SURFACE_SUBTLE_BG,
-              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-              padding: '0.2rem 0.55rem',
-              borderRadius: '999px',
-            }}
-          >
-            Regola: {conflict.ruleId}
+            Verifica automatica di sicurezza — Conferma staff
           </span>
           {conflict.validatedByClinician && (
             <span

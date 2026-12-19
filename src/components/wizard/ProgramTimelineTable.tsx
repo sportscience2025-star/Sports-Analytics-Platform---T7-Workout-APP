@@ -106,7 +106,7 @@ export const ProgramTimelineTable: React.FC<ProgramTimelineTableProps> = ({ phas
             Timeline Settimane &amp; Suddivisione Macrociclo
           </h4>
           <span style={{ fontSize: '0.8rem', color: 'var(--t7-text-secondary, #A3ADBD)' }}>
-            Architettura temporale delle fasi di carico, intensita target e progressione metodologica.
+            Architettura temporale delle fasi di carico, intensità target e progressione metodologica.
           </span>
         </div>
       </div>
@@ -118,7 +118,7 @@ export const ProgramTimelineTable: React.FC<ProgramTimelineTableProps> = ({ phas
               <th style={TIMELINE_CELL_COMPACT}>Settimane</th>
               <th style={TIMELINE_CELL_PHASE}>Fase &amp; Obiettivo</th>
               <th style={TIMELINE_CELL_COMPACT}>Volume</th>
-              <th style={TIMELINE_CELL_RANGE}>Intensita Target</th>
+              <th style={TIMELINE_CELL_RANGE}>Intensità Target</th>
               <th style={TIMELINE_CELL_COMPACT}>Cap RPE</th>
               <th className="t7-col-focus">Focus Metodologico</th>
             </tr>

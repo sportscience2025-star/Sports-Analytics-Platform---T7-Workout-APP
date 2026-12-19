@@ -74,10 +74,10 @@ const ragMod = getCanonicalModuleById('rag');
 assert.ok(catalogMod !== undefined);
 assert.ok(catalogMod.description.includes('328 esercizi'));
 assert.ok(sourcesMod !== undefined);
-assert.strictEqual(sourcesMod.label, 'Libreria Fonti');
+assert.strictEqual(sourcesMod.label, 'Fonti scientifiche');
 assert.strictEqual(sourcesMod.requiredTier, 'tier1');
 assert.ok(ragMod !== undefined);
-assert.strictEqual(ragMod.label, 'AI Studio & RAG');
+assert.strictEqual(ragMod.label, 'Assistente AI');
 assert.strictEqual(ragMod.requiredTier, 'tier3');
 
 // Verifica risoluzione hash URL e sinonimi IT/EN
@@ -151,8 +151,8 @@ const sidebarTier1Html = renderNavWithTier(
 
 assert.ok(sidebarTier1Html.includes('t7-sidebar-nav'));
 assert.ok(sidebarTier1Html.includes('aria-current="page"'));
-assert.ok(sidebarTier1Html.includes('aria-label="Libreria Fonti"'));
-assert.ok(sidebarTier1Html.includes('AI Studio &amp; RAG — Richiede TIER 3'));
+assert.ok(sidebarTier1Html.includes('aria-label="Fonti scientifiche"'));
+assert.ok(sidebarTier1Html.includes('Assistente AI — Richiede Piano Club'));
 assert.ok(sidebarTier1Html.includes('>3<'));
 assert.ok(sidebarTier1Html.includes('>99+<'));
 assert.strictEqual(sidebarTier1Html.includes('disabled=""'), false);
@@ -169,8 +169,8 @@ const sidebarTier2Html = renderNavWithTier(
   }),
   'tier2'
 );
-assert.ok(sidebarTier2Html.includes('AI Studio &amp; RAG — Richiede TIER 3'));
-assert.ok(sidebarTier2Html.includes('aria-current="page" aria-label="Libreria Fonti"'));
+assert.ok(sidebarTier2Html.includes('Assistente AI — Richiede Piano Club'));
+assert.ok(sidebarTier2Html.includes('aria-current="page" aria-label="Fonti scientifiche"'));
 
 // In Tier 3 'rag' e sbloccato
 const sidebarTier3Html = renderNavWithTier(
@@ -183,8 +183,8 @@ const sidebarTier3Html = renderNavWithTier(
   }),
   'tier3'
 );
-assert.strictEqual(sidebarTier3Html.includes('Richiede TIER 3'), false);
-assert.ok(sidebarTier3Html.includes('aria-current="page" aria-label="AI Studio &amp; RAG"'));
+assert.strictEqual(sidebarTier3Html.includes('Richiede Piano Club'), false);
+assert.ok(sidebarTier3Html.includes('aria-current="page" aria-label="Assistente AI"'));
 
 // -------------------------------------------------------------
 // 4. BottomNav: 5 Tab Primarie + "Altro" Sheet + Safe Area + Zero Overflow 390px
@@ -225,9 +225,9 @@ const bottomOpenHtml = renderNavWithTier(
 assert.ok(bottomOpenHtml.includes('aria-expanded="true"'));
 assert.ok(bottomOpenHtml.includes('id="t7-bottom-nav-more-sheet"'));
 assert.ok(bottomOpenHtml.includes('Altri Moduli'));
-assert.ok(bottomOpenHtml.includes('Libreria Fonti'));
+assert.ok(bottomOpenHtml.includes('Fonti scientifiche'));
 assert.ok(bottomOpenHtml.includes('Diario Nutrizione &amp; Stile di Vita'));
-assert.ok(bottomOpenHtml.includes('AI Studio &amp; RAG — Richiede TIER 3'));
+assert.ok(bottomOpenHtml.includes('Assistente AI — Richiede Piano Club'));
 
 // -------------------------------------------------------------
 // 5. TierUpgradeModal: Modalita Simulatore vs Produzione JWT (RAG -> Tier 3)
@@ -257,8 +257,8 @@ const simModalHtml = renderNavWithTier(
 );
 assert.ok(simModalHtml.includes('role="dialog"'));
 assert.ok(simModalHtml.includes('aria-modal="true"'));
-assert.ok(simModalHtml.includes('Sblocca AI Studio &amp; RAG'));
-assert.ok(simModalHtml.includes('Simula Upgrade a TIER 3'));
+assert.ok(simModalHtml.includes('Sblocca Assistente AI'));
+assert.ok(simModalHtml.includes('Simula passaggio a Piano Club'));
 assert.strictEqual(simModalHtml.toLowerCase().includes('autofocus'), false);
 assert.strictEqual(simModalHtml.includes('outline:none'), false);
 
@@ -271,7 +271,7 @@ const prodModalHtml = renderNavWithTier(
   'tier1',
   false
 );
-assert.ok(prodModalHtml.includes('Richiedi Upgrade a TIER 3'));
+assert.ok(prodModalHtml.includes('Richiedi passaggio a Piano Club'));
 
 // -------------------------------------------------------------
 // 6. GlobalNavigationShell: Integrazione Completa e Downgrade Guard
@@ -294,14 +294,14 @@ assert.ok(
 );
 assert.ok(shellNavHtml.includes('t7-sidebar-nav'));
 assert.ok(shellNavHtml.includes('t7-bottom-nav'));
-// In Tier 1 'rag' e bloccato: il fallback deve mantenere attivo Cockpit (roster 1 atleta fit -> 0 alert)
-assert.ok(shellNavHtml.includes('aria-current="page" aria-label="Cockpit Dashboard"'));
+// In Tier 1 'rag' e bloccato: il fallback deve mantenere attivo Dashboard (roster 1 atleta fit -> 0 alert)
+assert.ok(shellNavHtml.includes('aria-current="page" aria-label="Dashboard"'));
 assert.strictEqual(
-  shellNavHtml.includes('aria-current="page" aria-label="AI Studio &amp; RAG"'),
+  shellNavHtml.includes('aria-current="page" aria-label="Assistente AI"'),
   false
 );
 
-// In Tier 3 'rag' e sbloccato e il roster demo ha 3 alert attivi su Cockpit
+// In Tier 3 'rag' e sbloccato e il roster demo ha 3 alert attivi su Dashboard
 const shellTier3Html = renderNavWithTier(
   React.createElement(
     GlobalNavigationShell,
@@ -310,8 +310,8 @@ const shellTier3Html = renderNavWithTier(
   ),
   'tier3'
 );
-assert.ok(shellTier3Html.includes('aria-current="page" aria-label="AI Studio &amp; RAG"'));
-assert.ok(shellTier3Html.includes('aria-label="Cockpit Dashboard (3)"'));
+assert.ok(shellTier3Html.includes('aria-current="page" aria-label="Assistente AI"'));
+assert.ok(shellTier3Html.includes('aria-label="Dashboard — 3 atleti richiedono verifica carico o clinica"'));
 
 const shellLegacyHtml = renderNavWithTier(
   React.createElement(

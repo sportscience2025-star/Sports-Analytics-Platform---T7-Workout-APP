@@ -36,7 +36,7 @@ import {
 
 export const DEFAULT_ERROR_TITLE = 'Errore durante il caricamento';
 export const DEFAULT_ERROR_MESSAGE =
-  'Si e verificato un problema temporaneo di rete o elaborazione. Riprova tra pochi istanti.';
+  'Si è verificato un problema temporaneo di rete o elaborazione. Riprova tra pochi istanti.';
 export const ERROR_FALLBACK_CLASS_NAME = 't7-error-fallback';
 export const ERROR_CARD_MAX_WIDTH_PX = 600;
 export const ERROR_CARD_RADIUS_PX = 16;
@@ -301,7 +301,7 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
               fontWeight: 600
             }}
           >
-            Connessione assente: modalita offline PWA attiva con sincronizzazione differita.
+            Connessione assente: modalità offline PWA attiva con sincronizzazione differita.
           </div>
         )}
       </div>

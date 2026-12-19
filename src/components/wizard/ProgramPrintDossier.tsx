@@ -100,7 +100,7 @@ export const ProgramPrintDossier: React.FC<ProgramPrintDossierProps> = ({
             <th style={{ width: '14%' }}>Settimane</th>
             <th style={{ width: '26%' }}>Fase &amp; Obiettivo</th>
             <th style={{ width: '12%' }}>Volume</th>
-            <th style={{ width: '18%' }}>Intensita Target</th>
+            <th style={{ width: '18%' }}>Intensità Target</th>
             <th style={{ width: '10%' }}>Cap RPE</th>
             <th style={{ width: '20%' }}>Focus Metodologico</th>
           </tr>
@@ -186,7 +186,7 @@ export const ProgramPrintDossier: React.FC<ProgramPrintDossierProps> = ({
           <div className="phase-banner">
             <h2>FASE {phase.phaseIndex}: {(phase.name || '').toUpperCase()} ({weekLabel} &bull; {phase.durationWeeks} sett.)</h2>
             <div className="phase-meta">
-              Intensita: {phase.intensityPctRange[0]}% - {phase.intensityPctRange[1]}% 1RM &bull; Cap RPE: {phase.rpeCap}
+              Intensità: {phase.intensityPctRange[0]}% - {phase.intensityPctRange[1]}% 1RM &bull; Cap RPE: {phase.rpeCap}
               {phase.kneeRomLimitDeg ? ` \u2022 ROM: ${phase.kneeRomLimitDeg} deg` : ''}
             </div>
           </div>

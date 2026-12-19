@@ -24,7 +24,7 @@ const DEFAULT_SPRINT_POSTER_SVG = [
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">',
   '<rect width="1280" height="720" fill="#020408"/>',
   '<line x1="120" y1="600" x2="1160" y2="600" stroke="#334155" stroke-width="3"/>',
-  '<text x="36" y="48" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="18" font-weight="700">KINEPOSE SPRINT GAIT COCKPIT · 16:9 GPU SPLIT VIEWPORT</text>',
+  '<text x="640" y="650" text-anchor="middle" fill="#64748b" font-family="system-ui, sans-serif" font-size="16" font-weight="600">Analisi corsa e scatto · Vista divisa 16:9</text>',
   '</svg>',
 ].join('');
 

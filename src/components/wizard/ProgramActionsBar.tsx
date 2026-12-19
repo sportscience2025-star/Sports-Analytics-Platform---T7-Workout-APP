@@ -88,7 +88,7 @@ export const ProgramActionsBar: React.FC<ProgramActionsBarProps> = ({
             type="button"
             onClick={onLockedExcelClick}
             className="btn-excel-export btn-excel-locked"
-            title="Esportazione Excel (.xlsx) riservata a Tier 2 Pro e Tier 3 Staff"
+            title="Esportazione Excel (.xlsx) riservata ai piani Professionista e Club Elite"
             style={{
               ...BASE_BTN_STYLE,
               background: 'rgba(56, 189, 248, 0.12)',

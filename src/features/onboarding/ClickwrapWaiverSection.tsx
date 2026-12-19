@@ -175,12 +175,12 @@ export const ClickwrapWaiverSection: React.FC<ClickwrapWaiverSectionProps> = ({
         }}
       >
         <div style={{ color: TEXT_PRIMARY_CONTRAST, fontWeight: 700, marginBottom: '0.35rem' }}>
-          Manleva Digitale (Clickwrap Liability Waiver) — Audit Immutabile SHA-256
+          Manleva Digitale (Consenso Responsabilità) — Registro Immutabile SHA-256
         </div>
         <div>{CLICKWRAP_WAIVER_SUMMARY_TEXT}</div>
         <div style={{ marginTop: '0.45rem', color: ACCENT_CYAN, fontSize: '0.75rem' }}>
-          Timestamp UTC sessione: {timestampUtcPreview} | Profilo triage:{' '}
-          {cautionModeActive ? 'MEDICAL_CAUTION (Low-Impact Shield)' : 'FULL_CLEARANCE'}
+          Orario sessione UTC: {timestampUtcPreview} | Profilo cautela:{' '}
+          {cautionModeActive ? 'Prudenza clinica (Carichi controllati)' : 'Idoneità completa'}
         </div>
       </div>
 
@@ -189,8 +189,8 @@ export const ClickwrapWaiverSection: React.FC<ClickwrapWaiverSectionProps> = ({
           id={WAIVER_CHECKBOX_ART6_ID}
           checked={gdprArt6Accepted}
           requiredLabel="Obbligatorio"
-          title="Consenso GDPR Art. 6 (Esecuzione Servizio Silo 1 Consumer)"
-          description="Trattamento dei dati anagrafici e di profilo per erogazione del diario di allenamento e calcolo metabolico SRV_BMR_CALC."
+          title="Consenso GDPR Art. 6 (Esecuzione Servizio)"
+          description="Trattamento dei dati anagrafici e di profilo per erogazione del diario di allenamento e calcolo del fabbisogno energetico."
           focusedKey={focusedKey}
           focusKey="art6"
           onFocusChange={setFocusedKey}
@@ -202,7 +202,7 @@ export const ClickwrapWaiverSection: React.FC<ClickwrapWaiverSectionProps> = ({
           checked={gdprArt9Accepted}
           requiredLabel="Obbligatorio"
           title="Consenso GDPR Art. 9 (Screening Sanitario PAR-Q+ & Sicurezza)"
-          description="Trattamento isolato delle risposte PAR-Q+ su Silo 1 per attivazione filtri di sicurezza. Esclusa ogni condivisione verso eventuali tenant HR Movely."
+          description="Trattamento isolato delle risposte PAR-Q+ nel profilo personale per attivazione filtri di sicurezza. Esclusa ogni condivisione con società o datori di lavoro."
           focusedKey={focusedKey}
           focusKey="art9"
           onFocusChange={setFocusedKey}
@@ -213,8 +213,8 @@ export const ClickwrapWaiverSection: React.FC<ClickwrapWaiverSectionProps> = ({
           id={WAIVER_CHECKBOX_SILO3_ID}
           checked={optInResearchWarehouse}
           requiredLabel="Facoltativo"
-          title="Contributo Ricerca Scientifica (Silo 3 Research Warehouse)"
-          description="Autorizzo la pseudonimizzazione irreversibile dei dati biomeccanici aggregati per studi scientifici in Silo 3. Non influisce sull accesso all app."
+          title="Contributo Ricerca Scientifica (Dati Pseudonimizzati)"
+          description="Autorizzo la pseudonimizzazione irreversibile dei dati biomeccanici aggregati per studi scientifici. Non influisce sull'accesso all'app."
           focusedKey={focusedKey}
           focusKey="silo3"
           onFocusChange={setFocusedKey}
@@ -225,8 +225,8 @@ export const ClickwrapWaiverSection: React.FC<ClickwrapWaiverSectionProps> = ({
           id={WAIVER_CHECKBOX_SIGNATURE_ID}
           checked={waiverSigned}
           requiredLabel="Firma Obbligatoria"
-          title="Firma Clickwrap della Manleva di Responsabilita"
-          description="Confermo l accettazione della manleva digitale con registrazione timestamp UTC e firma crittografica SHA-256."
+          title="Firma della Manleva di Responsabilità"
+          description="Confermo l'accettazione della manleva digitale con registrazione orario UTC e firma crittografica SHA-256."
           focusedKey={focusedKey}
           focusKey="waiver"
           onFocusChange={setFocusedKey}
@@ -293,7 +293,7 @@ export const ClickwrapWaiverSection: React.FC<ClickwrapWaiverSectionProps> = ({
             cursor: canSubmit ? 'pointer' : 'not-allowed',
           }}
         >
-          {isSubmitting ? 'Salvataggio su Silo 1...' : 'Firma e Completa Onboarding'}
+          {isSubmitting ? 'Salvataggio in corso...' : 'Firma e Completa Configurazione'}
         </button>
       </div>
     </section>

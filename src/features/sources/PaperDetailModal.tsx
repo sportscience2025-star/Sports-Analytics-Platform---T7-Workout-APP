@@ -119,7 +119,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
                   color: '#818cf8',
                 }}
               >
-                {paper.area || 'Scientific Paper'}
+                {paper.area || 'Articolo Scientifico'}
               </span>
               <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
                 Anno {paper.year}
@@ -393,7 +393,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
                 color: '#cbd5e1',
               }}
             >
-              Modalita sola lettura (Tier 1) — Nessun download, modifica, scheda di sintesi premium o funzione AI/RAG.
+              Modalità sola lettura (Piano Base) — Nessun download, modifica, scheda di sintesi avanzata o funzione AI.
             </div>
           ) : (
             <>

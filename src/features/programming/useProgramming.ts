@@ -66,8 +66,8 @@ const PERIODIZATION_DETAILS_MAP: Readonly<Record<PeriodizationMethod, Periodizat
       method: 'LINEAR',
       name: 'Periodizzazione Lineare Classica',
       rationale:
-        'Incremento progressivo dell\'intensita (% 1RM) con riduzione parallela del volume attraverso i mesocicli.',
-      progressionPattern: 'Volume alto -> Intensita alta',
+        'Incremento progressivo dell\'intensità (% 1RM) con riduzione parallela del volume attraverso i mesocicli.',
+      progressionPattern: 'Volume alto -> Intensità alta',
       keyResearchers: 'Matveyev (1964), Bompa & Haff (2009)',
     },
     DUP: {
@@ -90,15 +90,15 @@ const PERIODIZATION_DETAILS_MAP: Readonly<Record<PeriodizationMethod, Periodizat
       method: 'POLARIZED',
       name: 'Modello Polarizzato 80/20',
       rationale:
-        'Distribuzione bipolare del carico con elevata quota aerobica a bassa intensita e picchi neuromuscolari mirati.',
-      progressionPattern: '80% Bassa Intensita / 20% Alta Intensita',
+        'Distribuzione bipolare del carico con elevata quota aerobica a bassa intensità e picchi neuromuscolari mirati.',
+      progressionPattern: '80% Bassa Intensità / 20% Alta Intensità',
       keyResearchers: 'Seiler (2010), Stoggl & Sperlich (2014)',
     },
     CONJUGATE: {
       method: 'CONJUGATE',
       name: 'Metodo Coniugato (Westside / Simmons)',
       rationale:
-        'Sviluppo parallelo di Forza Massimale (Max Effort), Velocita/Potenza (Dynamic Effort) e Ipertrofia (Repetition Method).',
+        'Sviluppo parallelo di Forza Massimale (Max Effort), Velocità/Potenza (Dynamic Effort) e Ipertrofia (Repetition Method).',
       progressionPattern: 'Max Effort + Dynamic Effort + Repetition',
       keyResearchers: 'Simmons (1999), Zatsiorsky & Kraemer (2006)',
     },

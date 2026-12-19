@@ -21,6 +21,7 @@ import {
 import {
   GATT_T7_LACTATE_SENSOR_SERVICE_UUID,
   GATT_T7_VBT_ENCODER_SERVICE_UUID,
+  type BleConnectionStatus,
   type BleDeviceInfo,
 } from '../../types/device';
 import { formatHeartRate, formatNumericValue } from '../../utils/number-format';
@@ -37,6 +38,14 @@ import {
 const MIN_TOUCH_TARGET_PX = 44;
 const DEFAULT_T7_SERIAL = 'T7-BIO-4410';
 const LACTATE_DECIMALS = 1;
+
+const CONNECTION_STATUS_LABELS_IT: Readonly<Record<BleConnectionStatus, string>> = Object.freeze({
+  disconnected: 'Disconnesso',
+  connecting: 'In connessione',
+  connected: 'Connesso',
+  disconnecting: 'In disconnessione',
+  error: 'Errore',
+});
 
 const INITIAL_STEP_SAMPLES: readonly LactateStepSampleInput[] = Object.freeze([
   { step: 1, externalLoad: 9.0, externalLoadUnit: 'km/h', hrBpm: 135, bloodLactateMmolL: 1.6 },
@@ -112,12 +121,15 @@ export function T7WearableSyncPanel(): React.ReactElement {
 
     if (!isDeviceAllowedForTier(device, tier)) {
       setHandshakeError(
-        `ERR_NON_T7_WEARABLE: "${device.name}" non e un dispositivo proprietario T7. In Tier 2 Pro sono ammessi solo wearable a marchio T7.`
+        `"${device.name}" non è un dispositivo proprietario T7. Nel Piano Pro sono supportati solo i sensori T7.`
       );
       return;
     }
 
-    await connectDevice(device.id);
+    const connected = await connectDevice(device.id);
+    if (!connected) {
+      return;
+    }
 
     setIsVerifyingHandshake(true);
     try {
@@ -213,10 +225,10 @@ export function T7WearableSyncPanel(): React.ReactElement {
               color: '#34d399',
             }}
           >
-            {isTier3 ? 'WEARABLE HUB (T7 + UNIVERSALE TIER 3)' : 'ECOSISTEMA PROPRIETARIO T7 ONLY (TIER 2)'}
+            {isTier3 ? 'Sensori T7 e dispositivi compatibili' : 'Sensori proprietari T7'}
           </span>
           <h3 style={{ margin: '0.2rem 0 0', fontSize: '1.08rem', color: '#f8fafc' }}>
-            T7 Wearable BLE &amp; Analisi Sommaria Lattato
+            Sensori T7 e analisi soglie lattato
           </h3>
         </div>
 
@@ -278,7 +290,7 @@ export function T7WearableSyncPanel(): React.ReactElement {
           }}
         >
           <strong>Web Bluetooth non supportato su questo browser (es. iOS/iPadOS Safari PWA):</strong>{' '}
-          l&apos;accoppiamento BLE hardware diretto non e esposto da Apple WebKit. Puoi comunque usare
+          l&apos;accoppiamento Bluetooth diretto non è esposto da Apple WebKit. Puoi comunque usare
           il <strong>Simulatore T7</strong> oppure inserire manualmente gli step del test lattato qui sotto.
         </div>
       ) : null}
@@ -321,12 +333,12 @@ export function T7WearableSyncPanel(): React.ReactElement {
                     color: device.isT7Proprietary ? '#34d399' : '#fda4af',
                   }}
                 >
-                  {device.isT7Proprietary ? 'T7 CERTIFIED' : 'TERZA PARTE'}
+                  {device.isT7Proprietary ? 'Certificato T7' : 'Terza parte'}
                 </span>
               </div>
 
               <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
-                {`Seriale: ${device.hardwareSerial ?? 'N/D'} · Stato: ${device.connectionStatus}`}
+                {`Stato: ${CONNECTION_STATUS_LABELS_IT[device.connectionStatus] ?? 'Disconnesso'}`}
               </span>
 
               <button
@@ -358,8 +370,8 @@ export function T7WearableSyncPanel(): React.ReactElement {
                 {isConnected
                   ? 'Disconnetti'
                   : allowed
-                    ? 'Connetti & Verifica GATT T7'
-                    : 'Bloccato in Tier 2 (Solo T7)'}
+                    ? 'Connetti e verifica sensore T7'
+                    : 'Non disponibile nel Piano Pro'}
               </button>
             </div>
           );
@@ -385,8 +397,7 @@ export function T7WearableSyncPanel(): React.ReactElement {
           }}
         >
           <span>
-            Handshake T7 verificato ({handshake.deviceSerial}) · Token:{' '}
-            <strong>{handshake.handshakeToken}</strong>
+            Sensore T7 verificato e connesso
           </span>
           <span>
             {liveTelemetry?.heartRateFrame
@@ -440,7 +451,7 @@ export function T7WearableSyncPanel(): React.ReactElement {
             </p>
           </div>
 
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: '#cbd5e1', cursor: 'pointer' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minHeight: `${MIN_TOUCH_TARGET_PX}px`, fontSize: '0.78rem', color: '#cbd5e1', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={includeBloodLactate}
@@ -472,7 +483,8 @@ export function T7WearableSyncPanel(): React.ReactElement {
                 value={row.externalLoad}
                 onChange={(e) => handleUpdateSample(index, 'externalLoad', e.target.value)}
                 style={{
-                  minHeight: '38px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -488,7 +500,8 @@ export function T7WearableSyncPanel(): React.ReactElement {
                 value={row.hrBpm}
                 onChange={(e) => handleUpdateSample(index, 'hrBpm', e.target.value)}
                 style={{
-                  minHeight: '38px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: '#111827',
@@ -507,7 +520,8 @@ export function T7WearableSyncPanel(): React.ReactElement {
                 placeholder="mmol/L"
                 onChange={(e) => handleUpdateSample(index, 'bloodLactateMmolL', e.target.value)}
                 style={{
-                  minHeight: '38px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   borderRadius: '0.45rem',
                   border: '1px solid #334155',
                   backgroundColor: includeBloodLactate ? '#111827' : '#020408',
@@ -557,7 +571,7 @@ export function T7WearableSyncPanel(): React.ReactElement {
               cursor: isAnalyzingLactate ? 'wait' : 'pointer',
             }}
           >
-            {isAnalyzingLactate ? 'Analisi server AI 70%...' : 'Calcola Soglie Lattato T7 (Server)'}
+            {isAnalyzingLactate ? 'Calcolo soglie in corso...' : 'Calcola soglie lattato'}
           </button>
 
           {lactateResult ? (

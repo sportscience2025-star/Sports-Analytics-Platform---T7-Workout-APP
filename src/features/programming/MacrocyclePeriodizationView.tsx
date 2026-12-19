@@ -74,11 +74,17 @@ const EXPORT_BUTTON_CONFIGS: ReadonlyArray<{
   readonly label: string;
   readonly detail: string;
 }> = Object.freeze([
-  { format: 'pdf', label: 'Esporta PDF', detail: 'PDF 1.4 statico' },
-  { format: 'xlsx', label: 'Esporta Excel (.xlsx)', detail: 'Modificabile (protected: false)' },
-  { format: 'docx', label: 'Esporta Word (.docx)', detail: 'Dossier Cloud / Offline' },
+  { format: 'pdf', label: 'Esporta PDF', detail: 'PDF statico di sola lettura' },
+  { format: 'xlsx', label: 'Esporta Excel (.xlsx)', detail: 'Foglio di calcolo modificabile' },
+  { format: 'docx', label: 'Esporta Word (.docx)', detail: 'Documento modificabile' },
   { format: 'notes', label: 'Esporta Notes (.txt)', detail: 'Testo UTF-8 Apple Notes' },
 ]);
+
+const RISK_LEVEL_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  high: 'Alto',
+  medium: 'Medio',
+  low: 'Basso',
+});
 
 export interface SafePoolOption {
   readonly exercise: Exercise;
@@ -421,7 +427,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
       const normalizedId = candidateId.trim().toLowerCase();
       if (excludedExerciseIds.has(normalizedId)) {
         setSubstitutionError(
-          'Operazione bloccata: esercizio classificato EXCLUDED dal Triage Anamnestico 119.'
+          'Operazione bloccata: esercizio classificato Escluso dalla valutazione clinica.'
         );
         return;
       }
@@ -430,7 +436,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
         (opt) => opt.exercise.id.trim().toLowerCase() === normalizedId
       );
       if (!chosen) {
-        setSubstitutionError('Esercizio non presente nel pool sicuro AVAILABLE / ADAPTED.');
+        setSubstitutionError('Esercizio non presente nel pool sicuro Idoneo / Adattato.');
         return;
       }
 
@@ -464,7 +470,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
       try {
         if (tier === TIER_LEVEL_CONSUMER && format !== 'pdf') {
           setExportErrorMessage(
-            `Esportazione ${format.toUpperCase()} non consentita nel piano Tier 1 Base: e disponibile solo il formato PDF statico. Passa a Tier 2 Pro per sbloccare Excel (.xlsx), Word (.docx) e Notes (.txt).`
+            `Esportazione ${format.toUpperCase()} riservata a Piano Pro e Piano Elite: in Piano Base è disponibile solo il formato PDF statico.`
           );
           return;
         }
@@ -479,15 +485,13 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
           tier,
           role,
           siloPartition: dataSilo,
-          title: `Macrociclo ${program.periodizationMethod} (${program.durationWeeks} Settimane) - ${program.athleteName}`,
-          subtitle: `${program.sport} | Obiettivo: ${program.goal} | Rischio Clinico: ${program.riskProfile.level.toUpperCase()} | Scarico -${DELOAD_VOLUME_REDUCTION_PCT}%`,
+          title: `Programmazione Clinica ${program.periodizationMethod} (${program.durationWeeks} Settimane) - ${program.athleteName}`,
+          subtitle: `${program.sport} | Obiettivo: ${program.goal} | Rischio Clinico: ${RISK_LEVEL_LABELS[program.riskProfile.level] ?? 'Basso'} | Scarico -${DELOAD_VOLUME_REDUCTION_PCT}%`,
           program,
           autoDownload: true,
         });
 
-        setExportStatusMessage(
-          `${result.filename} pronto (${result.deliveryMode}, protected: ${String(result.protected)}) — ${result.message}`
-        );
+        setExportStatusMessage(`${result.filename} pronto — ${result.message}`);
       } catch (err: unknown) {
         setExportErrorMessage(
           err instanceof Error ? err.message : 'Errore durante esportazione documento.'
@@ -516,7 +520,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
 
   return (
     <section
-      aria-label="Periodizzazione Macrociclo Tier 2"
+      aria-label="Periodizzazione Macrociclo Piano Pro"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -583,11 +587,12 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                 color: TEXT_PRIMARY_CONTRAST,
               }}
             >
-              Macrociclo Anamnestico — {sanitizeDisplayText(program.athleteName, 'Atleta T7')}
+              Programmazione Clinica (6 Mesi) — {sanitizeDisplayText(program.athleteName, 'Atleta T7')}
             </h2>
             <span style={{ fontSize: '0.82rem', color: TEXT_SECONDARY_CONTRAST }}>
               {program.sport} | Obiettivo: {program.goal} | Frequenza: {program.daysPerWeek ?? 3}{' '}
-              sedute/sett. | Rischio Clinico: {program.riskProfile.level.toUpperCase()} (Score{' '}
+              sedute/sett. | Rischio Clinico:{' '}
+              {RISK_LEVEL_LABELS[program.riskProfile.level] ?? 'Basso'} (Punteggio{' '}
               {program.riskProfile.score})
             </span>
           </div>
@@ -612,7 +617,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                   ...getCommonFocusStyle(focusedControlId === 'back-wizard'),
                 }}
               >
-                Modifica Triage 119
+                Modifica Valutazione Clinica
               </button>
             )}
 
@@ -709,7 +714,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
             }}
           >
             <div style={{ fontSize: '0.72rem', color: TEXT_MUTED_SAFE, fontWeight: 700 }}>
-              POOL SICURO TRIAGE 119
+              POOL SICURO VALUTAZIONE CLINICA
             </div>
             <div style={{ fontSize: '1.05rem', fontWeight: 800, color: SUCCESS_TEXT_SAFE }}>
               {triage.summary.availableCount + triage.summary.adaptedCount} Idonei (
@@ -859,7 +864,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
               {isDeloadPhase(activePhase) ? `— SCARICO -${DELOAD_VOLUME_REDUCTION_PCT}% VOLUME` : ''}
             </div>
             <div style={{ fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
-              Intensita: {activePhase.intensityPctRange[0]}-{activePhase.intensityPctRange[1]}% 1RM
+              Intensità: {activePhase.intensityPctRange[0]}-{activePhase.intensityPctRange[1]}% 1RM
               | Volume: {activePhase.volumeTier} | RPE Cap: {activePhase.rpeCap}
               {typeof activePhase.kneeRomLimitDeg === 'number'
                 ? ` | Vincolo ROM Ginocchio: ${activePhase.kneeRomLimitDeg} deg`
@@ -1006,7 +1011,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           minWidth: 0,
                         }}
                       >
-                        Sostituisci da Pool Sicuro (AVAILABLE / ADAPTED)
+                        Sostituisci da Pool Sicuro (Idoneo / Adattato)
                         <select
                           value={
                             safePoolOptions.some((o) => o.exercise.id === ex.id) ? ex.id : ''
@@ -1030,7 +1035,8 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
                           )}
                           {safePoolOptions.map((option) => (
                             <option key={option.exercise.id} value={option.exercise.id}>
-                              [{option.status}] {option.exercise.name} ({option.exercise.primaryMuscle})
+                              [{option.status === 'ADAPTED' ? 'Adattato' : 'Idoneo'}]{' '}
+                              {option.exercise.name} ({option.exercise.primaryMuscle})
                             </option>
                           ))}
                         </select>
@@ -1211,10 +1217,10 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
           }}
         >
           <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            Esportazione Scheda Macrociclo (4 Formati Tier 2)
+            Esportazione Scheda (4 Formati)
           </h3>
           <span style={{ fontSize: '0.74rem', color: TEXT_MUTED_SAFE }}>
-            Excel .xlsx sempre modificabile (protected: false — zero password)
+            Excel .xlsx sempre modificabile (zero password o blocchi)
           </span>
         </div>
 
@@ -1329,7 +1335,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
               color: ACCENT_CYAN,
             }}
           >
-            AI {TIER2_AI_QUOTA_PCT}% deterministica — NO RAG vettoriale — NO video interni in Tier 2
+            Validazione deterministica ({TIER2_AI_QUOTA_PCT}%) ancorata alle fonti scientifiche
           </span>
         </div>
 
@@ -1400,7 +1406,7 @@ export const MacrocyclePeriodizationView: React.FC<MacrocyclePeriodizationViewPr
               letterSpacing: '0.04em',
             }}
           >
-            Fonti Peer-Reviewed Ancorate (src/data/sources.ts • ragUsed: {String(ragUsed)})
+            Fonti Peer-Reviewed Ancorate
           </span>
           <div
             style={{

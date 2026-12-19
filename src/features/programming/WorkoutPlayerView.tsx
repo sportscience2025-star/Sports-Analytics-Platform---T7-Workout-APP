@@ -182,11 +182,13 @@ function formatElapsedClock(elapsedSec: number): string {
 export interface WorkoutPlayerViewProps {
   /** Scheda pre-confezionata opzionale da eseguire; se assente avvia Workout Libero. */
   readonly initialProgram?: PrebuiltProgramPreset | null;
-  /** Titolo operativo opzionale (es. da DailyWorkoutCard della Control Room). */
+  /** Titolo operativo opzionale (es. da scheda giornaliera o calendario). */
   readonly titleOverride?: string;
-  /** True quando la sessione viene avviata in modalita Workout Libero. */
+  /** True quando la sessione viene avviata in modalità Workout Libero. */
   readonly isFreeWorkout?: boolean;
-  /** Callback per tornare al catalogo schede. */
+  /** Etichetta contestuale per il pulsante di uscita dal Player. */
+  readonly backButtonLabel?: string;
+  /** Callback per uscire dal Workout Player verso la vista di origine. */
   readonly onExitPlayer: () => void;
   /** Callback opzionale notificata quando viene generata/salvata o condivisa una Card T7. */
   readonly onCardCompleted?: (card: CertifiedT7Card, sharedSummary?: ShareableT7Summary) => void;
@@ -204,6 +206,7 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
   initialProgram = null,
   titleOverride,
   isFreeWorkout = initialProgram === null,
+  backButtonLabel = 'Torna al Catalogo',
   onExitPlayer,
   onCardCompleted,
 }) => {
@@ -675,7 +678,7 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
               ...getCommonFocusStyle(focusedId === 'exit-player'),
             }}
           >
-            Torna al Catalogo
+            {backButtonLabel}
           </button>
 
           <button

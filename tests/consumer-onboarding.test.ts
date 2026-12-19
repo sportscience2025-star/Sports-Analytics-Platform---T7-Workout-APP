@@ -273,7 +273,7 @@ async function main(): Promise<void> {
   );
   assert.ok(waiverHtml.includes('GDPR Art. 6'));
   assert.ok(waiverHtml.includes('GDPR Art. 9'));
-  assert.ok(waiverHtml.includes('Silo 3'));
+  assert.ok(waiverHtml.includes('Contributo Ricerca Scientifica (Dati Pseudonimizzati)'));
 
   const modalHtml = renderToStaticMarkup(
     React.createElement(ConsumerOnboardingModal, {
@@ -283,7 +283,7 @@ async function main(): Promise<void> {
     })
   );
   assert.ok(modalHtml.includes('role="dialog"'));
-  assert.ok(modalHtml.includes('FLOW-1A'));
+  assert.ok(modalHtml.includes('Configurazione Profilo Personale (Piano Individuale)'));
   assert.ok(modalHtml.includes('Codice Azienda Movely'));
 
   console.log('consumer-onboarding.test.ts: ALL ASSERTIONS PASSED');

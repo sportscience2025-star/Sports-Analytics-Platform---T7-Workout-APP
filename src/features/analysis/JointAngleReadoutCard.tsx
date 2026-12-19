@@ -149,7 +149,7 @@ export function JointAngleReadoutCard(props: JointAngleReadoutCardProps): React.
 
   return (
     <section
-      aria-label="Readout goniometro deterministico"
+      aria-label="Lettura goniometro video"
       style={{
         backgroundColor: '#111827',
         border: '1px solid #1f293d',
@@ -185,7 +185,7 @@ export function JointAngleReadoutCard(props: JointAngleReadoutCardProps): React.
             }}
           >
             <GoniometerBadgeIcon />
-            <span>LETTURA GONIOMETRICA 2D</span>
+            <span>LETTURA GONIOMETRICA</span>
           </div>
           <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.1rem', fontWeight: 700, color: '#f8fafc' }}>
             {jointMeta.label}
@@ -347,11 +347,11 @@ export function JointAngleReadoutCard(props: JointAngleReadoutCardProps): React.
             cursor: canSave ? 'pointer' : 'not-allowed',
           }}
         >
-          {isSaving ? 'Salvataggio coordinate...' : 'Salva Misurazione nello Storico (Silo 1)'}
+          {isSaving ? 'Salvataggio coordinate...' : 'Salva misurazione nello storico locale'}
         </button>
       ) : null}
 
-      {/* Informativa Isolamento Deterministico Tier 1 */}
+      {/* Informativa Elaborazione Locale */}
       <p
         style={{
           margin: 0,
@@ -362,11 +362,11 @@ export function JointAngleReadoutCard(props: JointAngleReadoutCardProps): React.
           paddingLeft: '0.65rem',
         }}
       >
-        Calcolo geometrico 2D deterministico sul piano dell&apos;immagine. Zero AI, zero RAG, zero
-        wearable BLE, nessuna correlazione con la programmazione o con il catalogo esercizi.
+        Calcolo geometrico sul piano dell&apos;immagine eseguito interamente in locale sul
+        dispositivo: video e foto non vengono inviati all&apos;esterno.
       </p>
 
-      {/* Storico Locale Silo 1 in Sola Lettura */}
+      {/* Storico Locale in Sola Lettura */}
       {savedMeasurements.length > 0 ? (
         <div
           style={{
@@ -387,7 +387,7 @@ export function JointAngleReadoutCard(props: JointAngleReadoutCardProps): React.
                 color: '#94a3b8',
               }}
             >
-              Storico Locale Silo 1 ({savedMeasurements.length})
+              Storico locale ({savedMeasurements.length})
             </span>
           </div>
 

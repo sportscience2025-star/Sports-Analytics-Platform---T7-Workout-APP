@@ -96,7 +96,11 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
   const powerChartRef = useRef<ChartJS | null>(null);
 
   useEffect(() => {
-    if (!results || points.length < MIN_POINTS_FOR_CHART) {
+    const validPoints = points.filter(
+      (p) => Number.isFinite(p.load) && Number.isFinite(p.velocity)
+    );
+
+    if (!results || validPoints.length < MIN_POINTS_FOR_CHART) {
       if (fvChartRef.current) {
         fvChartRef.current.destroy();
         fvChartRef.current = null;
@@ -108,19 +112,19 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
       return;
     }
 
-    const loads = points.map((p) => p.load);
+    const loads = validPoints.map((p) => p.load);
     const minLoad = Math.max(0, Math.min(...loads) * 0.85);
     const oneRMVal = results.oneRM.value || Math.max(...loads) * 1.2;
     const maxLoad = Math.max(oneRMVal * 1.08, Math.max(...loads) * 1.05, LOAD_STEP_ROUNDING_KG);
 
-    // --- GRAFICO 1: Profilo Carico - Velocita (Lineare OLS o Polinomiale 2° Grado) ---
+    // --- GRAFICO 1: Profilo Carico - Velocità (Lineare o Polinomiale 2° Grado) ---
     if (fvCanvasRef.current) {
       if (fvChartRef.current) {
         fvChartRef.current.destroy();
         fvChartRef.current = null;
       }
 
-      const scatterData = points.map((p) => ({ x: p.load, y: p.velocity }));
+      const scatterData = validPoints.map((p) => ({ x: p.load, y: p.velocity }));
       const curveData: { x: number; y: number }[] = [];
 
       for (let i = 0; i <= CURVE_POINTS_STEP_COUNT; i += 1) {
@@ -246,7 +250,7 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
                 border: { color: CHART_AXIS_BORDER_COLOR },
                 title: {
                   display: true,
-                  text: 'Velocita Media (m/s)',
+                  text: 'Velocità Media (m/s)',
                   color: CHART_TEXT_SECONDARY,
                   font: { family: CHART_FONT_FAMILY, size: CHART_TITLE_FONT_SIZE, weight: 600 },
                 },
@@ -387,15 +391,22 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
         });
       }
     }
+
+    return () => {
+      fvChartRef.current?.destroy();
+      fvChartRef.current = null;
+      powerChartRef.current?.destroy();
+      powerChartRef.current = null;
+    };
   }, [points, results, mvt]);
 
   const modelLabel =
     results?.modelType === 'quadratic' ? 'Polinomiale 2° grado' : 'Lineare OLS';
   const sourceBadge =
-    executionSource === EXECUTION_SOURCE_CLOUD ? 'CLOUD ENGINE 1' : 'LOCAL SANDBOX';
+    executionSource === EXECUTION_SOURCE_CLOUD ? 'Calcolo server' : 'Calcolo locale';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', minWidth: 0, maxWidth: '100%' }}>
       {/* Striscia Diagnostica Modello, Outlier IQR & ADR-01 Source */}
       {results ? (
         <div
@@ -467,8 +478,10 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           gap: '1rem',
+          minWidth: 0,
+          maxWidth: '100%',
         }}
       >
         {/* Grafico F-V */}
@@ -482,11 +495,14 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
             flexDirection: 'column',
             gap: '0.65rem',
             minWidth: 0,
+            maxWidth: '100%',
+            overflowX: 'auto',
+            boxSizing: 'border-box',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--t7-text-primary, #F3F5F7)' }}>
-              Profilo Carico-Velocita (F-V)
+              Profilo Carico-Velocità (F-V)
             </span>
             {results ? (
               <span
@@ -499,14 +515,15 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
                   padding: '0.18rem 0.5rem',
                   borderRadius: 'var(--t7-radius-sm, 6px)',
                   border: '1px solid var(--t7-border-subtle, rgba(255, 255, 255, 0.08))',
-                  whiteSpace: 'nowrap',
+                  maxWidth: '100%',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {results.equation}
               </span>
             ) : null}
           </div>
-          <div style={{ position: 'relative', height: '268px', width: '100%' }}>
+          <div style={{ position: 'relative', height: '268px', width: '100%', minWidth: 0 }}>
             <canvas ref={fvCanvasRef} />
           </div>
         </div>
@@ -522,6 +539,9 @@ export const ForceVelocityProfiler: React.FC<ForceVelocityProfilerProps> = ({
             flexDirection: 'column',
             gap: '0.65rem',
             minWidth: 0,
+            maxWidth: '100%',
+            overflowX: 'auto',
+            boxSizing: 'border-box',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>

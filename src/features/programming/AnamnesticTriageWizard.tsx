@@ -89,8 +89,24 @@ const SUCCESS_TEXT_SAFE = '#34D399';
 const SUCCESS_SURFACE_BG = 'rgba(16, 185, 129, 0.14)';
 const SUCCESS_BORDER_COLOR = 'rgba(16, 185, 129, 0.38)';
 
-const PATIENT_TYPE_OPTIONS: ReadonlyArray<'Atleta' | 'Clinico' | 'Clinico_Anziano'> =
-  Object.freeze(['Atleta', 'Clinico', 'Clinico_Anziano']);
+const PATIENT_TYPE_OPTIONS: ReadonlyArray<{
+  readonly value: 'Atleta' | 'Clinico' | 'Clinico_Anziano';
+  readonly label: string;
+}> = Object.freeze([
+  { value: 'Atleta', label: 'Atleta' },
+  { value: 'Clinico', label: 'Clinico' },
+  { value: 'Clinico_Anziano', label: 'Clinico Anziano' },
+]);
+
+const ROLE_DISPLAY_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  athlete: 'Atleta',
+  sc_coach: 'Preparatore Atletico',
+  head_coach: 'Allenatore Capo',
+  physiotherapist: 'Fisioterapista',
+  club_doctor: 'Medico Sociale',
+  admin: 'Amministratore',
+  researcher: 'Ricercatore',
+});
 
 const LEVEL_OPTIONS: ReadonlyArray<'Principiante' | 'Intermedio' | 'Avanzato'> =
   Object.freeze(['Principiante', 'Intermedio', 'Avanzato']);
@@ -128,24 +144,27 @@ const CATEGORY_DISPLAY_LABELS: Readonly<Record<ClinicalCategory, string>> = Obje
 });
 
 export interface AnamnesticTriageWizardProps {
-  /** Callback notificata alla generazione del macrociclo Tier 2 completo */
+  /** Eventuale macrociclo già generato da ripristinare al ritorno nella tab. */
+  readonly initialMacrocycle?: MacrocycleTier2Response | null;
+  /** Callback notificata alla generazione o modifica del macrociclo completo. */
   readonly onMacrocycleGenerated?: (response: MacrocycleTier2Response) => void;
-  /** Callback inoltrata a MacrocyclePeriodizationView per avviare la seduta nel WorkoutPlayerView */
+  /** Callback inoltrata a MacrocyclePeriodizationView per avviare la seduta nel WorkoutPlayerView. */
   readonly onLaunchSessionInPlayer?: (
     sessionTitle: string,
     exercises: readonly FormattedExercise[]
   ) => void;
-  /** Mostra automaticamente MacrocyclePeriodizationView sotto/al posto del wizard dopo la generazione (default: true) */
+  /** Mostra automaticamente MacrocyclePeriodizationView sotto/al posto del wizard dopo la generazione (default: true). */
   readonly showEmbeddedPeriodization?: boolean;
 }
 
 /**
- * Contenuto interno protetto dal FeatureGate Tier 2 del Wizard Anamnestico 119.
+ * Contenuto interno protetto dal FeatureGate Pro della Programmazione Clinica (6 Mesi).
  *
- * @param props - Callback opzionali di generazione macrociclo e lancio player
+ * @param props - Macrociclo iniziale opzionale, callback di generazione e lancio player
  * @returns Wizard anamnestico e vista risultato macrociclo
  */
 const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
+  initialMacrocycle = null,
   onMacrocycleGenerated,
   onLaunchSessionInPlayer,
   showEmbeddedPeriodization = true,
@@ -180,9 +199,11 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [generatedMacrocycle, setGeneratedMacrocycle] = useState<MacrocycleTier2Response | null>(
-    null
+    () => initialMacrocycle
   );
-  const [activeSubView, setActiveSubView] = useState<'wizard' | 'periodization'>('wizard');
+  const [activeSubView, setActiveSubView] = useState<'wizard' | 'periodization'>(() =>
+    initialMacrocycle && showEmbeddedPeriodization ? 'periodization' : 'wizard'
+  );
   const [focusedControlId, setFocusedControlId] = useState<string | null>(null);
   const lastAthleteIdRef = useRef<string>(resolvedAthleteId);
 
@@ -429,20 +450,30 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
     hasClinicalLicense,
   ]);
 
+  const handleMacrocycleUpdated = useCallback(
+    (updated: MacrocycleTier2Response): void => {
+      setGeneratedMacrocycle(updated);
+      onMacrocycleGenerated?.(updated);
+    },
+    [onMacrocycleGenerated]
+  );
+
   if (showEmbeddedPeriodization && activeSubView === 'periodization' && generatedMacrocycle) {
     return (
       <MacrocyclePeriodizationView
         macrocycle={generatedMacrocycle}
-        onMacrocycleChange={setGeneratedMacrocycle}
+        onMacrocycleChange={handleMacrocycleUpdated}
         onLaunchSessionInPlayer={onLaunchSessionInPlayer}
         onBackToWizard={() => setActiveSubView('wizard')}
       />
     );
   }
 
+  const roleLabel = ROLE_DISPLAY_LABELS[role] ?? 'Staff Tecnico';
+
   return (
     <section
-      aria-label="Wizard Triage Anamnestico 119 e Periodizzazione Tier 2"
+      aria-label="Programmazione Clinica (6 Mesi) e Valutazione Anamnestica"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -476,20 +507,20 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
               color: ACCENT_CYAN,
             }}
           >
-            FLOW-3B #09 • TIER 2 PRO • AI {TIER2_AI_QUOTA_PCT}% DETERMINISTICA (NO RAG)
+            PROGRAMMAZIONE CLINICA (6 MESI) • VALIDAZIONE DETERMINISTICA ({TIER2_AI_QUOTA_PCT}%)
           </span>
           <span style={{ fontSize: '0.76rem', color: TEXT_MUTED_SAFE }}>
-            Atleta: {resolvedAthleteName} | Ruolo: {role} | Licenza Clinica:{' '}
+            Atleta: {resolvedAthleteName} | Ruolo: {roleLabel} | Licenza Clinica:{' '}
             {hasClinicalLicense ? 'Attiva' : 'Non sanitaria'}
           </span>
         </div>
 
         <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: TEXT_PRIMARY_CONTRAST }}>
-          Triage Anamnestico {allConditions.length} Patologie & Macrociclo 4-24 Settimane
+          Programmazione Clinica (6 Mesi) — Anamnesi su {allConditions.length} Patologie
         </h2>
         <p style={{ margin: 0, fontSize: '0.84rem', color: TEXT_SECONDARY_CONTRAST, lineHeight: 1.5 }}>
           Seleziona eventuali patologie dal catalogo clinico ({allConditions.length} condizioni),
-          inserisci la storia degli infortuni pregressi e configura il macrociclo DUP o BLOCK con
+          inserisci la storia degli infortuni pregressi e configura il programma DUP o BLOCK fino a 24 settimane con
           scarico automatico -{DELOAD_VOLUME_REDUCTION_PCT}%.
         </p>
       </div>
@@ -582,8 +613,8 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
               }}
             >
               {PATIENT_TYPE_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
                 </option>
               ))}
             </select>
@@ -765,7 +796,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
         {/* Selezione Modello DUP / BLOCK */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
           <span style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST, fontWeight: 700 }}>
-            Modello Periodizzazione Tier 2
+            Modello Periodizzazione
           </span>
           <div
             style={{
@@ -986,10 +1017,10 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
           }}
         >
           <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            3. Classificatore Ternario Sicurezza Esercizi (EXCLUDED / ADAPTED / AVAILABLE)
+            3. Classificazione Sicurezza Esercizi (Escluso / Adattato / Idoneo)
           </h3>
           <span style={{ fontSize: '0.76rem', color: TEXT_MUTED_SAFE }}>
-            {isTriaging ? 'Aggiornamento triage 119...' : 'Triage sincronizzato via API Gateway'}
+            {isTriaging ? 'Aggiornamento valutazione clinica...' : 'Valutazione clinica aggiornata'}
           </span>
         </div>
 
@@ -1012,7 +1043,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
                 }}
               >
                 <div style={{ fontSize: '0.72rem', fontWeight: 800, color: ERROR_TEXT_SAFE }}>
-                  EXCLUDED (Vietati)
+                  Escluso (Vietati)
                 </div>
                 <div style={{ fontSize: '1.3rem', fontWeight: 800, color: TEXT_PRIMARY_CONTRAST }}>
                   {triagePreview.summary.excludedCount}
@@ -1029,7 +1060,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
                 }}
               >
                 <div style={{ fontSize: '0.72rem', fontWeight: 800, color: WARNING_TEXT_SAFE }}>
-                  ADAPTED (Adattati)
+                  Adattato
                 </div>
                 <div style={{ fontSize: '1.3rem', fontWeight: 800, color: TEXT_PRIMARY_CONTRAST }}>
                   {triagePreview.summary.adaptedCount}
@@ -1046,7 +1077,7 @@ const AnamnesticTriageWizardContent: React.FC<AnamnesticTriageWizardProps> = ({
                 }}
               >
                 <div style={{ fontSize: '0.72rem', fontWeight: 800, color: SUCCESS_TEXT_SAFE }}>
-                  AVAILABLE (Idonei)
+                  Idoneo
                 </div>
                 <div style={{ fontSize: '1.3rem', fontWeight: 800, color: TEXT_PRIMARY_CONTRAST }}>
                   {triagePreview.summary.availableCount}
@@ -1241,8 +1272,8 @@ export const AnamnesticTriageWizard: React.FC<AnamnesticTriageWizardProps> = (pr
   return (
     <FeatureGate
       requiredTier="tier2"
-      title="Triage Anamnestico 119 & Periodizzazione 6 Mesi"
-      description="La stratificazione clinica su 119 patologie (classificatore ternario EXCLUDED/ADAPTED/AVAILABLE) e i macrocicli 4-24 settimane DUP/BLOCK con scarico -40% sono riservati a Tier 2 Pro e Tier 3 Elite."
+      title="Programmazione Clinica (6 Mesi)"
+      description="La stratificazione clinica su 119 patologie (Escluso / Adattato / Idoneo) e la programmazione fino a 24 settimane con scarico automatico -40% sono riservate a Piano Pro e Piano Elite."
     >
       <AnamnesticTriageWizardContent {...props} />
     </FeatureGate>

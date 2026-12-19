@@ -12,7 +12,9 @@ import {
   isCoachSignerRole,
   type ApprovalRequest,
   type ApprovalSignatureSlot,
+  type ApprovalStatus,
 } from '../../services/api/communications-client';
+import { formatUserRoleLabel } from '../roster/role-labels';
 import {
   ACCENT_CYAN,
   ACCENT_INDIGO,
@@ -28,7 +30,14 @@ import {
 } from '../../components/common/ui-state-utils';
 
 export const DUAL_SIGN_RULE_TEXT =
-  'Controllo Human-in-the-Loop a 4 occhi: richiede due firme digitali su account distinti (Sanitario abilitato + Head Coach/S&C).';
+  'Controllo a doppia convalida: richiede due firme digitali su account distinti (Sanitario abilitato + Allenatore / Preparatore Atletico).';
+
+const APPROVAL_STATUS_LABELS: Readonly<Record<ApprovalStatus, string>> = Object.freeze({
+  pending: 'IN ATTESA',
+  partially_signed: 'FIRMA PARZIALE',
+  approved: 'APPROVATO',
+  rejected: 'RIFIUTATO',
+});
 
 export interface DualSignApprovalCardProps {
   readonly approval: ApprovalRequest;
@@ -87,8 +96,8 @@ export const DualSignApprovalCard: React.FC<DualSignApprovalCardProps> = ({
       >
         <span style={{ fontSize: '0.72rem', fontWeight: 700, color: ACCENT_CYAN }}>
           {approval.type === 'secret_vault_exercise'
-            ? 'SECRET VAULT EXERCISE'
-            : 'PROGRESSIONE RETURN TO PLAY'}
+            ? 'ARCHIVIO DI SALVATAGGIO A DOPPIA FIRMA'
+            : 'PROGRESSIONE RITORNO ALLO SPORT'}
         </span>
         <span
           style={{
@@ -100,7 +109,7 @@ export const DualSignApprovalCard: React.FC<DualSignApprovalCardProps> = ({
             color: isApproved ? '#34D399' : WARNING_TEXT_SAFE,
           }}
         >
-          {approval.status.toUpperCase()}
+          {APPROVAL_STATUS_LABELS[approval.status]}
         </span>
       </div>
 
@@ -139,7 +148,7 @@ export const DualSignApprovalCard: React.FC<DualSignApprovalCardProps> = ({
           </span>
           {approval.doctorSignature ? (
             <div style={{ fontSize: '0.75rem', color: '#34D399' }}>
-              Firmato da {approval.doctorSignature.signerLabel} ({approval.doctorSignature.accountId})
+              Firmato da {approval.doctorSignature.signerLabel} ({formatUserRoleLabel(approval.doctorSignature.signerRole)})
             </div>
           ) : (
             <button
@@ -178,11 +187,11 @@ export const DualSignApprovalCard: React.FC<DualSignApprovalCardProps> = ({
           }}
         >
           <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT_CYAN }}>
-            2. Firma Tecnica (Head Coach / S&C)
+            2. Firma Tecnica (Allenatore / Preparatore)
           </span>
           {approval.coachSignature ? (
             <div style={{ fontSize: '0.75rem', color: '#34D399' }}>
-              Firmato da {approval.coachSignature.signerLabel} ({approval.coachSignature.accountId})
+              Firmato da {approval.coachSignature.signerLabel} ({formatUserRoleLabel(approval.coachSignature.signerRole)})
             </div>
           ) : (
             <button
@@ -203,7 +212,7 @@ export const DualSignApprovalCard: React.FC<DualSignApprovalCardProps> = ({
                 cursor: canSignCoach ? 'pointer' : 'not-allowed',
               }}
             >
-              Firma come Coach / S&C
+              Firma come Allenatore / Preparatore
             </button>
           )}
         </div>

@@ -426,7 +426,7 @@ async function main(): Promise<void> {
     )
   );
   assert.ok(programmingTier1Html.includes('Programmazione Base'));
-  assert.ok(!programmingTier1Html.includes('Generatore Macrocicli'));
+  assert.ok(!programmingTier1Html.includes('Scheda Rapida'));
 
   const programmingTier2Html = renderToStaticMarkup(
     React.createElement(
@@ -439,7 +439,7 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(programmingTier2Html.includes('Generatore Macrocicli'));
+  assert.ok(programmingTier2Html.includes('Scheda Rapida'));
   assert.ok(programmingTier2Html.includes('Avvia Workout Player'));
 
   // 11. Raccordo ControlRoom -> DailyWorkoutCard -> WorkoutPlayerView + Evento Card T7 + Calendario
@@ -451,7 +451,7 @@ async function main(): Promise<void> {
 
   const resolvedWkt2 = resolvePresetForDailyWorkout('wkt_today_02');
   assert.ok(resolvedWkt2.preset !== null);
-  assert.strictEqual(resolvedWkt2.titleOverride, 'Conditioning Adattato & Mobilita Anca');
+  assert.strictEqual(resolvedWkt2.titleOverride, 'Conditioning Adattato & Mobilità Anca');
 
   const resolvedWkt3 = resolvePresetForDailyWorkout('wkt_today_03');
   assert.ok(resolvedWkt3.preset !== null);

@@ -125,14 +125,16 @@ export const PAPAnalysisView: React.FC = () => {
           type="button"
           onClick={loadPresetResponder}
           style={{
+            minHeight: '44px',
             fontSize: '0.8rem',
-            padding: '0.4rem 0.8rem',
+            padding: '0.45rem 0.85rem',
             background: '#1e293b',
             color: '#38bdf8',
             border: '1px solid #334155',
             borderRadius: '0.375rem',
             cursor: 'pointer',
-            fontWeight: 600
+            fontWeight: 600,
+            boxSizing: 'border-box'
           }}
         >
           Carica Esempio: Atleta Responder (+7.8%)
@@ -141,14 +143,16 @@ export const PAPAnalysisView: React.FC = () => {
           type="button"
           onClick={loadPresetFatigue}
           style={{
+            minHeight: '44px',
             fontSize: '0.8rem',
-            padding: '0.4rem 0.8rem',
+            padding: '0.45rem 0.85rem',
             background: '#1e293b',
             color: '#f87171',
             border: '1px solid #334155',
             borderRadius: '0.375rem',
             cursor: 'pointer',
-            fontWeight: 600
+            fontWeight: 600,
+            boxSizing: 'border-box'
           }}
         >
           Carica Esempio: Atleta Affaticato (-8.2%)
@@ -156,7 +160,7 @@ export const PAPAnalysisView: React.FC = () => {
       </div>
 
       {/* Griglia Principale: Profilo EUR & Protocollo PAP */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '1.5rem' }}>
         {/* Sezione 1: Profilazione Neuromuscolare (EUR, SJ, CMJ, Abalakov) */}
         <section
           style={{
@@ -166,7 +170,9 @@ export const PAPAnalysisView: React.FC = () => {
             padding: '1.25rem',
             display: 'flex',
             flexDirection: 'column',
-            gap: '1rem'
+            gap: '1rem',
+            minWidth: 0,
+            boxSizing: 'border-box'
           }}
         >
           <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#e2e8f0', margin: 0 }}>
@@ -174,8 +180,8 @@ export const PAPAnalysisView: React.FC = () => {
           </h3>
 
           {/* Form Inserimento Misure Basali */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '0.75rem' }}>
+            <div style={{ minWidth: 0 }}>
               <label htmlFor="sj-input" style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
                 Squat Jump - SJ (cm)
               </label>
@@ -188,6 +194,8 @@ export const PAPAnalysisView: React.FC = () => {
                 onChange={(e) => setSjHeight(parseFloat(e.target.value) || 0)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: '44px',
                   padding: '0.45rem 0.65rem',
                   background: '#1e293b',
                   border: '1px solid #334155',
@@ -199,7 +207,7 @@ export const PAPAnalysisView: React.FC = () => {
               />
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label htmlFor="cmj-input" style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
                 Countermovement - CMJ (cm)
               </label>
@@ -212,6 +220,8 @@ export const PAPAnalysisView: React.FC = () => {
                 onChange={(e) => setCmjHeight(parseFloat(e.target.value) || 0)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: '44px',
                   padding: '0.45rem 0.65rem',
                   background: '#1e293b',
                   border: '1px solid #334155',
@@ -223,7 +233,7 @@ export const PAPAnalysisView: React.FC = () => {
               />
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label htmlFor="abk-input" style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
                 Abalakov Jump - ABK (cm)
               </label>
@@ -236,6 +246,8 @@ export const PAPAnalysisView: React.FC = () => {
                 onChange={(e) => setAbkHeight(parseFloat(e.target.value) || 0)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: '44px',
                   padding: '0.45rem 0.65rem',
                   background: '#1e293b',
                   border: '1px solid #334155',
@@ -247,7 +259,7 @@ export const PAPAnalysisView: React.FC = () => {
               />
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label htmlFor="mass-input" style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
                 Massa Corporea (kg)
               </label>
@@ -260,6 +272,8 @@ export const PAPAnalysisView: React.FC = () => {
                 onChange={(e) => setBodyMassKg(parseFloat(e.target.value) || 70)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: '44px',
                   padding: '0.45rem 0.65rem',
                   background: '#1e293b',
                   border: '1px solid #334155',
@@ -271,7 +285,7 @@ export const PAPAnalysisView: React.FC = () => {
               />
             </div>
 
-            <div style={{ gridColumn: 'span 2' }}>
+            <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
               <label htmlFor="tc-input" style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
                 Tempo di Contatto - TC (ms)
               </label>
@@ -284,6 +298,8 @@ export const PAPAnalysisView: React.FC = () => {
                 onChange={(e) => setContactTimeMs(parseInt(e.target.value) || 200)}
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: '44px',
                   padding: '0.45rem 0.65rem',
                   background: '#1e293b',
                   border: '1px solid #334155',
@@ -297,7 +313,7 @@ export const PAPAnalysisView: React.FC = () => {
           </div>
 
           {/* Griglia Risultati Biomeccanici */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 130px), 1fr))', gap: '0.75rem' }}>
             <div style={{ background: '#1e293b', padding: '0.65rem', borderRadius: '0.375rem' }}>
               <span style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase' }}>EUR Ratio (CMJ/SJ)</span>
               <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#38bdf8' }}>
@@ -356,10 +372,12 @@ export const PAPAnalysisView: React.FC = () => {
             padding: '1.25rem',
             display: 'flex',
             flexDirection: 'column',
-            gap: '1rem'
+            gap: '1rem',
+            minWidth: 0,
+            boxSizing: 'border-box'
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#e2e8f0', margin: 0 }}>
               Protocollo Sperimentale PAP
             </h3>
@@ -368,13 +386,15 @@ export const PAPAnalysisView: React.FC = () => {
                 type="button"
                 onClick={clearPAPJumps}
                 style={{
+                  minHeight: '44px',
                   background: 'transparent',
                   color: '#94a3b8',
                   border: '1px solid #334155',
                   borderRadius: '0.25rem',
-                  padding: '0.25rem 0.5rem',
+                  padding: '0.45rem 0.75rem',
                   fontSize: '0.75rem',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  boxSizing: 'border-box'
                 }}
               >
                 Azzera Serie
@@ -383,12 +403,12 @@ export const PAPAnalysisView: React.FC = () => {
           </div>
 
           {/* Form Inserimento Salti Pre / Post */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <form onSubmit={handleAddPre} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '0.75rem' }}>
+            <form onSubmit={handleAddPre} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0 }}>
               <label htmlFor="pre-jump-val" style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
                 Aggiungi Baseline (cm):
               </label>
-              <div style={{ display: 'flex', gap: '0.35rem' }}>
+              <div style={{ display: 'flex', gap: '0.35rem', minWidth: 0 }}>
                 <input
                   id="pre-jump-val"
                   type="number"
@@ -398,7 +418,10 @@ export const PAPAnalysisView: React.FC = () => {
                   onChange={(e) => setInputPreJump(e.target.value)}
                   style={{
                     flex: 1,
-                    padding: '0.4rem 0.5rem',
+                    minWidth: 0,
+                    minHeight: '44px',
+                    boxSizing: 'border-box',
+                    padding: '0.45rem 0.55rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
                     borderRadius: '0.25rem',
@@ -408,14 +431,20 @@ export const PAPAnalysisView: React.FC = () => {
                 />
                 <button
                   type="submit"
+                  aria-label="Aggiungi salto baseline"
                   style={{
+                    minWidth: '44px',
+                    minHeight: '44px',
                     padding: '0.4rem 0.6rem',
                     background: '#334155',
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '0.25rem',
-                    fontSize: '0.75rem',
-                    cursor: 'pointer'
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    boxSizing: 'border-box'
                   }}
                 >
                   +
@@ -423,11 +452,11 @@ export const PAPAnalysisView: React.FC = () => {
               </div>
             </form>
 
-            <form onSubmit={handleAddPost} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            <form onSubmit={handleAddPost} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0 }}>
               <label htmlFor="post-jump-val" style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
                 Aggiungi Post-Attivazione (cm):
               </label>
-              <div style={{ display: 'flex', gap: '0.35rem' }}>
+              <div style={{ display: 'flex', gap: '0.35rem', minWidth: 0 }}>
                 <input
                   id="post-jump-val"
                   type="number"
@@ -437,7 +466,10 @@ export const PAPAnalysisView: React.FC = () => {
                   onChange={(e) => setInputPostJump(e.target.value)}
                   style={{
                     flex: 1,
-                    padding: '0.4rem 0.5rem',
+                    minWidth: 0,
+                    minHeight: '44px',
+                    boxSizing: 'border-box',
+                    padding: '0.45rem 0.55rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
                     borderRadius: '0.25rem',
@@ -447,14 +479,20 @@ export const PAPAnalysisView: React.FC = () => {
                 />
                 <button
                   type="submit"
+                  aria-label="Aggiungi salto post-attivazione"
                   style={{
+                    minWidth: '44px',
+                    minHeight: '44px',
                     padding: '0.4rem 0.6rem',
                     background: '#6366f1',
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '0.25rem',
-                    fontSize: '0.75rem',
-                    cursor: 'pointer'
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    boxSizing: 'border-box'
                   }}
                 >
                   +
@@ -464,8 +502,8 @@ export const PAPAnalysisView: React.FC = () => {
           </div>
 
           {/* Liste Salti Pre vs Post */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.8rem' }}>
-            <div style={{ background: '#1e293b', padding: '0.5rem', borderRadius: '0.375rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '0.75rem', fontSize: '0.8rem' }}>
+            <div style={{ background: '#1e293b', padding: '0.5rem', borderRadius: '0.375rem', minWidth: 0 }}>
               <span style={{ color: '#94a3b8', display: 'block', marginBottom: '0.25rem' }}>
                 Baseline ({baselineJumps.length}):
               </span>
@@ -474,18 +512,33 @@ export const PAPAnalysisView: React.FC = () => {
                   <span
                     key={idx}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
                       background: '#0f172a',
-                      padding: '0.2rem 0.4rem',
+                      paddingLeft: '0.55rem',
                       borderRadius: '0.25rem',
                       color: '#f8fafc',
-                      fontSize: '0.75rem'
+                      fontSize: '0.75rem',
+                      minHeight: '44px'
                     }}
                   >
                     {val.toFixed(1)} cm
                     <button
                       type="button"
+                      aria-label={`Rimuovi salto baseline ${val.toFixed(1)} cm`}
                       onClick={() => removeBaselineJump(idx)}
-                      style={{ background: 'transparent', border: 'none', color: '#ef4444', marginLeft: '0.25rem', cursor: 'pointer' }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#ef4444',
+                        cursor: 'pointer',
+                        minWidth: '44px',
+                        minHeight: '44px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 700
+                      }}
                     >
                       x
                     </button>
@@ -494,7 +547,7 @@ export const PAPAnalysisView: React.FC = () => {
               </div>
             </div>
 
-            <div style={{ background: '#1e293b', padding: '0.5rem', borderRadius: '0.375rem' }}>
+            <div style={{ background: '#1e293b', padding: '0.5rem', borderRadius: '0.375rem', minWidth: 0 }}>
               <span style={{ color: '#94a3b8', display: 'block', marginBottom: '0.25rem' }}>
                 Post ({postJumps.length}):
               </span>
@@ -503,18 +556,33 @@ export const PAPAnalysisView: React.FC = () => {
                   <span
                     key={idx}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
                       background: '#0f172a',
-                      padding: '0.2rem 0.4rem',
+                      paddingLeft: '0.55rem',
                       borderRadius: '0.25rem',
                       color: '#38bdf8',
-                      fontSize: '0.75rem'
+                      fontSize: '0.75rem',
+                      minHeight: '44px'
                     }}
                   >
                     {val.toFixed(1)} cm
                     <button
                       type="button"
+                      aria-label={`Rimuovi salto post-attivazione ${val.toFixed(1)} cm`}
                       onClick={() => removePostJump(idx)}
-                      style={{ background: 'transparent', border: 'none', color: '#ef4444', marginLeft: '0.25rem', cursor: 'pointer' }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#ef4444',
+                        cursor: 'pointer',
+                        minWidth: '44px',
+                        minHeight: '44px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 700
+                      }}
                     >
                       x
                     </button>
@@ -543,7 +611,7 @@ export const PAPAnalysisView: React.FC = () => {
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.5rem', marginTop: '0.6rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 110px), 1fr))', gap: '0.5rem', marginTop: '0.6rem' }}>
               <div>
                 <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Media Baseline:</span>
                 <strong style={{ display: 'block', fontSize: '0.85rem', color: '#f8fafc' }}>
@@ -598,8 +666,8 @@ export const PAPAnalysisView: React.FC = () => {
                   disabled={!canUsePairedTest}
                   onClick={() => setTestMode('paired')}
                   style={{
-                    minHeight: '32px',
-                    padding: '0.2rem 0.6rem',
+                    minHeight: '44px',
+                    padding: '0.35rem 0.65rem',
                     borderRadius: '0.35rem',
                     border: '1px solid rgba(255,255,255,0.14)',
                     background: testMode === 'paired' && canUsePairedTest ? '#6366f1' : '#0f172a',
@@ -615,8 +683,8 @@ export const PAPAnalysisView: React.FC = () => {
                   type="button"
                   onClick={() => setTestMode('two_sample')}
                   style={{
-                    minHeight: '32px',
-                    padding: '0.2rem 0.6rem',
+                    minHeight: '44px',
+                    padding: '0.35rem 0.65rem',
                     borderRadius: '0.35rem',
                     border: '1px solid rgba(255,255,255,0.14)',
                     background: testMode === 'two_sample' || !canUsePairedTest ? '#6366f1' : '#0f172a',

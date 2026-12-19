@@ -24,10 +24,10 @@ interface JointMatrixRowDef {
 }
 
 const JOINT_COLUMNS: readonly JointMatrixRowDef[] = Object.freeze([
-  { key: 'knee', label: 'KNEE' },
-  { key: 'hip', label: 'HIP' },
-  { key: 'ankle', label: 'ANKLE' },
-  { key: 'elbow', label: 'ELBOW' },
+  { key: 'knee', label: 'Ginocchio' },
+  { key: 'hip', label: 'Anca' },
+  { key: 'ankle', label: 'Caviglia' },
+  { key: 'elbow', label: 'Gomito' },
 ]);
 
 /**
@@ -55,16 +55,16 @@ export const BilateralJointMatrix: React.FC<BilateralJointMatrixProps> = ({ angl
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.07em', color: '#94a3b8' }}>
-          JOINT ANGLES · RIGHT · LEFT
+          ANGOLI ARTICOLARI · DESTRA · SINISTRA
         </span>
         <div style={{ display: 'inline-flex', gap: '0.85rem', fontSize: '0.72rem', fontWeight: 700 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: COLOR_RIGHT_SIDE }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: COLOR_RIGHT_SIDE }} />
-            RIGHT
+            Destra
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: COLOR_LEFT_SIDE }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: COLOR_LEFT_SIDE }} />
-            LEFT
+            Sinistra
           </span>
         </div>
       </div>
@@ -101,7 +101,7 @@ export const BilateralJointMatrix: React.FC<BilateralJointMatrixProps> = ({ angl
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.76rem', color: '#cbd5e1' }}>
                   <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: COLOR_RIGHT_SIDE }} />
-                  R
+                  Destra
                 </span>
                 <strong style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
                   {rightText}
@@ -111,7 +111,7 @@ export const BilateralJointMatrix: React.FC<BilateralJointMatrixProps> = ({ angl
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.76rem', color: '#cbd5e1' }}>
                   <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: COLOR_LEFT_SIDE }} />
-                  L
+                  Sinistra
                 </span>
                 <strong style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
                   {leftText}

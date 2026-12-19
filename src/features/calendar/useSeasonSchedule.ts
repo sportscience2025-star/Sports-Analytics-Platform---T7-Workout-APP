@@ -296,7 +296,7 @@ export function buildCalendarEventsFromMicrocycle(
       athleteId: firstWorkout.athleteId,
       teamId: firstWorkout.teamId,
       siloPartition,
-      notes: `Control Room Daily Workout (${firstWorkout.focus})`,
+      notes: `Allenamento del giorno (${firstWorkout.focus})`,
     });
   }
 

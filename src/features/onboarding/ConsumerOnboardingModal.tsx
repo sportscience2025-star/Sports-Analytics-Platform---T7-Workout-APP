@@ -57,12 +57,12 @@ export const CONSUMER_ONBOARDING_MODAL_Z_INDEX = 1280;
 export const CONSUMER_ONBOARDING_BACKDROP_BG = 'rgba(5, 7, 10, 0.86)';
 
 const STEP_LABELS: Readonly<Record<OnboardingStepId, string>> = Object.freeze({
-  auth_fork: '1. Accesso o Nuova Iscrizione (AUTH_FORK)',
+  auth_fork: '1. Accesso o Nuova Iscrizione',
   company_code: '2. Codice Azienda Movely Welfare',
-  anamnesis: '3. Anamnesi Base & Age Gate >= 18',
+  anamnesis: '3. Anamnesi Base & Età >= 18 anni',
   parq: '4. Screening Sanitario PAR-Q+ (7 Domande)',
   waiver: '5. Manleva Digitale & Consensi GDPR',
-  completed: '6. Profilo Consumer Attivo (Silo 1)',
+  completed: '6. Profilo Personale Attivo',
 });
 
 export interface ConsumerOnboardingModalProps {
@@ -191,7 +191,7 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
                 marginBottom: '0.2rem',
               }}
             >
-              FLOW-1A | TIER 1 CONSUMER | SILO 1
+          Configurazione Profilo Personale (Piano Individuale)
             </span>
             <h2
               id={titleId}
@@ -212,7 +212,7 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
                 color: TEXT_SECONDARY_CONTRAST,
               }}
             >
-              Configurazione guidata dell atleta Consumer con Age Gate (&gt;= {MIN_CONSUMER_AGE_YEARS}{' '}
+              Configurazione guidata dell&apos;atleta con verifica età (&gt;= {MIN_CONSUMER_AGE_YEARS}{' '}
               anni), bridge Movely opzionale e screening sanitario PAR-Q+.
             </p>
           </div>
@@ -287,7 +287,7 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
         {/* STEP 1: AUTH_FORK */}
         {state.currentStep === 'auth_fork' && (
           <section
-            aria-label="Scelta modalita di accesso o registrazione"
+            aria-label="Scelta modalità di accesso o registrazione"
             style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
           >
             <div
@@ -356,7 +356,7 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
               }}
             >
               <strong style={{ fontSize: '0.875rem', color: TEXT_PRIMARY_CONTRAST }}>
-                Hai gia un account? Accesso rapido 1-Tap (WebAuthn / OAuth)
+                Hai già un account? Accesso rapido 1-Tap (WebAuthn / OAuth)
               </strong>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <input
@@ -563,14 +563,14 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
                   fontSize: '0.85rem',
                 }}
               >
-                Age Gate attivo: e richiesta la maggiore eta (&gt;= {MIN_CONSUMER_AGE_YEARS} anni).
-                Eta rilevata: {onboarding.ageYears ?? 'non valida'}.
+                Verifica età attiva: è richiesta la maggiore età (&gt;= {MIN_CONSUMER_AGE_YEARS} anni).
+                Età rilevata: {onboarding.ageYears ?? 'non valida'}.
               </div>
             )}
 
             <div>
               <div style={{ fontSize: '0.825rem', color: TEXT_SECONDARY_CONTRAST, marginBottom: '0.45rem' }}>
-                Dolori articolari pregressi (opzionale — usati solo per i filtri esercizi su Silo 1):
+                Dolori articolari pregressi (opzionale — usati solo per i filtri esercizi personali):
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                 {JOINT_PAIN_OPTIONS.map((opt) => {
@@ -697,7 +697,7 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
             }}
           >
             <div style={{ fontSize: '1rem', fontWeight: 700, color: '#34D399' }}>
-              Profilo Consumer Attivato su Silo 1 ({state.completionResult.siloPartition})
+              Profilo Personale Attivato (Piano Individuale)
             </div>
 
             <dl
@@ -721,9 +721,9 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
                 </dd>
               </div>
               <div>
-                <dt style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>ID Atleta Silo 1</dt>
+                <dt style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Stato Profilo</dt>
                 <dd style={{ margin: '0.15rem 0 0', fontWeight: 600, fontSize: '0.85rem' }}>
-                  {state.completionResult.athleteId}
+                  Attivo
                 </dd>
               </div>
               <div>
@@ -770,7 +770,7 @@ export const ConsumerOnboardingModal: React.FC<ConsumerOnboardingModalProps> = (
                   cursor: 'pointer',
                 }}
               >
-                Entra nel Cockpit
+                Entra nella Dashboard
               </button>
             </div>
           </section>

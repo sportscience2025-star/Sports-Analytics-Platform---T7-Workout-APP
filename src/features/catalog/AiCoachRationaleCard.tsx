@@ -15,7 +15,7 @@ import {
 } from '../../services/api';
 import { TIER_LEVEL_PRO, type TierLevel } from '../../types/tier';
 
-export const AI_COACH_CARD_LABEL = 'AI Coach 70% Server-Side (Grounding Metadati 322 Paper - NO RAG Vettoriale)';
+export const AI_COACH_CARD_LABEL = 'Assistente Tecnico AI Coach (basato su 322 pubblicazioni scientifiche)';
 
 export interface AiCoachRationaleCardProps {
   readonly exerciseName: string;
@@ -109,7 +109,7 @@ export const AiCoachRationaleCard: React.FC<AiCoachRationaleCardProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc', textTransform: 'uppercase' }}>
-            Note Biomeccaniche &amp; AI Coach (70% Server-Side)
+            Note Biomeccaniche &amp; AI Coach
           </h3>
           <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
             {AI_COACH_CARD_LABEL}
@@ -126,7 +126,7 @@ export const AiCoachRationaleCard: React.FC<AiCoachRationaleCardProps> = ({
             border: '1px solid rgba(16, 185, 129, 0.32)',
           }}
         >
-          Zero RAG Vettoriale
+          Fonti Peer-Reviewed
         </span>
       </div>
 
@@ -182,7 +182,7 @@ export const AiCoachRationaleCard: React.FC<AiCoachRationaleCardProps> = ({
           disabled={isGenerating}
           onClick={() => void handleGenerateDraft()}
           style={{
-            minHeight: '42px',
+            minHeight: '44px',
             padding: '0.5rem 1rem',
             borderRadius: '0.375rem',
             border: '1px solid #6366f1',
@@ -243,7 +243,7 @@ export const AiCoachRationaleCard: React.FC<AiCoachRationaleCardProps> = ({
                 type="button"
                 onClick={handleAcceptAiDiff}
                 style={{
-                  minHeight: '36px',
+                  minHeight: '44px',
                   padding: '0.35rem 0.75rem',
                   borderRadius: '0.375rem',
                   border: '1px solid #10b981',
@@ -260,7 +260,7 @@ export const AiCoachRationaleCard: React.FC<AiCoachRationaleCardProps> = ({
                 type="button"
                 onClick={() => setDraft(null)}
                 style={{
-                  minHeight: '36px',
+                  minHeight: '44px',
                   padding: '0.35rem 0.75rem',
                   borderRadius: '0.375rem',
                   border: '1px solid #334155',

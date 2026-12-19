@@ -139,7 +139,7 @@ function testJointAngleReadoutCardSsr(): void {
   );
   assert.ok(validHtml.includes('Ginocchio'));
   assert.ok(validHtml.includes('90,0°'));
-  assert.ok(validHtml.includes('Zero AI, zero RAG, zero wearable BLE'));
+  assert.ok(validHtml.includes('eseguito interamente in locale sul dispositivo'));
   assert.strictEqual(EMOJI_PATTERN.test(validHtml), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(validHtml), false);
 
@@ -186,7 +186,7 @@ function testTier1AnalysisAndGoniometerSsr(): void {
       React.createElement(DeterministGoniometerView)
     )
   );
-  assert.ok(goniometerHtml.includes('FLOW-4A'));
+  assert.ok(goniometerHtml.includes('Goniometro video'));
   assert.ok(goniometerHtml.includes('Carica Video o Foto Locale'));
   assert.ok(goniometerHtml.includes('Seleziona articolazione'));
   assert.strictEqual(EMOJI_PATTERN.test(goniometerHtml), false);
@@ -213,8 +213,8 @@ function testTier1AnalysisAndGoniometerSsr(): void {
     )
   );
   assert.ok(tier1AnalysisHtml.includes('Revisione Biomeccanica Angoli Principali'));
-  assert.ok(tier1AnalysisHtml.includes('Trigonometria Deterministica (Zero AI)'));
-  assert.ok(tier1AnalysisHtml.includes('LETTURA GONIOMETRICA 2D'));
+  assert.ok(tier1AnalysisHtml.includes('Trigonometria deterministica'));
+  assert.ok(tier1AnalysisHtml.includes('LETTURA GONIOMETRICA'));
   assert.strictEqual(tier1AnalysisHtml.includes('Samozino'), false);
   assert.strictEqual(EMOJI_PATTERN.test(tier1AnalysisHtml), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(tier1AnalysisHtml), false);

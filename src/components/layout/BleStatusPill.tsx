@@ -45,7 +45,7 @@ export const BLE_FOCUS_RING_OUTLINE = '2px solid #38bdf8';
 export const BLE_FOCUS_RING_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 export const BLE_ACTION_ERROR_FALLBACK = 'Operazione BLE non riuscita. Riprova.';
 export const BLE_TIER1_GATING_NOTICE =
-  'Sensori BLE e wearable richiedono Tier 2 (Dispositivi T7) o Tier 3 (Hub Universale Any-Device).';
+  'Sensori Bluetooth e wearable disponibili dal Piano Professionista (dispositivi T7) o Piano Club (hub universale).';
 
 export type BleExtendedDeviceType = BleDeviceType | 't7_wearable';
 
@@ -241,7 +241,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
 
   let effectiveStatusLabel = connectionStatusLabel;
   if (!isBleAllowedForTier) {
-    effectiveStatusLabel = 'Richiede Tier 2+';
+    effectiveStatusLabel = 'Richiede Piano Professionista';
   } else if (isAnyConnected && !isVbtConnected && !isHeartRateConnected) {
     const primaryDevice = connectedDevices[0];
     effectiveStatusLabel = primaryDevice ? `${primaryDevice.name} connesso` : 'Sensore connesso';
@@ -249,13 +249,13 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
 
   let pillText = 'BLE';
   if (isSimulatorActive) {
-    pillText = 'SIM 10Hz';
+    pillText = 'PROVA 10 Hz';
   } else if (isAnyConnected) {
     pillText = 'BLE ATTIVO';
   } else if (repetitionCount > 0) {
     pillText = `VBT #${repetitionCount}`;
   } else if (!isBleAllowedForTier) {
-    pillText = 'BLE (T2+)';
+    pillText = 'BLE (Pro+)';
   }
 
   return (
@@ -393,7 +393,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
                 dev.connectionStatus === 'connecting' || dev.connectionStatus === 'disconnecting';
               const isDeviceAllowed = isDeviceAllowedForTier(dev, allowedTier);
               const isButtonDisabled = isTransitioning || !isDeviceAllowed;
-              const requiredTierBadge = dev.isT7Proprietary ? 'Tier 2+' : 'Tier 3';
+              const requiredTierBadge = dev.isT7Proprietary ? 'Piano Pro' : 'Piano Club';
               const controlId = `ble-dev-${dev.id}`;
 
               return (
@@ -501,7 +501,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
                   color: '#e2e8f0'
                 }}
               >
-                <div>Velocita: <strong>{formatVelocity(effectiveVelocity)}</strong></div>
+                <div>Velocità: <strong>{formatVelocity(effectiveVelocity)}</strong></div>
                 <div>Potenza: <strong>{formatPower(effectivePower)}</strong></div>
                 <div>Forza: <strong>{formatForce(effectiveForce)}</strong></div>
                 <div>Cardio: <strong>{formatHeartRate(heartRateBpm)}</strong></div>
@@ -533,7 +533,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
                 ...getFocusStyle('btn-sim')
               }}
             >
-              {isSimulatorActive ? 'Arresta Simulatore' : 'Avvia Simulatore 10 Hz'}
+              {isSimulatorActive ? 'Arresta modalità di prova' : 'Avvia modalità di prova 10 Hz'}
             </button>
 
             <button
@@ -558,7 +558,7 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
                 ...getFocusStyle('btn-mock-rep')
               }}
             >
-              Genera Ripetizione VBT Mock
+              Genera ripetizione di prova
             </button>
 
             <button

@@ -266,9 +266,9 @@ const TeamMicrocycleMDXWorkspace: React.FC<TeamMicrocycleMDXViewProps> = ({
     [effectiveAthletes, minutesByAthleteId]
   );
 
-  const activeClubId = sanitizeDisplayText(selectedTeam?.clubCode, 'T7-CLUB-BUNKER');
-  const activeTeamId = sanitizeDisplayText(selectedTeam?.id, 'team_bunker_01');
-  const activeTeamLabel = sanitizeDisplayText(teamName, 'T7 Elite Bunker Squad');
+  const activeClubId = sanitizeDisplayText(selectedTeam?.clubCode, 'T7-CLUB');
+  const activeTeamId = sanitizeDisplayText(selectedTeam?.id, 'team_pro_01');
+  const activeTeamLabel = sanitizeDisplayText(teamName, 'T7 Elite Squad');
 
   const microcyclePlan = useMemo(
     () =>
@@ -460,15 +460,14 @@ const TeamMicrocycleMDXWorkspace: React.FC<TeamMicrocycleMDXViewProps> = ({
                 color: TEXT_PRIMARY_CONTRAST,
               }}
             >
-              Team Microcycle MD-X, Coach Style Cloning & Stagione 52 Settimane
+              Piano squadra e stagione (52 Settimane)
             </h2>
             <span style={{ fontSize: '0.82rem', color: TEXT_SECONDARY_CONTRAST }}>
               Squadra: {activeTeamLabel} | Settimana {selectedWeekNumber}/{seasonTotalWeeks}
               {selectedWeekIsDeload ? ' [SCARICO -40%]' : ''}
               {typeof selectedWeekTargetLoadPct === 'number'
                 ? ` | Target Carico ${selectedWeekTargetLoadPct}%`
-                : ''}{' '}
-              | Partizione: {dataSilo}
+                : ''}
             </span>
           </div>
 
@@ -483,14 +482,14 @@ const TeamMicrocycleMDXWorkspace: React.FC<TeamMicrocycleMDXViewProps> = ({
               fontWeight: 700,
             }}
           >
-            Tier 3 Elite Bunker • Split Soglia {MINUTES_STARTER_THRESHOLD} min
+            Soglia Titolari {MINUTES_STARTER_THRESHOLD} min
           </span>
         </div>
 
         {/* Navigazione interna tra le 4 sotto-viste */}
         <nav
           role="tablist"
-          aria-label="Sezioni programmazione Team Microcycle Tier 3"
+          aria-label="Sezioni programmazione squadra e stagione"
           style={{
             display: 'flex',
             flexWrap: 'wrap',
@@ -572,7 +571,7 @@ const TeamMicrocycleMDXWorkspace: React.FC<TeamMicrocycleMDXViewProps> = ({
                   color: TEXT_PRIMARY_CONTRAST,
                 }}
               >
-                Modalita Settimana & Congestione Gare (Settimana {selectedWeekNumber})
+                Modalità Settimana &amp; Congestione Gare (Settimana {selectedWeekNumber})
               </h3>
               <span style={{ fontSize: '0.76rem', color: ACCENT_CYAN, fontWeight: 700 }}>
                 {microcyclePlan.matchCount} {microcyclePlan.matchCount === 1 ? 'Gara' : 'Gare'} in programma
@@ -880,7 +879,7 @@ const TeamMicrocycleMDXWorkspace: React.FC<TeamMicrocycleMDXViewProps> = ({
                     ...getCommonFocusStyle(focusedId === 'link-analisi'),
                   }}
                 >
-                  Data Analisi VBT/PAP (#analisi)
+                  Data Analysis
                 </a>
 
                 <a
@@ -904,6 +903,29 @@ const TeamMicrocycleMDXWorkspace: React.FC<TeamMicrocycleMDXViewProps> = ({
                   }}
                 >
                   Roster & EMR (#roster)
+                </a>
+
+                <a
+                  href="#readiness"
+                  onFocus={(e) => handleFocus('link-readiness', e)}
+                  onBlur={handleBlur}
+                  style={{
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    padding: '0.45rem 0.9rem',
+                    borderRadius: '10px',
+                    border: `1px solid ${INFO_BORDER_COLOR}`,
+                    backgroundColor: INFO_SURFACE_BG,
+                    color: ACCENT_CYAN,
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    boxSizing: 'border-box',
+                    ...getCommonFocusStyle(focusedId === 'link-readiness'),
+                  }}
+                >
+                  Readiness &amp; Rischio Infortuni
                 </a>
               </div>
             </div>
@@ -1357,8 +1379,8 @@ export const TeamMicrocycleMDXView: React.FC<TeamMicrocycleMDXViewProps> = (prop
   return (
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
-      title="Team Microcycle MD-X, Coach Style Cloning & Stagione 52 Settimane"
-      description="Microcicli di squadra MD-X con split automatico Titolari/Riserve (60 min), pianificazione virtualizzata fino a 52 settimane, Coach Style Cloning su Silo 2 KMS e protocolli RTP clinici a 6 fasi."
+      title="Piano squadra e stagione (52 Settimane)"
+      description="Microcicli di squadra calibrati sulle partite con split Titolari e Riserve (60 min), pianificazione stagionale fino a 52 settimane, preferenze di allenamento del club e protocolli riabilitativi a 6 fasi."
     >
       <TeamMicrocycleMDXWorkspace {...props} />
     </FeatureGate>

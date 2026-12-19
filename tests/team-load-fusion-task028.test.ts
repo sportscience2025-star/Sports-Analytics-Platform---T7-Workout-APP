@@ -255,7 +255,7 @@ function testSsrTeamFusionComponents(): void {
       confidenceBandPct: 20,
     })
   );
-  assert.ok(badgeHtml.includes('Baseline di ruolo temporanea'));
+  assert.ok(badgeHtml.includes('Stima iniziale del profilo'));
   assert.ok(badgeHtml.includes('±20%'));
 
   const dualHtml = renderToStaticMarkup(
@@ -271,7 +271,7 @@ function testSsrTeamFusionComponents(): void {
     })
   );
   assert.ok(dualHtml.includes('w1 + w2 = 1.000'));
-  assert.ok(dualHtml.includes('TERZINO_FLUIDIFICANTE'));
+  assert.ok(dualHtml.includes('Terzino Fluidificante'));
   assert.ok(dualHtml.includes('Guardia 0/0 minuti attiva'));
 
   const tier3Html = renderToStaticMarkup(
@@ -286,8 +286,8 @@ function testSsrTeamFusionComponents(): void {
     )
   );
   assert.ok(tier3Html.includes('team-load-fusion-root'));
-  assert.ok(tier3Html.includes('Excel (.xlsx Sbloccato)'));
-  assert.ok(tier3Html.includes('PowerPoint (.pptx Engine 5)'));
+  assert.ok(tier3Html.includes('Excel (.xlsx modificabile)'));
+  assert.ok(tier3Html.includes('PowerPoint (.pptx)'));
   assert.strictEqual(EMOJI_PATTERN.test(tier3Html), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(tier3Html), false);
 
@@ -302,7 +302,7 @@ function testSsrTeamFusionComponents(): void {
       )
     )
   );
-  assert.ok(tier2Html.includes('Tier 3 Elite'));
+  assert.ok(tier2Html.includes('Piano Elite'));
   assert.strictEqual(tier2Html.includes('team-load-fusion-root'), false);
 }
 

@@ -14,8 +14,10 @@ import { useModalDialog } from '../../hooks/useModalDialog';
 import type {
   ApprovalRequest,
   ApprovalSignatureSlot,
+  NotificationCategory,
   NotificationItem,
 } from '../../services/api/communications-client';
+import { formatItalianDateTime } from '../roster/role-labels';
 import {
   ACCENT_CYAN,
   ERROR_BORDER_COLOR,
@@ -37,6 +39,14 @@ import { DualSignApprovalCard } from './DualSignApprovalCard';
 export const INBOX_DRAWER_MAX_WIDTH_PX = 760;
 export const INBOX_DRAWER_Z_INDEX = 1320;
 export const INBOX_DRAWER_BACKDROP_BG = 'rgba(5, 7, 10, 0.85)';
+
+const NOTIFICATION_CATEGORY_LABELS: Readonly<Record<NotificationCategory, string>> = Object.freeze({
+  video_review: 'REVISIONE VIDEO',
+  pvt_completed: 'TEST PVT COMPLETATO',
+  hrv_anomaly: 'ANOMALIA HRV',
+  clinical_red_flag: 'ALLERTA CLINICA',
+  approval_pending: 'APPROVAZIONE IN ATTESA',
+});
 
 export interface InboxApprovalsPanelProps {
   readonly isOpen: boolean;
@@ -128,16 +138,16 @@ export const InboxApprovalsPanel: React.FC<InboxApprovalsPanelProps> = ({
         >
           <div>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT_CYAN }}>
-              CENTRO NOTIFICHE & HUMAN-IN-THE-LOOP | BADGE ATTIVI: {unreadBadgeCount}
+              CENTRO NOTIFICHE &amp; APPROVAZIONI | NON LETTE: {unreadBadgeCount}
             </span>
             <h2 id={titleId} style={{ margin: '0.2rem 0 0', fontSize: '1.15rem' }}>
-              Inbox Operativa & Approvazioni Doppia Firma
+              Notifiche e Approvazioni Doppia Firma
             </h2>
             <p
               id={descriptionId}
               style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}
             >
-              Revisione video, esiti test PVT, anomalie HRV, Red Flags e convalide a 2 account.
+              Revisione video, esiti test PVT, anomalie HRV, allerte cliniche e convalide a due firmatari.
             </p>
           </div>
 
@@ -183,7 +193,7 @@ export const InboxApprovalsPanel: React.FC<InboxApprovalsPanelProps> = ({
               type="button"
               onClick={onMarkAllRead}
               style={{
-                minHeight: '36px',
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                 padding: '0 0.75rem',
                 borderRadius: '8px',
                 border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -221,7 +231,7 @@ export const InboxApprovalsPanel: React.FC<InboxApprovalsPanelProps> = ({
             >
               <div>
                 <div style={{ fontSize: '0.72rem', fontWeight: 700, color: ACCENT_CYAN }}>
-                  {item.category.toUpperCase()} | {item.siloPartition}
+                  {NOTIFICATION_CATEGORY_LABELS[item.category]}
                 </div>
                 <div style={{ fontWeight: 700, fontSize: '0.88rem', marginTop: '0.15rem' }}>
                   {item.title}
@@ -230,7 +240,7 @@ export const InboxApprovalsPanel: React.FC<InboxApprovalsPanelProps> = ({
                   {item.summary}
                 </div>
                 <div style={{ fontSize: '0.7rem', color: TEXT_MUTED_SAFE, marginTop: '0.2rem' }}>
-                  {item.createdAtUtc}
+                  {formatItalianDateTime(item.createdAtUtc)}
                 </div>
               </div>
 
@@ -239,7 +249,7 @@ export const InboxApprovalsPanel: React.FC<InboxApprovalsPanelProps> = ({
                   type="button"
                   onClick={() => onMarkNotificationRead(item.id)}
                   style={{
-                    minHeight: '36px',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                     padding: '0 0.65rem',
                     borderRadius: '8px',
                     border: `1px solid ${SURFACE_BORDER_SUBTLE}`,

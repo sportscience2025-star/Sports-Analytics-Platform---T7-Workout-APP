@@ -41,10 +41,10 @@ import {
 } from './useProOnboarding';
 
 export const ORCID_CONFINEMENT_NOTICE =
-  'Confinamento Art. 348 c.p.: ORCID ID e riservato alla sola ricerca scientifica/accademica non clinica e NON abilita ad atti sanitari ne sostituisce P.IVA o Albo professionale.';
+  'Confinamento Art. 348 c.p.: ORCID ID è riservato alla sola ricerca scientifica/accademica non clinica e NON abilita ad atti sanitari né sostituisce P.IVA o Albo professionale.';
 
 export const REGISTER_MIGRATION_NOTICE =
-  'Albi sanitari vigenti: FNOMCEO (Medici), FNOFI (Fisioterapisti), TSRM-PSTRP (Dietisti), FNOB (Biologi Nutrizionisti, in sostituzione dell obsoleto ONB).';
+  "Albi sanitari vigenti: FNOMCEO (Medici), FNOFI (Fisioterapisti), TSRM-PSTRP (Dietisti), FNOB (Biologi Nutrizionisti, in sostituzione dell'obsoleto ONB).";
 
 export interface FiscalVerificationFormProps {
   readonly professionalTrack: ProProfessionalTrack;
@@ -137,7 +137,7 @@ export const FiscalVerificationForm: React.FC<FiscalVerificationFormProps> = ({
       {/* Selezione Ramo Professionale */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
         <span style={{ fontSize: '0.825rem', fontWeight: 600, color: TEXT_PRIMARY_CONTRAST }}>
-          Profilo Professionale (Tier 2 P.IVA — Silo 1 Pro)
+          Profilo Professionale (Piano Professionisti P.IVA)
         </span>
         <div
           style={{
@@ -254,7 +254,7 @@ export const FiscalVerificationForm: React.FC<FiscalVerificationFormProps> = ({
         </label>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.8rem' }}>
-          <span>Codice Destinatario SDI (7 char)</span>
+          <span>Codice Destinatario SDI (7 caratteri)</span>
           <input
             type="text"
             maxLength={7}
@@ -477,7 +477,7 @@ export const FiscalVerificationForm: React.FC<FiscalVerificationFormProps> = ({
         }}
       >
         <strong style={{ fontSize: '0.85rem', color: TEXT_PRIMARY_CONTRAST }}>
-          Verifica Identita Stripe 3D, Accrediti Stripe Connect & Polizza RC
+          Verifica Identità Stripe 3D, Accrediti Stripe Connect & Polizza RC
         </strong>
         <div
           style={{
@@ -548,6 +548,7 @@ export const FiscalVerificationForm: React.FC<FiscalVerificationFormProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '0.6rem',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
             fontSize: '0.8rem',
             color: TEXT_SECONDARY_CONTRAST,
             cursor: 'pointer',
@@ -557,9 +558,10 @@ export const FiscalVerificationForm: React.FC<FiscalVerificationFormProps> = ({
             type="checkbox"
             checked={requestManualReviewSandbox}
             onChange={(event) => onSandboxToggle(event.target.checked)}
+            style={{ width: '18px', height: '18px', flexShrink: 0, cursor: 'pointer' }}
           />
           <span>
-            Simula invio in revisione compliance manuale (attiva stato intermedio PRO_SANDBOX)
+            Simula invio in revisione compliance manuale (stato verifica in corso)
           </span>
         </label>
       </div>

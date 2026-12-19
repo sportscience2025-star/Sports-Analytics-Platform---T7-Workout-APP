@@ -737,7 +737,7 @@ function testReactSsrComponents(macrocycle: MacrocycleTier2Response): void {
   );
   assertSafeClinicalSsrHtml(tier2WizardHtml, 'AnamnesticTriageWizard (Tier 2)');
   assert.ok(tier2WizardHtml.includes('119'));
-  assert.ok(tier2WizardHtml.includes('EXCLUDED'));
+  assert.ok(tier2WizardHtml.includes('Escluso / Adattato / Idoneo'));
 
   // Tier 2: MacrocyclePeriodizationView con pannello AI 70%, ragUsed=false e 4 formati export
   const periodizationHtml = renderToStaticMarkup(
@@ -759,7 +759,7 @@ function testReactSsrComponents(macrocycle: MacrocycleTier2Response): void {
   assertSafeClinicalSsrHtml(periodizationHtml, 'MacrocyclePeriodizationView');
   assert.ok(periodizationHtml.includes('data-rag-used="false"'));
   assert.ok(periodizationHtml.includes('data-ai-quota-pct="70"'));
-  assert.ok(periodizationHtml.includes('NO RAG vettoriale'));
+  assert.ok(periodizationHtml.includes('Validazione deterministica (70%) ancorata alle fonti scientifiche'));
   assert.ok(periodizationHtml.includes('Esporta PDF'));
   assert.ok(periodizationHtml.includes('Esporta Excel (.xlsx)'));
   assert.ok(periodizationHtml.includes('Esporta Word (.docx)'));

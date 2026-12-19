@@ -14,8 +14,10 @@
  * - Regola 02: Zero numeri magici.
  */
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useMemo } from 'react';
 import { useProgramming } from '../../features/programming/useProgramming';
+import { useTier } from '../../hooks/useTier';
+import { evaluateClinicalRoleGuard } from '../../services/api/anamnestic-periodization-client';
 import type { ClinicalCategory } from '../../types/clinical';
 import type { Exercise } from '../../types/exercise';
 import type { FormattedExercise, WorkoutProgram } from '../../types/program';
@@ -129,6 +131,7 @@ export const WorkoutWizardView: React.FC = () => {
     resetProgram,
     updateProgram,
   } = useProgramming();
+  const { role, hasClinicalLicense } = useTier();
 
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('Tutte');
   const [conditionSearchText, setConditionSearchText] = useState<string>('');
@@ -176,6 +179,15 @@ export const WorkoutWizardView: React.FC = () => {
       c.description.toLowerCase().includes(conditionSearchText.toLowerCase());
     return matchesCat && matchesSearch;
   });
+
+  // Guardia normativa Art. 348 c.p.: segnala supervisione clinica quando un ruolo non clinico seleziona condizioni sensibili
+  const clinicalRoleGuard = useMemo(() => {
+    if (selectedConditionIds.length === 0) {
+      return { requiresClinicalSupervision: false, restrictedCategoriesPresent: [] };
+    }
+    const selectedObjects = allConditions.filter((c) => selectedConditionIds.includes(c.id));
+    return evaluateClinicalRoleGuard(role, hasClinicalLicense, selectedObjects);
+  }, [allConditions, selectedConditionIds, role, hasClinicalLicense]);
 
   const getRiskBadgeColor = (level: string) => {
     switch (level) {
@@ -302,7 +314,7 @@ export const WorkoutWizardView: React.FC = () => {
       if (!swapTarget || !program) return;
       if (excludedExerciseIds.has(replacement.id.trim().toLowerCase())) {
         setSwapBlockedError(
-          `Sostituzione bloccata per sicurezza clinica: "${replacement.name}" e classificato EXCLUDED dal triage attivo.`
+          `Sostituzione bloccata per sicurezza clinica: "${replacement.name}" è classificato Escluso dalla valutazione attiva.`
         );
         setSwapTarget(null);
         return;
@@ -375,7 +387,7 @@ export const WorkoutWizardView: React.FC = () => {
           'Seleziona un atleta dal Selettore Globale in alto per generare o consultare la scheda di allenamento periodizzata.',
       }}
     >
-    <div className="workout-wizard-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+    <div className="workout-wizard-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
       {/* Intestazione modulo */}
       <section
         className="section-header"
@@ -440,10 +452,10 @@ export const WorkoutWizardView: React.FC = () => {
           >
             <div>
               <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                PIANO BASE TIER 1 • ANTEPRIMA PRECONFIGURATA
+                PIANO BASE • ANTEPRIMA PRECONFIGURATA
               </span>
               <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#cbd5e1' }}>
-                Visualizzazione del programma preimpostato per {athleteFullName}. Passa a Tier 2 Pro per sbloccare il wizard anamnestico multi-patologia e l&apos;export Excel.
+                Visualizzazione del programma preimpostato per {athleteFullName}. Passa al Piano Pro per sbloccare il percorso anamnestico multi-patologia e l&apos;esportazione Excel.
               </p>
             </div>
           </div>
@@ -451,7 +463,7 @@ export const WorkoutWizardView: React.FC = () => {
           <FeatureGate
             requiredTier="tier2"
             title="Generatore Anamnestico & Periodizzazione Clinica"
-            description="La configurazione personalizzata di patologie cliniche, parametri di carico e periodizzazione multi-fase e disponibile dal piano Tier 2 Pro."
+            description="La configurazione personalizzata di patologie cliniche, parametri di carico e periodizzazione multi-fase è disponibile dal Piano Pro."
           >
             <></>
           </FeatureGate>
@@ -502,7 +514,20 @@ export const WorkoutWizardView: React.FC = () => {
           )}
 
           {/* Pannello Superiore: Parametri Atleta & Configurazione */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
+            <div
+              style={{
+                background: 'rgba(56, 189, 248, 0.08)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                borderRadius: '0.5rem',
+                padding: '0.75rem 1rem',
+                marginBottom: '0.85rem',
+                fontSize: '0.8rem',
+                color: '#cbd5e1',
+              }}
+            >
+              <strong>Scheda Rapida</strong> — Percorso essenziale con pochi parametri per creare subito il programma. Per anamnesi clinica estesa su 119 patologie e durata fino a 6 mesi, seleziona la scheda <strong>Programmazione Clinica (6 Mesi)</strong>.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
         {/* Form Anagrafica e Obiettivi */}
         <section
           style={{
@@ -512,14 +537,16 @@ export const WorkoutWizardView: React.FC = () => {
             padding: '1.25rem',
             display: 'flex',
             flexDirection: 'column',
-            gap: '1rem'
+            gap: '1rem',
+            minWidth: 0,
+            boxSizing: 'border-box'
           }}
         >
           <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#e2e8f0', margin: 0 }}>
             Profilo Atleta &amp; Parametri Allenamento
           </h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', minWidth: 0 }}>
             <div>
               <label
                 htmlFor="wizard-athlete-name"
@@ -535,6 +562,8 @@ export const WorkoutWizardView: React.FC = () => {
                 placeholder="es. Marco Bianchi"
                 style={{
                   width: '100%',
+                  minWidth: 0,
+                  minHeight: '44px',
                   padding: '0.5rem 0.75rem',
                   background: '#1e293b',
                   border: '1px solid #334155',
@@ -546,8 +575,8 @@ export const WorkoutWizardView: React.FC = () => {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.75rem' }}>
+              <div style={{ minWidth: 0 }}>
                 <label
                   htmlFor="wizard-patient-type"
                   style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
@@ -562,6 +591,9 @@ export const WorkoutWizardView: React.FC = () => {
                   }
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    minHeight: '44px',
+                    boxSizing: 'border-box',
                     padding: '0.5rem 0.75rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
@@ -576,7 +608,7 @@ export const WorkoutWizardView: React.FC = () => {
                 </select>
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label
                   htmlFor="wizard-level"
                   style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
@@ -591,6 +623,9 @@ export const WorkoutWizardView: React.FC = () => {
                   }
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    minHeight: '44px',
+                    boxSizing: 'border-box',
                     padding: '0.5rem 0.75rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
@@ -606,8 +641,8 @@ export const WorkoutWizardView: React.FC = () => {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.75rem' }}>
+              <div style={{ minWidth: 0 }}>
                 <label
                   htmlFor="wizard-goal"
                   style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
@@ -629,6 +664,9 @@ export const WorkoutWizardView: React.FC = () => {
                   }
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    minHeight: '44px',
+                    boxSizing: 'border-box',
                     padding: '0.5rem 0.75rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
@@ -645,7 +683,7 @@ export const WorkoutWizardView: React.FC = () => {
                 </select>
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label
                   htmlFor="wizard-sport"
                   style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
@@ -660,6 +698,8 @@ export const WorkoutWizardView: React.FC = () => {
                   placeholder="es. Powerlifting, Calcio, Basket"
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    minHeight: '44px',
                     padding: '0.5rem 0.75rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
@@ -672,8 +712,8 @@ export const WorkoutWizardView: React.FC = () => {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.75rem' }}>
+              <div style={{ minWidth: 0 }}>
                 <label
                   htmlFor="wizard-duration-weeks"
                   style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
@@ -686,6 +726,9 @@ export const WorkoutWizardView: React.FC = () => {
                   onChange={(e) => setDurationWeeks(Number(e.target.value))}
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    minHeight: '44px',
+                    boxSizing: 'border-box',
                     padding: '0.5rem 0.75rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
@@ -702,7 +745,7 @@ export const WorkoutWizardView: React.FC = () => {
                 </select>
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label
                   htmlFor="wizard-days-per-week"
                   style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
@@ -715,6 +758,9 @@ export const WorkoutWizardView: React.FC = () => {
                   onChange={(e) => setDaysPerWeek(Number(e.target.value))}
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    minHeight: '44px',
+                    boxSizing: 'border-box',
                     padding: '0.5rem 0.75rem',
                     background: '#1e293b',
                     border: '1px solid #334155',
@@ -892,16 +938,37 @@ export const WorkoutWizardView: React.FC = () => {
           )}
         </div>
 
-        {/* Categorie e Ricerca */}
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+          {clinicalRoleGuard.requiresClinicalSupervision && (
+            <div
+              role="alert"
+              data-clinical-role-guard="warning"
+              style={{
+                background: 'rgba(245, 158, 11, 0.12)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                borderRadius: '0.5rem',
+                padding: '0.75rem 1rem',
+                color: '#fcd34d',
+                fontSize: '0.8rem',
+                lineHeight: 1.45,
+              }}
+            >
+              <strong>Attenzione — Supervisione Clinica Richiesta (Art. 348 c.p.):</strong>{' '}
+              {clinicalRoleGuard.warningMessage ??
+                'Le condizioni cliniche selezionate richiedono valutazione e supervisione diretta di un professionista sanitario abilitato.'}
+            </div>
+          )}
+
+          {/* Categorie e Ricerca */}
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }}>
+          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', minWidth: 0 }}>
             {['Tutte', ...categories].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategoryFilter(cat)}
                   style={{
-                    padding: '0.3rem 0.65rem',
+                    minHeight: '44px',
+                    padding: '0.35rem 0.7rem',
                     fontSize: '0.75rem',
                     borderRadius: '0.25rem',
                     border: 'none',
@@ -922,13 +989,17 @@ export const WorkoutWizardView: React.FC = () => {
             onChange={(e) => setConditionSearchText(e.target.value)}
             style={{
               marginLeft: 'auto',
-              padding: '0.35rem 0.65rem',
+              minHeight: '44px',
+              padding: '0.45rem 0.65rem',
               background: '#1e293b',
               border: '1px solid #334155',
               borderRadius: '0.25rem',
               color: '#f8fafc',
               fontSize: '0.8rem',
-              minWidth: '200px'
+              minWidth: 0,
+              width: '100%',
+              maxWidth: '280px',
+              boxSizing: 'border-box'
             }}
           />
         </div>
@@ -947,11 +1018,16 @@ export const WorkoutWizardView: React.FC = () => {
             const isSelected = selectedConditionIds.includes(cond.id);
             const b = getRiskBadgeColor(cond.riskLevel);
             return (
-              <div
+              <button
                 key={cond.id}
+                type="button"
+                aria-pressed={isSelected}
                 onClick={() => toggleCondition(cond.id)}
                 style={{
                   cursor: 'pointer',
+                  minHeight: '44px',
+                  width: '100%',
+                  textAlign: 'left',
                   padding: '0.5rem 0.75rem',
                   background: isSelected ? '#1e293b' : '#090d16',
                   border: isSelected ? '1px solid #6366f1' : '1px solid #1e293b',
@@ -964,7 +1040,7 @@ export const WorkoutWizardView: React.FC = () => {
               >
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#f8fafc' }}>{cond.name}</span>
-                  <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                  <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
                     {formatClinicalCategoryLabel(cond.category)}
                   </span>
                 </div>
@@ -978,9 +1054,9 @@ export const WorkoutWizardView: React.FC = () => {
                     border: `1px solid ${b.border}`
                   }}
                 >
-                  {cond.riskLevel.toUpperCase()}
+                  {cond.riskLevel === 'high' ? 'ALTO' : cond.riskLevel === 'medium' ? 'MEDIO' : 'BASSO'}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -995,14 +1071,18 @@ export const WorkoutWizardView: React.FC = () => {
             background: '#0f172a',
             border: '1px solid #1e293b',
             borderRadius: '0.5rem',
-            padding: '1.5rem',
+            padding: '1.25rem',
             display: 'flex',
             flexDirection: 'column',
-            gap: '1.25rem'
+            gap: '1.25rem',
+            maxWidth: '100%',
+            minWidth: 0,
+            overflowX: 'hidden',
+            boxSizing: 'border-box'
           }}
         >
           {/* Vista Interattiva a Schermo (Esclusa in fase di stampa da .screen-only-program-view) */}
-          <div className="screen-only-program-view" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div className="screen-only-program-view" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', maxWidth: '100%', minWidth: 0 }}>
             {/* Header Programma & Barra Azioni Superiore */}
             <div
               style={{
@@ -1072,7 +1152,7 @@ export const WorkoutWizardView: React.FC = () => {
                     letterSpacing: '0.05em',
                   }}
                 >
-                  METODOLOGIA RAG | 2026
+                  EVIDENZE SCIENTIFICHE | 2026
                 </span>
                 <span
                   style={{
@@ -1558,8 +1638,10 @@ export const WorkoutWizardView: React.FC = () => {
           role="status"
           style={{
             position: 'fixed',
-            bottom: '24px',
-            left: '24px',
+            bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))',
+            left: '16px',
+            right: '16px',
+            maxWidth: '420px',
             background: '#1e293b',
             border: '1px solid rgba(255, 255, 255, 0.15)',
             borderRadius: '10px',

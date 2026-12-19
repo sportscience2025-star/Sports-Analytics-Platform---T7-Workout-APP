@@ -489,8 +489,8 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(tier3WorkgroupsHtml.includes('Club Workgroups'));
-  assert.ok(tier3WorkgroupsHtml.includes('silo2_club_bunker'));
+  assert.ok(tier3WorkgroupsHtml.includes('Gruppi di lavoro &amp; Condivisione Reparto'));
+  assert.ok(tier3WorkgroupsHtml.includes('Crea Nuovo Gruppo di Lavoro per Reparto'));
 
   const tier3BatchHtml = renderToStaticMarkup(
     React.createElement(
@@ -537,9 +537,9 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(!tier3AthleteBlockedHtml.includes('Crea Workgroup Reparto'));
+  assert.ok(!tier3AthleteBlockedHtml.includes('Crea Nuovo Gruppo di Lavoro per Reparto'));
   assert.ok(!tier3AthleteBlockedHtml.includes('Consenso esplicito GDPR Art. 9'));
-  assert.ok(!tier3AthleteBlockedHtml.includes('separateFromVideoFrames: true'));
+  assert.ok(!tier3AthleteBlockedHtml.includes('Livello vettoriale non distruttivo'));
 
   const tier3TelestratorHtml = renderToStaticMarkup(
     React.createElement(
@@ -556,8 +556,8 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(tier3TelestratorHtml.includes('Vector Telestrator Overlay'));
-  assert.ok(tier3TelestratorHtml.includes('separateFromVideoFrames: true'));
+  assert.ok(tier3TelestratorHtml.includes('Strumenti Telestrator Vettoriale'));
+  assert.ok(tier3TelestratorHtml.includes('Livello vettoriale non distruttivo'));
 
   const tier2BlockedHtml = renderToStaticMarkup(
     React.createElement(
@@ -576,9 +576,9 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(!tier2BlockedHtml.includes('Crea Workgroup Reparto'));
+  assert.ok(!tier2BlockedHtml.includes('Crea Nuovo Gruppo di Lavoro per Reparto'));
   assert.ok(!tier2BlockedHtml.includes('Consenso esplicito GDPR Art. 9'));
-  assert.ok(!tier2BlockedHtml.includes('separateFromVideoFrames: true'));
+  assert.ok(!tier2BlockedHtml.includes('Livello vettoriale non distruttivo'));
 
   console.log(
     'PASS tests/club-collab-telestrator.test.ts (Tier 3/Silo 2, Batch 30 cap + GDPR Art. 9, Workgroups, Vector Telestrator anti-NaN & 4 tools)'

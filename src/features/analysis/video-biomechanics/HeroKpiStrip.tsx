@@ -58,7 +58,7 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
 
   return (
     <section
-      aria-label="Hero KPI Strip Sprint Gait"
+      aria-label="Indicatori principali corsa e scatto"
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
@@ -82,7 +82,7 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
         }}
       >
         <span style={{ fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-          10 M TIME
+          Tempo 10 m
         </span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem' }}>
           <strong style={{ fontSize: '2rem', fontWeight: 800, lineHeight: 1 }}>
@@ -91,11 +91,11 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
           <span style={{ fontSize: '0.88rem', fontWeight: 700 }}>s</span>
         </div>
         <span style={{ fontSize: '0.7rem', fontWeight: 700, opacity: 0.85 }}>
-          {isCalibrated ? 'Omografia 4-pt attiva' : 'Calibrazione 4-pt richiesta'}
+          {isCalibrated ? 'Calibrazione 4 punti attiva' : 'Calibrazione 4 punti richiesta'}
         </span>
       </div>
 
-      {/* Card 2: CONTACT (GCT ms) */}
+      {/* Card 2: Tempo di contatto */}
       <div
         style={{
           backgroundColor: '#111827',
@@ -110,7 +110,7 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
         }}
       >
         <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.07em', color: '#94a3b8' }}>
-          CONTACT (GCT)
+          Tempo di contatto
         </span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem' }}>
           <strong style={{ fontSize: '2rem', fontWeight: 800, lineHeight: 1, color: '#22c55e' }}>
@@ -119,11 +119,11 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
           <span style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 600 }}>ms</span>
         </div>
         <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
-          {`Risoluzione frame: ${uncertaintyText}`}
+          {`Risoluzione fotogramma: ${uncertaintyText}`}
         </span>
       </div>
 
-      {/* Card 3: FLIGHT (ms) */}
+      {/* Card 3: Tempo di volo */}
       <div
         style={{
           backgroundColor: '#111827',
@@ -138,7 +138,7 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
         }}
       >
         <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.07em', color: '#94a3b8' }}>
-          FLIGHT TIME
+          Tempo di volo
         </span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem' }}>
           <strong style={{ fontSize: '2rem', fontWeight: 800, lineHeight: 1, color: '#38bdf8' }}>
@@ -147,11 +147,11 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
           <span style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 600 }}>ms</span>
         </div>
         <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
-          {`Risoluzione frame: ${uncertaintyText}`}
+          {`Risoluzione fotogramma: ${uncertaintyText}`}
         </span>
       </div>
 
-      {/* Card 4: STEP LENGTH (m) */}
+      {/* Card 4: Lunghezza passo */}
       <div
         data-testid="kpi-step-length"
         style={{
@@ -167,7 +167,7 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
         }}
       >
         <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.07em', color: '#94a3b8' }}>
-          STEP LENGTH
+          Lunghezza passo
         </span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem' }}>
           <strong style={{ fontSize: '2rem', fontWeight: 800, lineHeight: 1, color: isCalibrated ? '#f8fafc' : '#64748b' }}>
@@ -176,7 +176,7 @@ export const HeroKpiStrip: React.FC<HeroKpiStripProps> = ({ kpis, isCalibrated }
           <span style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 600 }}>m</span>
         </div>
         <span style={{ fontSize: '0.7rem', color: isCalibrated ? '#34d399' : '#fbbf24' }}>
-          {isCalibrated ? 'Piano calibrato (m)' : 'Calibrazione 4-pt richiesta'}
+          {isCalibrated ? 'Piano calibrato (m)' : 'Calibrazione 4 punti richiesta'}
         </span>
       </div>
     </section>

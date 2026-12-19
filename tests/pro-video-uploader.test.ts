@@ -208,7 +208,7 @@ async function main(): Promise<void> {
       quality: 'Forza',
     })
   );
-  assert.ok(aiCardHtml.includes('Zero RAG Vettoriale'));
+  assert.ok(aiCardHtml.includes('Fonti Peer-Reviewed'));
   assert.ok(aiCardHtml.includes('Genera Bozza AI Coach (70%)'));
 
   const shareModalHtml = renderToStaticMarkup(
@@ -220,7 +220,7 @@ async function main(): Promise<void> {
       athletes: DEMO_ATHLETES,
     })
   );
-  assert.ok(shareModalHtml.includes('Vincolo Isolamento Tier 2 (Silo 1 Pro)'));
+  assert.ok(shareModalHtml.includes('Condivisione privata 1:1'));
   assert.ok(shareModalHtml.includes('GDPR Art. 9'));
 
   const tier2StudioHtml = renderToStaticMarkup(
@@ -234,7 +234,7 @@ async function main(): Promise<void> {
       )
     )
   );
-  assert.ok(tier2StudioHtml.includes('Pro Custom Video Uploader'));
+  assert.ok(tier2StudioHtml.includes('Studio Video Pro &amp; Analisi Tecnica'));
   assert.ok(tier2StudioHtml.includes('Assegna 1:1 a Singolo Atleta'));
 
   const tier1BlockedHtml = renderToStaticMarkup(
@@ -286,7 +286,7 @@ async function main(): Promise<void> {
   );
   assert.ok(modalVideoToggleHtml.includes('Video 1080p Reale'));
   assert.ok(modalVideoToggleHtml.includes('Modello 3D'));
-  assert.ok(modalVideoToggleHtml.includes(baseExercise.id));
+  assert.ok(modalVideoToggleHtml.includes(baseExercise.name));
 
   // 7. Verifica helper hash routing App.tsx
   assert.strictEqual(isProVideoCatalogHash('#catalog-pro-video'), true);

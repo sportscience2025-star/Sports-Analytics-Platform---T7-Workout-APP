@@ -138,7 +138,7 @@ function testPaperDetailModalSsr(): void {
       onClose: () => undefined,
     })
   );
-  assert.ok(tier1ModalHtml.includes('Modalita sola lettura (Tier 1)'));
+  assert.ok(tier1ModalHtml.includes('Modalità sola lettura (Piano Base)'));
   assert.ok(tier1ModalHtml.includes('https://doi.org/10.1249/MSS.0b013e318207f878'));
   assert.ok(tier1ModalHtml.includes('Distretti target:'));
   assert.strictEqual(tier1ModalHtml.includes('SINTESI_RISERVATA_TIER2'), false);
@@ -172,7 +172,7 @@ function testSourcesViewTierSsr(): void {
   );
   assert.ok(tier1Html.includes('SELEZIONE OPEN ACCESS'));
   assert.ok(tier1Html.includes('26'));
-  assert.ok(tier1Html.includes('NO AI, NO RAG'));
+  assert.ok(tier1Html.includes('SOLO STUDIO, NO AI'));
   assert.strictEqual(tier1Html.includes('CEBM '), false);
   assert.strictEqual(EMOJI_PATTERN.test(tier1Html), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(tier1Html), false);

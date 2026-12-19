@@ -79,7 +79,7 @@ const SYNTHETIC_CALIBRATION_SVG = [
   '<line x1="565" y1="305" x2="715" y2="435" stroke="#64748b" stroke-width="6" stroke-linecap="round"/>',
   '<line x1="715" y1="435" x2="565" y2="585" stroke="#64748b" stroke-width="6" stroke-linecap="round"/>',
   '<line x1="565" y1="585" x2="655" y2="605" stroke="#64748b" stroke-width="5" stroke-linecap="round"/>',
-  '<text x="36" y="48" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="18" font-weight="700">T7 REFERENCE FRAME 16:9 · CALIBRAZIONE PIANO SAGITTALE</text>',
+  '<text x="36" y="48" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="18" font-weight="700">RIFERIMENTO 16:9 · CALIBRAZIONE PIANO SAGITTALE</text>',
   '</svg>',
 ].join('');
 
@@ -656,7 +656,7 @@ export function DeterministGoniometerView(): React.ReactElement {
 
   return (
     <section
-      aria-label="Goniometro deterministico 2D Tier 1"
+      aria-label="Goniometro video"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -727,7 +727,7 @@ export function DeterministGoniometerView(): React.ReactElement {
                 aria-pressed={convention === 'INCLUDED_ANGLE'}
                 onClick={() => setConvention('INCLUDED_ANGLE')}
                 style={{
-                  minHeight: '38px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   padding: '0 0.75rem',
                   borderRadius: '0.4rem',
                   border: 'none',
@@ -738,14 +738,14 @@ export function DeterministGoniometerView(): React.ReactElement {
                   cursor: 'pointer',
                 }}
               >
-                Interno (0-180)
+                Interno (0-180°)
               </button>
               <button
                 type="button"
                 aria-pressed={convention === 'FLEXION_COMPLEMENT'}
                 onClick={() => setConvention('FLEXION_COMPLEMENT')}
                 style={{
-                  minHeight: '38px',
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                   padding: '0 0.75rem',
                   borderRadius: '0.4rem',
                   border: 'none',
@@ -756,7 +756,7 @@ export function DeterministGoniometerView(): React.ReactElement {
                   cursor: 'pointer',
                 }}
               >
-                Flessione (180 - theta)
+                Flessione (180° - θ)
               </button>
             </div>
           </div>
@@ -865,7 +865,7 @@ export function DeterministGoniometerView(): React.ReactElement {
                   color: COLOR_AMBER,
                 }}
               >
-                FLOW-4A · GONIOMETRO DETERMINISTICO TIER 1
+                Goniometro video
               </span>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#f8fafc' }}>
                 Carica un video o una foto per misurare gli angoli articolari

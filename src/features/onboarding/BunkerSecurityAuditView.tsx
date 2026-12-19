@@ -60,7 +60,7 @@ export const BunkerSecurityAuditView: React.FC<BunkerSecurityAuditViewProps> = (
 
   return (
     <section
-      aria-label="Stato crittografia KMS Bunker e Audit Log WORM"
+      aria-label="Stato sicurezza crittografica area riservata club e registro verifiche"
       style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
       {isLocalPreview && (
@@ -76,8 +76,8 @@ export const BunkerSecurityAuditView: React.FC<BunkerSecurityAuditViewProps> = (
             fontWeight: 600,
           }}
         >
-          [{ENTERPRISE_PREVIEW_TAG}] Anteprima locale di sviluppo: handshake SAML 2.0, attestazione
-          FIDO2, cifratura Cloud KMS e mTLS operano esclusivamente lato server in produzione (ADR-04).
+          Anteprima locale di sviluppo: l&apos;accesso federato, la chiave di sicurezza hardware,
+          la cifratura avanzata e i certificati dedicati operano esclusivamente lato server in produzione.
         </div>
       )}
 
@@ -93,22 +93,24 @@ export const BunkerSecurityAuditView: React.FC<BunkerSecurityAuditViewProps> = (
         }}
       >
         <div>
-          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Partizione Isolata</div>
-          <div style={{ fontWeight: 700, color: '#34D399' }}>{SILO2_CLUB_BUNKER}</div>
+          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Archivio Dati</div>
+          <div style={{ fontWeight: 700, color: '#34D399' }}>Area Riservata Club</div>
         </div>
         <div>
-          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Club Tenant ID</div>
+          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Codice Societario</div>
           <div style={{ fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>{clubTenantId}</div>
         </div>
         <div>
-          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Organico / Opt-in Silo 3</div>
+          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Organico / Consenso Ricerca</div>
           <div style={{ fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            {registeredMembersCount} membri ({researchOptInCount} Silo 3)
+            {registeredMembersCount} membri ({researchOptInCount} con consenso)
           </div>
         </div>
         <div>
-          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Modalita Esecuzione</div>
-          <div style={{ fontWeight: 700, color: ACCENT_CYAN }}>{executionMode}</div>
+          <div style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Modalità Esecuzione</div>
+          <div style={{ fontWeight: 700, color: ACCENT_CYAN }}>
+            {isLocalPreview ? 'Anteprima locale' : 'Produzione protetta'}
+          </div>
         </div>
       </div>
 
@@ -123,7 +125,7 @@ export const BunkerSecurityAuditView: React.FC<BunkerSecurityAuditViewProps> = (
           wordBreak: 'break-all',
         }}
       >
-        Chiave Cloud KMS (AES-256-GCM CMEK):{' '}
+        Sicurezza crittografica chiave dedicata:{' '}
         <strong style={{ color: TEXT_PRIMARY_CONTRAST }}>{kmsKeyResourceName}</strong>
       </div>
 
@@ -140,7 +142,7 @@ export const BunkerSecurityAuditView: React.FC<BunkerSecurityAuditViewProps> = (
             <tr style={{ borderBottom: `1px solid ${SURFACE_BORDER_SUBTLE}`, textAlign: 'left' }}>
               <th style={{ padding: '0.55rem' }}>Timestamp UTC</th>
               <th style={{ padding: '0.55rem' }}>Attore / Servizio</th>
-              <th style={{ padding: '0.55rem' }}>Evento Audit WORM</th>
+              <th style={{ padding: '0.55rem' }}>Evento di controllo immutabile</th>
               <th style={{ padding: '0.55rem' }}>Sigillo SHA-256</th>
             </tr>
           </thead>
@@ -201,7 +203,7 @@ export const BunkerSecurityAuditView: React.FC<BunkerSecurityAuditViewProps> = (
                 cursor: 'pointer',
               }}
             >
-              Accedi al Club Bunker (Silo 2)
+              Accedi all'Area Riservata Club
             </button>
           )}
         </div>

@@ -14,7 +14,6 @@ import { useModalDialog } from '../../hooks/useModalDialog';
 import { useTier } from '../../hooks/useTier';
 import { ApiGatewayError } from '../../services/api/contracts';
 import {
-  ERR_BROADCAST_FORBIDDEN,
   proAnalysisClient,
   type ProAnalysisShare1To1Response,
 } from '../../services/api/pro-analysis-client';
@@ -98,6 +97,21 @@ export function OneToOneAnalysisShareModal(
     }
   }, [isOpen, selectedAthlete]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) {
     return null;
   }
@@ -118,7 +132,7 @@ export function OneToOneAnalysisShareModal(
 
     if (selectedRecipientIds.length >= MAX_ALLOWED_RECIPIENTS) {
       setErrorBanner(
-        `403 ${ERR_BROADCAST_FORBIDDEN}: in Tier 2 Pro la condivisione e consentita verso 1 solo atleta alla volta. Deseleziona il destinatario corrente prima di sceglierne un altro.`
+        'Nel Piano Pro la condivisione è consentita verso un solo atleta alla volta. Deseleziona il destinatario corrente prima di sceglierne un altro.'
       );
       return;
     }
@@ -135,7 +149,7 @@ export function OneToOneAnalysisShareModal(
     if (selectedRecipientIds.length !== MAX_ALLOWED_RECIPIENTS) {
       setErrorBanner(
         selectedRecipientIds.length > MAX_ALLOWED_RECIPIENTS
-          ? `403 ${ERR_BROADCAST_FORBIDDEN}: invio multiplo bloccato in Tier 2.`
+          ? 'Invio multiplo non consentito nel Piano Pro.'
           : 'Seleziona esattamente 1 atleta destinatario per procedere.'
       );
       return;
@@ -214,10 +228,10 @@ export function OneToOneAnalysisShareModal(
                 color: '#38bdf8',
               }}
             >
-              CONDIVISIONE 1:1 · DATA ANALISI SILO 1 PRO
+              CONDIVISIONE 1:1 · DATA ANALYSIS
             </span>
             <h3 id={titleId} style={{ margin: '0.2rem 0 0', fontSize: '1.1rem', color: '#f8fafc' }}>
-              Invia Sessione &amp; Correzioni AI ({exerciseName})
+              Invia sessione e correzioni ({exerciseName})
             </h3>
           </div>
 
@@ -243,8 +257,8 @@ export function OneToOneAnalysisShareModal(
         </div>
 
         <p id={descriptionId} style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.45 }}>
-          La condivisione in Tier 2 Pro e vincolata al rapporto individuale 1:1 con un singolo atleta.
-          La sessione resta confinata nel vault Data Analisi e non viene pubblicata nel Catalogo Esercizi.
+          La condivisione nel Piano Pro è vincolata al rapporto individuale 1:1 con un singolo atleta.
+          La sessione resta riservata nella sezione Data Analysis e non viene pubblicata nel catalogo esercizi.
         </p>
 
         {/* Selettore Singolo Atleta (anti-broadcast senza auto-selezione di ripiego) */}
@@ -317,6 +331,7 @@ export function OneToOneAnalysisShareModal(
             display: 'flex',
             alignItems: 'flex-start',
             gap: '0.6rem',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
             backgroundColor: '#0b0e14',
             border: '1px solid #1e293b',
             borderRadius: '0.6rem',
@@ -331,8 +346,8 @@ export function OneToOneAnalysisShareModal(
             style={{ width: '18px', height: '18px', marginTop: '2px', flexShrink: 0 }}
           />
           <span style={{ fontSize: '0.78rem', color: '#cbd5e1', lineHeight: 1.4 }}>
-            Confermo il consenso GDPR Art. 9 dell&apos;atleta al trattamento ed invio individuale 1:1 dei dati
-            biomeccanici e video della sessione ({analysisSessionId}).
+            Confermo il consenso GDPR Art. 9 dell&apos;atleta al trattamento e all&apos;invio individuale 1:1 dei dati
+            biomeccanici e video della sessione.
           </span>
         </label>
 
@@ -364,8 +379,7 @@ export function OneToOneAnalysisShareModal(
               color: '#6ee7b7',
             }}
           >
-            Condivisione 1:1 completata. Ricevuta: <strong>{receipt.shareReceiptId}</strong> (Destinazione:{' '}
-            {receipt.storageDestination}).
+            Condivisione individuale 1:1 completata e archiviata in Data Analysis.
           </div>
         ) : null}
 

@@ -24,6 +24,7 @@ import {
 } from '../../components/common/ui-state-utils';
 import { WorkoutWizardView } from '../../components/wizard/WorkoutWizardView';
 import type { FormattedExercise } from '../../types/program';
+import type { MacrocycleTier2Response } from '../../services/api/contracts';
 import { AnamnesticTriageWizard } from './AnamnesticTriageWizard';
 import { TeamMicrocycleMDXView } from './TeamMicrocycleMDXView';
 import { ReadinessDashboardView } from '../readiness';
@@ -90,23 +91,26 @@ function convertAnamnesticSessionToPreset(
 }
 
 export interface ProgrammingViewProps {
-  /** Modalita di ingresso iniziale (es. `player` quando lanciato da Control Room o `#workout-player`). */
+  /** Modalità di ingresso iniziale (es. `player` quando lanciato da Dashboard o `#workout-player`). */
   readonly initialMode?: ProgrammingWorkspaceMode;
-  /** Identificativo opzionale della sessione giornaliera avviata dalla Control Room. */
+  /** Identificativo opzionale della sessione giornaliera avviata dalla Dashboard. */
   readonly initialWorkoutId?: string | null;
-  /** Callback invocata quando l utente esce dal player aperto in ingresso diretto. */
+  /** Titolo esplicito opzionale passato da calendario o deep-link al Player. */
+  readonly initialTitleOverride?: string;
+  /** Callback invocata quando l'utente esce dal player aperto in ingresso diretto. */
   readonly onExitDirectPlayer?: () => void;
 }
 
 /**
  * Componente principale del modulo Programmazione & Workout Player.
  *
- * @param props Modalita iniziale, eventuale ID scheda Control Room e callback uscita player
- * @returns Vista integrata Tier-aware (Catalogo/Player Tier 1 vs +Wizard Tier 2/3)
+ * @param props Modalità iniziale, eventuale ID/titolo scheda e callback uscita player
+ * @returns Vista integrata (Catalogo/Player Base vs Scheda Rapida / Programmazione Clinica / Piano Squadra / Readiness)
  */
 export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   initialMode,
   initialWorkoutId,
+  initialTitleOverride,
   onExitDirectPlayer,
 }) => {
   const { selectedAthlete } = useAthleteContext();
@@ -134,13 +138,19 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     () => (initialMode === 'player' ? initialResolution.preset : null)
   );
   const [playerTitleOverride, setPlayerTitleOverride] = useState<string | undefined>(
-    () => (initialMode === 'player' ? initialResolution.titleOverride : undefined)
+    () =>
+      initialMode === 'player'
+        ? initialTitleOverride ?? initialResolution.titleOverride
+        : undefined
   );
   const [isFreeWorkout, setIsFreeWorkout] = useState<boolean>(
     () => initialMode === 'player' && initialResolution.preset === null
   );
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
+  const [savedAnamnesticMacrocycle, setSavedAnamnesticMacrocycle] =
+    useState<MacrocycleTier2Response | null>(null);
   const prevInitialModeRef = useRef<ProgrammingWorkspaceMode | undefined>(initialMode);
+  const returnModeAfterPlayerRef = useRef<ProgrammingWorkspaceMode>(isTier1 ? 'catalog' : 'wizard');
 
   // Sincronizza ingressi diretti esterni e ritorno a initialMode === undefined (es. click "Workout" in Sidebar/BottomNav)
   useEffect(() => {
@@ -178,10 +188,10 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     }
     const resolved = resolvePresetForDailyWorkout(initialWorkoutId);
     setSelectedPreset(resolved.preset);
-    setPlayerTitleOverride(resolved.titleOverride);
+    setPlayerTitleOverride(initialTitleOverride ?? resolved.titleOverride);
     setIsFreeWorkout(resolved.preset === null);
     setMode('player');
-  }, [initialMode, initialWorkoutId, isTier1, isTier3]);
+  }, [initialMode, initialWorkoutId, initialTitleOverride, isTier1, isTier3]);
 
   // Protegge il confine Tier 1 e Tier 2 impedendo le viste riservate ai piani superiori
   useEffect(() => {
@@ -198,6 +208,9 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   }, [isTier1, isTier3, mode]);
 
   const handleStartProgram = useCallback((preset: PrebuiltProgramPreset): void => {
+    if (mode !== 'player') {
+      returnModeAfterPlayerRef.current = mode;
+    }
     setSelectedPreset(preset);
     setPlayerTitleOverride(undefined);
     setIsFreeWorkout(false);
@@ -205,9 +218,12 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
       window.history.replaceState(null, '', '#workout-player');
     }
-  }, []);
+  }, [mode]);
 
   const handleStartFreeWorkout = useCallback((): void => {
+    if (mode !== 'player') {
+      returnModeAfterPlayerRef.current = mode;
+    }
     setSelectedPreset(null);
     setPlayerTitleOverride(undefined);
     setIsFreeWorkout(true);
@@ -215,15 +231,20 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
       window.history.replaceState(null, '', '#workout-player');
     }
-  }, []);
+  }, [mode]);
 
   const handleExitPlayer = useCallback((): void => {
-    setMode('catalog');
-    if (typeof window !== 'undefined' && window.location.hash === '#workout-player') {
+    const fallbackMode = isTier1
+      ? 'catalog'
+      : returnModeAfterPlayerRef.current === 'player'
+      ? 'wizard'
+      : returnModeAfterPlayerRef.current;
+    setMode(fallbackMode);
+    if (typeof window !== 'undefined' && window.location.hash.startsWith('#workout-player')) {
       window.history.replaceState(null, '', '#programmazione');
     }
     onExitDirectPlayer?.();
-  }, [onExitDirectPlayer]);
+  }, [isTier1, onExitDirectPlayer]);
 
   const handleLaunchAnamnesticSessionInPlayer = useCallback(
     (sessionTitle: string, exercises: readonly FormattedExercise[]): void => {
@@ -259,7 +280,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       {!isTier1 && (
         <nav
-          aria-label="Modalita Programmazione"
+          aria-label="Modalità Programmazione"
           style={{
             maxWidth: '1280px',
             width: '100%',
@@ -301,7 +322,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
                 ...getCommonFocusStyle(focusedTab === 'tab-wizard'),
               }}
             >
-              Generatore Macrocicli
+              Scheda Rapida
             </button>
 
             <button
@@ -327,7 +348,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
                 ...getCommonFocusStyle(focusedTab === 'tab-anamnestic'),
               }}
             >
-              Triage 119 &amp; Macrocicli 24w
+              Programmazione Clinica (6 Mesi)
             </button>
 
             {isTier3 && (
@@ -354,7 +375,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
                   ...getCommonFocusStyle(focusedTab === 'tab-mdx-team'),
                 }}
               >
-                Microciclo MD-X &amp; 52w
+                Piano squadra e stagione
               </button>
             )}
 
@@ -457,6 +478,8 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
         />
       ) : mode === 'anamnestic' ? (
         <AnamnesticTriageWizard
+          initialMacrocycle={savedAnamnesticMacrocycle}
+          onMacrocycleGenerated={setSavedAnamnesticMacrocycle}
           onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
         />
       ) : mode === 'mdx_team' && isTier3 ? (

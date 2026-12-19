@@ -162,7 +162,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     marginTop: '0.35rem',
                   }}
                 >
-                  Operativita &amp; Staff
+                  Gestione squadra
                 </div>
               )}
               <button
@@ -173,12 +173,18 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={
                   allowed
-                    ? badgeCount > 0
+                    ? badgeCount > 0 && isAlertModule
+                      ? `${mod.label} — ${badgeCount} atleti richiedono verifica carico o clinica`
+                      : badgeCount > 0
                       ? `${mod.label} (${badgeCount})`
                       : mod.label
                     : `${mod.label} — Richiede ${requiredTierStyle.label}`
                 }
-                title={mod.description}
+                title={
+                  badgeCount > 0 && isAlertModule
+                    ? `${badgeCount} atleti richiedono verifica carico o clinica`
+                    : mod.description
+                }
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -222,26 +228,33 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
                 {!allowed ? (
                   <span
+                    title={`Richiede ${requiredTierStyle.label}`}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.25rem',
                       fontSize: '0.65rem',
                       fontWeight: 700,
-                      padding: '0.15rem 0.4rem',
+                      padding: '0.15rem 0.45rem',
                       borderRadius: '999px',
                       backgroundColor: requiredTierStyle.bgColor,
                       border: `1px solid ${requiredTierStyle.borderColor}`,
                       color: requiredTierStyle.textColor,
-                      flexShrink: 0
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap'
                     }}
                   >
                     <LockNavIcon />
-                    <span>{requiredTierStyle.label}</span>
+                    <span>{mod.requiredTier === 'tier2' ? 'Pro' : 'Club'}</span>
                   </span>
                 ) : badgeCount > 0 ? (
                   <span
                     aria-hidden="true"
+                    title={
+                      isAlertModule
+                        ? `${badgeCount} atleti richiedono verifica carico o clinica`
+                        : undefined
+                    }
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',

@@ -103,6 +103,22 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
   });
 
   useEffect(() => {
+    if (!isDialogActive || typeof window === 'undefined') {
+      return;
+    }
+    const handleEscapeKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEscapeKey);
+    return () => {
+      window.removeEventListener('keydown', handleEscapeKey);
+    };
+  }, [isDialogActive, onClose]);
+
+  useEffect(() => {
     setActiveTab(initialTab);
     setViewerMediaMode(exercise?.customVideo ? 'real-video' : 'model-3d');
   }, [exercise?.id, exercise?.customVideo, initialTab]);
@@ -202,18 +218,6 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
         >
           <div style={{ flex: '1 1 200px', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  fontSize: '0.75rem',
-                  padding: '0.2rem 0.5rem',
-                  borderRadius: '4px',
-                  background: SURFACE_SUBTLE_BG,
-                  color: TEXT_SECONDARY_CONTRAST,
-                  fontFamily: 'monospace',
-                }}
-              >
-                {exercise.id}
-              </span>
               <span
                 style={{
                   fontSize: '0.75rem',
@@ -478,7 +482,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   </button>
                   {exercise.baseExerciseId && (
                     <span style={{ fontSize: '0.75rem', color: TEXT_SECONDARY_CONTRAST }}>
-                      Collegato a base: <code>{exercise.baseExerciseId}</code>
+                      Modello 3D di riferimento: <strong>{linkedBaseExercise.name}</strong>
                     </span>
                   )}
                 </div>
@@ -491,7 +495,7 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
                   showFilmstrip={true}
                   showGoniometerToggle={true}
                   showSplitToggle={false}
-                  watermarkText="T7 PRO 1080p - SILO 1 PRO"
+                  watermarkText="T7 Studio Video Pro 1080p"
                 />
               ) : (
                 <Exercise3DViewer exercise={linkedBaseExercise} />

@@ -42,7 +42,7 @@ export const PRO_ONBOARDING_BACKDROP_BG = 'rgba(5, 7, 10, 0.86)';
 const PRO_STEP_LABELS: Readonly<Record<ProOnboardingStepId, string>> = Object.freeze({
   fiscal_verification: '1. Verifica Fiscale P.IVA, Albi Sanitari & KYC Stripe',
   contract_setup: `2. Contrattualistica Studio & Cap ${MAX_ATHLETES_TIER2} Atleti`,
-  completed: '3. Profilo Professionale Tier 2 Attivo (Silo 1 Pro)',
+  completed: '3. Profilo Professionale Attivo',
 });
 
 export interface ProOnboardingModalProps {
@@ -142,7 +142,7 @@ export const ProOnboardingModal: React.FC<ProOnboardingModalProps> = ({
                 marginBottom: '0.2rem',
               }}
             >
-              FLOW-1B | TIER 2 PRO P.IVA | SILO 1 PRO
+              Configurazione Studio Professionale (Piano Professionisti)
             </span>
             <h2
               id={titleId}
@@ -163,8 +163,8 @@ export const ProOnboardingModal: React.FC<ProOnboardingModalProps> = ({
                 color: TEXT_SECONDARY_CONTRAST,
               }}
             >
-              Setup fiscale anti-frode (P.IVA/ATECO/INI-PEC), Albi FNOMCEO/FNOFI/TSRM-PSTRP/FNOB,
-              confinamento ORCID e contrattualistica su partizione silo1_pro.
+              Setup fiscale (P.IVA/ATECO/INI-PEC), Albi FNOMCEO/FNOFI/TSRM-PSTRP/FNOB,
+              profilo scientifico ORCID e contrattualistica nell'area professionale riservata.
             </p>
           </div>
 
@@ -181,7 +181,9 @@ export const ProOnboardingModal: React.FC<ProOnboardingModalProps> = ({
             style={{
               minWidth: `${MIN_TOUCH_TARGET_PX}px`,
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-              padding: '0 0.75rem',
+              padding: '0 0.9rem',
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
               borderRadius: '10px',
               border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               backgroundColor: SURFACE_SUBTLE_BG,
@@ -302,7 +304,7 @@ export const ProOnboardingModal: React.FC<ProOnboardingModalProps> = ({
 
         {state.currentStep === 'completed' && state.completionResult && (
           <section
-            aria-label="Riepilogo attivazione Studio Pro Tier 2"
+            aria-label="Riepilogo attivazione Studio Professionale"
             style={{
               display: 'flex',
               flexDirection: 'column',
@@ -321,8 +323,8 @@ export const ProOnboardingModal: React.FC<ProOnboardingModalProps> = ({
               }}
             >
               {state.completionResult.sandboxMode
-                ? 'Studio Attivo in Modalita PRO_SANDBOX (Revisione Compliance)'
-                : 'Studio Verificato Attivo (Badge Blu Tier 2)'}
+                ? 'Studio Attivo in Modalità Verifica Compliance'
+                : 'Studio Verificato Attivo (Badge Blu Professionista)'}
             </div>
 
             <dl
@@ -340,9 +342,9 @@ export const ProOnboardingModal: React.FC<ProOnboardingModalProps> = ({
                 </dd>
               </div>
               <div>
-                <dt style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Partizione Dati</dt>
+                <dt style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>Archivio Dati</dt>
                 <dd style={{ margin: '0.15rem 0 0', fontWeight: 700 }}>
-                  {state.completionResult.siloPartition}
+                  Area Professionale Riservata
                 </dd>
               </div>
               <div>

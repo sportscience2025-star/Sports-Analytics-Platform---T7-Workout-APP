@@ -78,7 +78,7 @@ const STATUS_BADGE_MAP: Readonly<
 > = Object.freeze({
   queued: { label: 'IN CODA OFFLINE', bg: SURFACE_SUBTLE_BG, color: TEXT_SECONDARY_CONTRAST },
   uploading: { label: 'UPLOADING', bg: INFO_SURFACE_BG, color: INFO_TEXT_SAFE },
-  analyzing_ai: { label: 'ANALISI AI SILO 2', bg: 'rgba(168, 85, 247, 0.16)', color: '#D8B4FE' },
+  analyzing_ai: { label: 'ANALISI AI IN CORSO', bg: 'rgba(168, 85, 247, 0.16)', color: '#D8B4FE' },
   completed: { label: 'COMPLETATO', bg: SUCCESS_SURFACE_BG, color: SUCCESS_TEXT_SAFE },
   failed: { label: 'ERRORE', bg: ERROR_SURFACE_BG, color: ERROR_TEXT_SAFE },
   consent_blocked: {
@@ -302,7 +302,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
       setActiveJob(response.data);
     } catch (err: unknown) {
       setErrorMessage(
-        isApiGatewayError(err) ? err.message : 'Errore durante l invio del batch multi-atleta.'
+        isApiGatewayError(err) ? err.message : 'Errore durante l\'invio del caricamento multi-atleta.'
       );
     } finally {
       setIsSubmitting(false);
@@ -339,11 +339,11 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
       blockedRoles={BUNKER_BLOCKED_ROLES}
-      title="Batch Multi-Upload 30 Atleti & AI Silo 2"
-      description="Il caricamento simultaneo fino a 30 clip atleta con verifica consenso GDPR Art. 9 e correzioni AI individualizzate e riservato allo staff abilitato del piano Tier 3 Elite Bunker."
+      title="Caricamento video multi-atleta"
+      description="Il caricamento simultaneo fino a 30 clip atleta con verifica consenso GDPR Art. 9 e correzioni AI individualizzate è riservato allo staff abilitato del piano Elite."
     >
       <section
-        aria-label="Batch Multi-Upload Atleti per Esercizio"
+        aria-label="Caricamento video multi-atleta per esercizio"
         style={{
           background: SURFACE_DARK_BG,
           border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -366,10 +366,10 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
         >
           <div>
             <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, textTransform: 'uppercase', color: TEXT_PRIMARY_CONTRAST }}>
-              Batch Multi-Upload Atleti (Esercizio Unico)
+              Caricamento video multi-atleta (Esercizio Unico)
             </h3>
             <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-              Esercizio: <strong>{exerciseName}</strong> | Silo: <code>{dataSilo}</code> | Consenso GDPR Art. 9 obbligatorio per ogni atleta.
+              Esercizio: <strong>{exerciseName}</strong> | Consenso GDPR Art. 9 obbligatorio per ogni atleta.
             </p>
           </div>
 
@@ -511,9 +511,6 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
                     <strong style={{ fontSize: '0.85rem', color: TEXT_PRIMARY_CONTRAST }}>
                       {slot.athleteName}
                     </strong>
-                    <span style={{ marginLeft: '0.5rem', fontSize: '0.72rem', color: TEXT_SECONDARY_CONTRAST }}>
-                      ({slot.athleteId})
-                    </span>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -700,7 +697,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
               onChange={(e) => setSimulateOffline(e.target.checked)}
               style={{ width: 18, height: 18 }}
             />
-            <span>Simula modalita offline (accoda su SyncQueue Silo 2)</span>
+            <span>Simula modalità offline (accoda per sincronizzazione differita)</span>
           </label>
 
           <button
@@ -731,7 +728,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
               <span>
-                Avanzamento Job <code>{activeJob.jobId}</code> {activeJob.queuedOffline ? '(In coda offline Silo 2)' : ''}
+                Avanzamento caricamento {activeJob.queuedOffline ? '(In coda offline)' : ''}
               </span>
               <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{overallProgressPct}%</span>
             </div>
@@ -774,7 +771,7 @@ export const BatchMultiAthleteUploader: React.FC<BatchMultiAthleteUploaderProps>
             }}
           >
             <strong style={{ fontSize: '0.84rem', color: SUCCESS_TEXT_SAFE }}>
-              Correzioni AI Individualizzate (Server-Side Silo 2)
+              Correzioni AI Individualizzate
             </strong>
             {completedItems.map((item) => (
               <div

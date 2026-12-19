@@ -359,10 +359,11 @@ export const ExerciseContextMenu: React.FC<ExerciseContextMenuProps> = ({
 
             <div className="modal-form-grid-2">
               <div style={{ minWidth: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                <label htmlFor="ctx-menu-sets" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                   Serie
                 </label>
                 <input
+                  id="ctx-menu-sets"
                   type="number"
                   min="1"
                   max="10"
@@ -384,10 +385,11 @@ export const ExerciseContextMenu: React.FC<ExerciseContextMenuProps> = ({
               </div>
 
               <div style={{ minWidth: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                <label htmlFor="ctx-menu-reps" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                   Ripetizioni
                 </label>
                 <input
+                  id="ctx-menu-reps"
                   type="text"
                   value={editReps}
                   onChange={(e) => setEditReps(e.target.value)}
@@ -407,10 +409,11 @@ export const ExerciseContextMenu: React.FC<ExerciseContextMenuProps> = ({
               </div>
 
               <div style={{ minWidth: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                <label htmlFor="ctx-menu-load" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                   Carico (% 1RM)
                 </label>
                 <input
+                  id="ctx-menu-load"
                   type="number"
                   min="0"
                   max="120"
@@ -432,10 +435,11 @@ export const ExerciseContextMenu: React.FC<ExerciseContextMenuProps> = ({
               </div>
 
               <div style={{ minWidth: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                <label htmlFor="ctx-menu-rest" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                   Recupero (s)
                 </label>
                 <input
+                  id="ctx-menu-rest"
                   type="number"
                   min="0"
                   max="600"
@@ -458,10 +462,11 @@ export const ExerciseContextMenu: React.FC<ExerciseContextMenuProps> = ({
               </div>
 
               <div style={{ minWidth: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                <label htmlFor="ctx-menu-rpe" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                   RPE
                 </label>
                 <input
+                  id="ctx-menu-rpe"
                   type="number"
                   min="1"
                   max="10"

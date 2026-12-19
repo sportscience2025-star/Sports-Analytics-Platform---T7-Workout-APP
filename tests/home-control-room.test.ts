@@ -143,17 +143,17 @@ assert.ok(doctorBannerHtml.includes('Triage sanitario richiesto'));
 // -------------------------------------------------------------
 console.log('[Test 5] Testing Athlete vs Team context switching and researcher Silo 3 isolation...');
 const athleteCalibrationHtml = renderControlRoom('tier2', 'sc_coach', 'athlete', 'ath_02');
-assert.ok(athleteCalibrationHtml.includes('Control Room Atleta • Luca Bianchi'));
+assert.ok(athleteCalibrationHtml.includes('Dashboard Atleta • Luca Bianchi'));
 assert.ok(athleteCalibrationHtml.includes('Baseline di ruolo temporanea (fase di calibrazione: 4 sessioni registrate)'));
 assert.ok(athleteCalibrationHtml.includes('tabular-nums'));
 
 const teamTier3Html = renderControlRoom('tier3', 'head_coach', 'team');
-assert.ok(teamTier3Html.includes('Control Room Squadra • T7 Elite Performance Squad'));
+assert.ok(teamTier3Html.includes('Dashboard Squadra • T7 Elite Performance Squad'));
 assert.ok(teamTier3Html.includes('4 atleti monitorati'));
 assert.ok(teamTier3Html.includes('Alert Prioritari Squadra'));
 
 const researcherHtml = renderControlRoom('tier3', 'researcher', 'team');
-assert.ok(researcherHtml.includes('Partizione Research Warehouse Attiva (Silo 3)'));
+assert.ok(researcherHtml.includes('Area Ricerca Anonimizzata Attiva'));
 assert.strictEqual(researcherHtml.includes('Marco Rossi'), false);
 assert.strictEqual(researcherHtml.includes('Luca Bianchi'), false);
 assert.strictEqual(researcherHtml.includes('Alert Prioritari Squadra'), false);

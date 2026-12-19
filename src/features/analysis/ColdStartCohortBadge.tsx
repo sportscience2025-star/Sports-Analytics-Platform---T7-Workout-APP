@@ -40,7 +40,7 @@ const COLD_START_BADGE_MAP: Readonly<Record<ColdStartFallbackLevel, ColdStartBad
     textColor: '#38bdf8',
   },
   SILO3_BENCHMARK_BAND_20: {
-    label: `Baseline di ruolo temporanea (Benchmark Silo 3 · banda ±${COLD_START_BENCHMARK_BAND_PCT}%)`,
+    label: `Stima iniziale del profilo (Benchmark di riferimento anonimizzato · banda ±${COLD_START_BENCHMARK_BAND_PCT}%)`,
     description: 'Storico e coorte insufficienti: applicata banda di confidenza allargata ±20%.',
     borderColor: 'rgba(251, 191, 36, 0.45)',
     bgColor: 'rgba(251, 191, 36, 0.12)',

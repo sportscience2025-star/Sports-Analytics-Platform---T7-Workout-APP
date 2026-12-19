@@ -66,6 +66,9 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
       const res = await onFileDrop(file);
       if (res) {
         setUploadStatus(res);
+        if (res.success) {
+          setActiveTab('manual');
+        }
       }
     } catch (err) {
       setUploadStatus({
@@ -77,14 +80,14 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const l = parseFloat(newLoad);
-    const v = parseFloat(newVelocity);
+    const l = parseFloat(newLoad.trim().replace(',', '.'));
+    const v = parseFloat(newVelocity.trim().replace(',', '.'));
 
-    if (isNaN(l) || l <= 0) {
+    if (!Number.isFinite(l) || l <= 0) {
       setErrorMsg('Carico non valido (richiesto kg > 0)');
       return;
     }
-    if (isNaN(v) || v <= 0 || v > 3.0) {
+    if (!Number.isFinite(v) || v <= 0 || v > 3.0) {
       setErrorMsg('Velocità non valida (richiesto 0 < m/s <= 3.0)');
       return;
     }
@@ -129,6 +132,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
             color: activeTab === 'manual' ? '#f1f5f9' : '#94a3b8',
             border: 'none',
             borderRadius: '0.375rem',
+            minHeight: MIN_TOUCH_TARGET_PX,
             padding: '0.5rem',
             fontSize: '0.85rem',
             fontWeight: 600,
@@ -146,6 +150,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
             color: activeTab === 'file' ? '#f1f5f9' : '#94a3b8',
             border: 'none',
             borderRadius: '0.375rem',
+            minHeight: MIN_TOUCH_TARGET_PX,
             padding: '0.5rem',
             fontSize: '0.85rem',
             fontWeight: 600,
@@ -156,6 +161,24 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
           Carica File
         </button>
       </div>
+
+      {uploadStatus && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            padding: '0.65rem 0.85rem',
+            borderRadius: '0.375rem',
+            fontSize: '0.8rem',
+            lineHeight: 1.4,
+            background: uploadStatus.success ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            border: uploadStatus.success ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)',
+            color: uploadStatus.success ? '#34d399' : '#f87171',
+          }}
+        >
+          {uploadStatus.message}
+        </div>
+      )}
 
       {activeTab === 'file' ? (
         /* Sezione Carica File Drag & Drop */
@@ -179,7 +202,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               gap: '0.75rem',
             }}
           >
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="17 8 12 3 7 8" />
               <line x1="12" y1="3" x2="12" y2="15" />
@@ -191,6 +214,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               Riconoscimento automatico colonne Carico e Velocità
             </span>
             <label
+              htmlFor="vbt-file-upload"
               style={{
                 marginTop: '0.5rem',
                 background: '#6366f1',
@@ -200,10 +224,14 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: 'pointer',
+                minHeight: MIN_TOUCH_TARGET_PX,
+                display: 'inline-flex',
+                alignItems: 'center',
               }}
             >
               Seleziona File
               <input
+                id="vbt-file-upload"
                 type="file"
                 accept=".csv,.tsv,.txt,.xlsx,.xls"
                 style={{ display: 'none' }}
@@ -214,38 +242,27 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               />
             </label>
           </div>
-
-          {uploadStatus && (
-            <div
-              style={{
-                padding: '0.65rem 0.85rem',
-                borderRadius: '0.375rem',
-                fontSize: '0.8rem',
-                lineHeight: 1.4,
-                background: uploadStatus.success ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                border: uploadStatus.success ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)',
-                color: uploadStatus.success ? '#34d399' : '#f87171',
-              }}
-            >
-              {uploadStatus.message}
-            </div>
-          )}
         </div>
       ) : (
         /* Inserimento Manuale */
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Input Atleta */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
+            <label
+              htmlFor="vbt-athlete-name"
+              style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
+            >
               Atleta
             </label>
             <input
+              id="vbt-athlete-name"
               type="text"
               value={athleteName}
               onChange={(e) => onAthleteChange(e.target.value)}
               placeholder="Nome e cognome atleta"
               style={{
                 width: '100%',
+                minHeight: MIN_TOUCH_TARGET_PX,
                 boxSizing: 'border-box',
                 background: 'var(--bg-body, #0b0e14)',
                 border: '1px solid var(--border, #1f293d)',
@@ -260,14 +277,20 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
 
           {/* Selezione Esercizio */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
+            <label
+              htmlFor="vbt-exercise-select"
+              style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
+            >
               Esercizio / Tipo Test
             </label>
             <select
+              id="vbt-exercise-select"
               value={exerciseName}
               onChange={(e) => onExerciseChange(e.target.value)}
               style={{
                 width: '100%',
+                minHeight: MIN_TOUCH_TARGET_PX,
+                boxSizing: 'border-box',
                 background: 'var(--bg-body, #0b0e14)',
                 border: '1px solid var(--border, #1f293d)',
                 borderRadius: '0.375rem',
@@ -288,10 +311,15 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
 
           {/* Stepper MVT (Foto 2) */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
+            <span
+              id="vbt-mvt-label"
+              style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
+            >
               Soglia Velocità Minima (MVT)
-            </label>
+            </span>
             <div
+              role="group"
+              aria-labelledby="vbt-mvt-label"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -358,14 +386,20 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
 
           {/* Modello di Regressione */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
+            <label
+              htmlFor="vbt-regression-model"
+              style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}
+            >
               Modello di Regressione
             </label>
             <select
+              id="vbt-regression-model"
               value={regressionModel}
               onChange={(e) => onRegressionModelChange(e.target.value as 'auto_linear' | 'linear' | 'polynomial')}
               style={{
                 width: '100%',
+                minHeight: MIN_TOUCH_TARGET_PX,
+                boxSizing: 'border-box',
                 background: 'var(--bg-body, #0b0e14)',
                 border: '1px solid var(--border, #1f293d)',
                 borderRadius: '0.375rem',
@@ -384,20 +418,25 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
 
           {/* Form Aggiunta Singolo Punto */}
           <form onSubmit={handleAddSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8' }}>
+            <label
+              htmlFor="vbt-new-load"
+              style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8' }}
+            >
               Aggiungi Punto di Misurazione
             </label>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'stretch' }}>
               <input
-                type="number"
-                step="0.5"
-                min="1"
+                id="vbt-new-load"
+                type="text"
+                inputMode="decimal"
                 placeholder="Carico (kg)"
+                aria-label="Nuovo carico in chilogrammi"
                 value={newLoad}
                 onChange={(e) => setNewLoad(e.target.value)}
                 style={{
                   flex: '1 1 110px',
                   minWidth: 0,
+                  minHeight: MIN_TOUCH_TARGET_PX,
                   width: '100%',
                   boxSizing: 'border-box',
                   background: 'var(--bg-body, #0b0e14)',
@@ -410,16 +449,17 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                 }}
               />
               <input
-                type="number"
-                step="0.01"
-                min="0.05"
-                max="3.0"
+                id="vbt-new-velocity"
+                type="text"
+                inputMode="decimal"
                 placeholder="Velocità (m/s)"
+                aria-label="Nuova velocità in metri al secondo"
                 value={newVelocity}
                 onChange={(e) => setNewVelocity(e.target.value)}
                 style={{
                   flex: '1 1 110px',
                   minWidth: 0,
+                  minHeight: MIN_TOUCH_TARGET_PX,
                   width: '100%',
                   boxSizing: 'border-box',
                   background: 'var(--bg-body, #0b0e14)',
@@ -532,6 +572,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
                       <td style={{ padding: '0.35rem 0.6rem', textAlign: 'right' }}>
                         <button
                           type="button"
+                          aria-label={`Elimina punto ${idx + 1}: ${p.load} kg a ${p.velocity.toFixed(2)} m/s`}
                           onClick={() => onRemovePoint(idx)}
                           style={{
                             background: 'transparent',

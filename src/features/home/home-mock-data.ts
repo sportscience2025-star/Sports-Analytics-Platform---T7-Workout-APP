@@ -43,13 +43,21 @@ export const MAX_SESSION_DURATION_MIN = 600;
 export const MIN_POSITIVE_METRIC = 0;
 
 export const UNIT_MINUTES_SHORT = 'min';
-export const CERTIFICATION_BADGE_LABEL = 'T7 VERIFIED';
+export const CERTIFICATION_BADGE_LABEL = 'T7 CERTIFICATA';
 export const DEFAULT_BASELINE_MIN_MONTHS = 6;
 
 export const ROLE_ATHLETE_RESTRICTED: UserRole = 'athlete';
 export const ROLE_RESEARCHER_RESTRICTED: UserRole = 'researcher';
 
-export type MicrocycleSessionCategory = 'Forza/VBT' | 'Field/GPS' | 'Recovery' | 'Match' | 'Test';
+export type MicrocycleSessionCategory =
+  | 'Forza/VBT'
+  | 'Campo / GPS'
+  | 'Recupero'
+  | 'Partita'
+  | 'Test'
+  | 'Field/GPS'
+  | 'Recovery'
+  | 'Match';
 export type MicrocycleLoadFocus = 'Alta' | 'Media' | 'Bassa' | 'Gara';
 export type TeamHealthAlertCategory = 'acwr_spike' | 'readiness_drop' | 'rtp_status' | 'nutrition_flag';
 
@@ -150,7 +158,7 @@ export const DEMO_DAILY_WORKOUTS: readonly DailyWorkoutPlan[] = Object.freeze([
     id: 'wkt_today_02',
     athleteId: 'ath_02',
     teamId: 'team_pro_01',
-    title: 'Conditioning Adattato & Mobilita Anca',
+    title: 'Conditioning Adattato & Mobilità Anca',
     focus: 'Modulazione carico esterno + pre-attivazione catena posteriore',
     estimatedVolumeKg: 2640,
     estimatedDurationMin: 45,
@@ -165,7 +173,7 @@ export const DEMO_DAILY_WORKOUTS: readonly DailyWorkoutPlan[] = Object.freeze([
     athleteId: 'ath_03',
     teamId: 'team_pro_01',
     title: 'Ricondizionamento Neuromuscolare Controllato',
-    focus: 'Controllo eccentrico e stabilita monopodalica (Protocollo RTP)',
+    focus: 'Controllo eccentrico e stabilità monopodalica (Protocollo RTP)',
     estimatedVolumeKg: 1420,
     estimatedDurationMin: 40,
     exercisesCount: 4,
@@ -245,7 +253,7 @@ export const DEMO_MICROCYCLE_SLOTS: readonly MicrocycleDaySlot[] = Object.freeze
     dayTag: 'MD-3',
     dayLabel: 'Gio',
     dateLabel: '26 Nov',
-    sessionType: 'Field/GPS',
+    sessionType: 'Campo / GPS',
     loadFocus: 'Alta',
     eventNote: 'Esercitazioni campo HSR & sprint',
     isToday: false,
@@ -259,7 +267,7 @@ export const DEMO_MICROCYCLE_SLOTS: readonly MicrocycleDaySlot[] = Object.freeze
     dateLabel: '27 Nov',
     sessionType: 'Test',
     loadFocus: 'Media',
-    eventNote: 'Test reattivita CMJ & PVT-B mattina',
+    eventNote: 'Test reattività CMJ & PVT-B mattina',
     isToday: false,
     isMatchOrTest: true
   },
@@ -269,7 +277,7 @@ export const DEMO_MICROCYCLE_SLOTS: readonly MicrocycleDaySlot[] = Object.freeze
     dayTag: 'MD-1',
     dayLabel: 'Sab',
     dateLabel: '28 Nov',
-    sessionType: 'Recovery',
+    sessionType: 'Recupero',
     loadFocus: 'Bassa',
     eventNote: 'Attivazione neurale pre-gara',
     isToday: true,
@@ -281,7 +289,7 @@ export const DEMO_MICROCYCLE_SLOTS: readonly MicrocycleDaySlot[] = Object.freeze
     dayTag: 'MD',
     dayLabel: 'Dom',
     dateLabel: '29 Nov',
-    sessionType: 'Match',
+    sessionType: 'Partita',
     loadFocus: 'Gara',
     eventNote: 'Gara di Campionato • Kick-off 15:00',
     isToday: false,
@@ -299,7 +307,7 @@ export const DEMO_TEAM_HEALTH_ALERTS: readonly TeamHealthAlert[] = Object.freeze
     availabilityStatus: 'caution',
     acwr: 1.68,
     readinessScore: 68,
-    operationalNote: 'ACWR acuto sopra soglia 1,50 — Modulare volume ad alta velocita.'
+    operationalNote: 'ACWR acuto sopra soglia 1,50 — Modulare volume ad alta velocità.'
   },
   {
     id: 'alert_02',
@@ -533,8 +541,8 @@ export interface ControlRoomQuickAction {
 }
 
 export const CONTROL_ROOM_QUICK_ACTIONS: readonly ControlRoomQuickAction[] = Object.freeze([
-  { moduleId: 'programming', label: 'Programmazione' },
-  { moduleId: 'analysis', label: 'Data Analisi & VBT' },
-  { moduleId: 'catalog', label: 'Catalogo 3D' },
-  { moduleId: 'nutrition', label: 'Diario Nutrizione' }
+  { moduleId: 'analysis', label: 'Data Analysis' },
+  { moduleId: 'catalog', label: 'Esercizi' },
+  { moduleId: 'nutrition', label: 'Nutrizione' },
+  { moduleId: 'programming', label: 'Programmazione' }
 ]);

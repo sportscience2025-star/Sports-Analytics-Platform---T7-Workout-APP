@@ -109,7 +109,7 @@ function testAudioCodecValidationAndRlsCitation(): void {
 
   const coachCitation = buildRlsScopedCitation(rawCitation, 'sc_coach', false);
   assert.strictEqual(coachCitation.isAnonymized, true);
-  assert.strictEqual(coachCitation.sourceName, 'Referto clinico interno protetto (Silo 2 KMS)');
+  assert.strictEqual(coachCitation.sourceName, 'Referto clinico interno protetto');
 }
 
 /**
@@ -276,7 +276,7 @@ async function testRlsBeforeLlmAndConflictRules(): Promise<void> {
   assert.strictEqual(coachRes.data.conflictAlert.sourceCitation.isAnonymized, true);
   assert.strictEqual(
     coachRes.data.conflictAlert.sourceCitation.sourceName,
-    'Referto clinico interno protetto (Silo 2 KMS)'
+    'Referto clinico interno protetto'
   );
 
   const safeRes = await client.verifyWorkoutPlan({
@@ -455,7 +455,7 @@ async function testSsrComponentsAndRoleMasking(): Promise<void> {
   );
   assert.ok(doctorHtml.includes('conflict-alert-banner-root'));
   assert.ok(doctorHtml.includes('Tendinopatia rotulea sinistra'));
-  assert.ok(doctorHtml.includes('club_conflict_rules'));
+  assert.ok(doctorHtml.includes('Dettagli regola di sicurezza e fonte interna'));
 
   const coachCheck = await client.verifyWorkoutPlan({
     tier: TIER_LEVEL_ELITE,
@@ -504,8 +504,8 @@ async function testSsrComponentsAndRoleMasking(): Promise<void> {
     )
   );
   assert.ok(tier3PanelHtml.includes('role-based-rag-proxy-root'));
-  assert.ok(tier3PanelHtml.includes('FORCE_ROW_LEVEL_SECURITY_BEFORE_LLM'));
-  assert.ok(tier3PanelHtml.includes('VECTOR(768)'));
+  assert.ok(tier3PanelHtml.includes('Documenti riservati e controllo conflitti'));
+  assert.ok(tier3PanelHtml.includes('Interrogazione archivio e controllo conflitti scheda/referto'));
   assert.strictEqual(EMOJI_PATTERN.test(tier3PanelHtml), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(tier3PanelHtml), false);
 
@@ -524,7 +524,7 @@ async function testSsrComponentsAndRoleMasking(): Promise<void> {
       )
     )
   );
-  assert.ok(tier2PanelHtml.includes('Tier 3 Elite'));
+  assert.ok(tier2PanelHtml.includes('Piano Elite'));
   assert.strictEqual(tier2PanelHtml.includes('role-based-rag-proxy-root'), false);
 }
 

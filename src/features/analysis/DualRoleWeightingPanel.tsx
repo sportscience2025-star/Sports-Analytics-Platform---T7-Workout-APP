@@ -10,7 +10,6 @@
 import React from 'react';
 import {
   TACTICAL_ROLE_LABELS_IT,
-  mapTacticalRoleToOpenApi,
   normalizeDualRoleWeights,
 } from '../../services/api/team-load-fusion-client';
 import type { TacticalRole } from '../../types/athlete';
@@ -82,7 +81,7 @@ export const DualRoleWeightingPanel: React.FC<DualRoleWeightingPanelProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div>
           <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.07em', color: '#38bdf8' }}>
-            Z-WEIGHTING · DOPPIO RUOLO TATTICO
+            Ponderazione doppio ruolo tattico
           </span>
           <h4 style={{ margin: '0.15rem 0 0', fontSize: '0.96rem', color: '#f8fafc' }}>
             Ponderazione Minuti Ruolo Primario / Secondario
@@ -115,7 +114,7 @@ export const DualRoleWeightingPanel: React.FC<DualRoleWeightingPanelProps> = ({
         {/* Ruolo Primario */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <label style={{ fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8' }}>
-            Ruolo Primario ({mapTacticalRoleToOpenApi(primaryRole)})
+            {`Ruolo Primario (${TACTICAL_ROLE_LABELS_IT[primaryRole]})`}
           </label>
           <select
             aria-label="Seleziona ruolo tattico primario"
@@ -169,7 +168,7 @@ export const DualRoleWeightingPanel: React.FC<DualRoleWeightingPanelProps> = ({
         {/* Ruolo Secondario Opzionale */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <label style={{ fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8' }}>
-            {`Ruolo Secondario (${secondaryRole ? mapTacticalRoleToOpenApi(secondaryRole) : 'NESSUNO'})`}
+            {`Ruolo Secondario (${secondaryRole ? TACTICAL_ROLE_LABELS_IT[secondaryRole] : 'Nessuno'})`}
           </label>
           <select
             aria-label="Seleziona ruolo tattico secondario"
@@ -228,12 +227,12 @@ export const DualRoleWeightingPanel: React.FC<DualRoleWeightingPanelProps> = ({
 
       {/* Barra Proporzionale Pesi Normalizzati */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#cbd5e1' }}>
-          <span>{`w1 (${mapTacticalRoleToOpenApi(primaryRole)}): ${weights.primaryWeight.toFixed(WEIGHT_DECIMALS)} (${primaryPct}%)`}</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem', fontSize: '0.76rem', color: '#cbd5e1' }}>
+          <span>{`${TACTICAL_ROLE_LABELS_IT[primaryRole]}: ${weights.primaryWeight.toFixed(WEIGHT_DECIMALS)} (${primaryPct}%)`}</span>
           <span>
             {secondaryRole
-              ? `w2 (${mapTacticalRoleToOpenApi(secondaryRole)}): ${weights.secondaryWeight.toFixed(WEIGHT_DECIMALS)} (${secondaryPct}%)`
-              : 'w2: 0.000 (0%)'}
+              ? `${TACTICAL_ROLE_LABELS_IT[secondaryRole]}: ${weights.secondaryWeight.toFixed(WEIGHT_DECIMALS)} (${secondaryPct}%)`
+              : 'Secondario: 0.000 (0%)'}
           </span>
         </div>
 
@@ -252,7 +251,7 @@ export const DualRoleWeightingPanel: React.FC<DualRoleWeightingPanelProps> = ({
 
         {weights.isZeroMinutesFallback ? (
           <span style={{ fontSize: '0.73rem', color: '#fbbf24' }}>
-            Guardia 0/0 minuti attiva: applicato peso deterministico 100% sul ruolo primario senza NaN.
+            Guardia 0/0 minuti attiva: applicato peso deterministico 100% sul ruolo primario (nessun valore non valido).
           </span>
         ) : null}
       </div>

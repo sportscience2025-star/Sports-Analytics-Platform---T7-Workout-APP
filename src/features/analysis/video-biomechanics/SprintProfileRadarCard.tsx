@@ -53,7 +53,7 @@ export const SprintProfileRadarCard: React.FC<SprintProfileRadarCardProps> = ({ 
     chartRef.current = new ChartJS(ctx, {
       type: 'radar',
       data: {
-        labels: ['STEP LENGTH', 'FREQUENCY', 'HORIZONTAL FORCE', 'STIFFNESS'],
+        labels: ['Lunghezza passo', 'Frequenza', 'Forza orizzontale', 'Rigidità'],
         datasets: [
           {
             label: profile.archetype,
@@ -108,7 +108,7 @@ export const SprintProfileRadarCard: React.FC<SprintProfileRadarCardProps> = ({ 
 
   return (
     <section
-      aria-label="Sprint Profile Radar Card"
+      aria-label="Profilo sprint"
       style={{
         backgroundColor: '#111827',
         border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -124,7 +124,7 @@ export const SprintProfileRadarCard: React.FC<SprintProfileRadarCardProps> = ({ 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
         <div>
           <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.07em', color: '#94a3b8' }}>
-            {profile ? profile.avgGroundNote : 'SPRINT PROFILE · LENGTH VS FREQUENCY'}
+            {profile ? profile.avgGroundNote : 'PROFILO SPRINT · LUNGHEZZA VS FREQUENZA'}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
             <strong style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc' }}>
@@ -159,7 +159,7 @@ export const SprintProfileRadarCard: React.FC<SprintProfileRadarCardProps> = ({ 
             color: '#fbbf24',
           }}
         >
-          {profile ? `${formatNumericValue(profile.dutyFactorPct, 0)}% GROUND` : '--% GROUND'}
+          {profile ? `${formatNumericValue(profile.dutyFactorPct, 0)}% a terra` : '--% a terra'}
         </span>
       </div>
 
@@ -170,7 +170,7 @@ export const SprintProfileRadarCard: React.FC<SprintProfileRadarCardProps> = ({ 
       <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.45 }}>
         {profile
           ? profile.rationale
-          : 'Esegui analisi cinematica per classificare il profilo DRIVER vs BOUNCER.'}
+          : 'Esegui l\'analisi per classificare il profilo di corsa (spinta vs rimbalzo).'}
       </p>
     </section>
   );

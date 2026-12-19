@@ -269,13 +269,13 @@ const tierOpenHtml = renderWithProviders(
   React.createElement(TierBadgeSwitcher, { defaultOpen: true }),
   { tier: 'tier1', simulatorEnabled: true }
 );
-assert.ok(tierOpenHtml.includes('TIER 1'));
-assert.ok(tierOpenHtml.includes('CONSUMER'));
+assert.ok(tierOpenHtml.includes('Piano Base'));
+assert.ok(tierOpenHtml.includes('ATLETA'));
 assert.ok(tierOpenHtml.includes('role="dialog"'));
 assert.ok(tierOpenHtml.includes('rgba(15, 23, 42, 0.98)'));
 assert.ok(tierOpenHtml.includes('min-height:44px'));
-assert.ok(tierOpenHtml.includes('Silo 1 — Consumer'));
-assert.ok(tierOpenHtml.includes('Ruolo RBAC Simulato'));
+assert.ok(tierOpenHtml.includes('Area personale'));
+assert.ok(tierOpenHtml.includes('Ruolo attivo (prova)'));
 assert.strictEqual(tierOpenHtml.includes('Licenza Clinica (Art. 348 c.p.)'), false);
 assert.strictEqual(tierOpenHtml.includes('outline:none'), false);
 
@@ -284,7 +284,7 @@ const tier2ClinicalHtml = renderWithProviders(
   React.createElement(TierBadgeSwitcher, { defaultOpen: true }),
   { tier: 'tier2', role: 'clinical_nutritionist', clinicalLicense: true, simulatorEnabled: true }
 );
-assert.ok(tier2ClinicalHtml.includes('Silo 1 — Pro Coach'));
+assert.ok(tier2ClinicalHtml.includes('Area preparatore'));
 assert.ok(tier2ClinicalHtml.includes('Biologo Nutrizionista'));
 assert.ok(tier2ClinicalHtml.includes('Licenza Clinica (Art. 348 c.p.)'));
 assert.ok(tier2ClinicalHtml.includes('role="switch"'));
@@ -296,8 +296,8 @@ const tierProdHtml = renderWithProviders(
   React.createElement(TierBadgeSwitcher, { defaultOpen: true }),
   { tier: 'tier3', role: 'team_doctor', simulatorEnabled: false }
 );
-assert.ok(tierProdHtml.includes('Silo 2 — Club Bunker KMS'));
-assert.strictEqual(tierProdHtml.includes('Ruolo RBAC Simulato'), false);
+assert.ok(tierProdHtml.includes('Area club'));
+assert.strictEqual(tierProdHtml.includes('Ruolo attivo (prova)'), false);
 
 // -------------------------------------------------------------
 // 5. Rendering BleStatusPill: Telemetria SI 10Hz, Rep Mock, Tier 1 Gating
@@ -401,7 +401,7 @@ const mockBleContextValue: BleContextValue = {
   },
   startScan: async () => {},
   stopScan: () => {},
-  connectDevice: async () => {},
+  connectDevice: async () => true,
   disconnectDevice: async () => {},
   toggleSimulator: () => {},
   generateMockRepetition: () => {
@@ -418,7 +418,7 @@ const bleLiveHtml = renderToStaticMarkup(
   )
 );
 
-assert.ok(bleLiveHtml.includes('SIM 10Hz'));
+assert.ok(bleLiveHtml.includes('PROVA 10 Hz'));
 assert.ok(bleLiveHtml.includes('rgba(15, 23, 42, 0.98)'));
 assert.ok(bleLiveHtml.includes('min-height:44px'));
 assert.ok(bleLiveHtml.includes('tabular-nums'));
@@ -439,7 +439,7 @@ const bleTier1Html = renderWithProviders(
   { tier: 'tier1' }
 );
 assert.ok(bleTier1Html.includes(BLE_TIER1_GATING_NOTICE));
-assert.ok(bleTier1Html.includes('BLE (T2+)'));
+assert.ok(bleTier1Html.includes('BLE (Pro+)'));
 
 // -------------------------------------------------------------
 // 6. GlobalHeader & GlobalNavigationShell: Safe-Area, --t7-header-height e Touch Targets
@@ -450,7 +450,7 @@ const headerHtml = renderWithProviders(
   { tier: 'tier1' }
 );
 assert.ok(headerHtml.includes('WORKOUT'));
-assert.ok(headerHtml.includes('Cockpit'));
+assert.ok(headerHtml.includes('Dashboard'));
 assert.ok(headerHtml.includes(`calc(${HEADER_HEIGHT_PX}px + env(safe-area-inset-top, 0px))`));
 assert.ok(headerHtml.includes('flex-wrap:wrap'));
 assert.ok(headerHtml.includes('min-width:44px'));

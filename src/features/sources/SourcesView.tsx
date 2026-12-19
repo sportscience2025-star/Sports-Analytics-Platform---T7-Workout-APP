@@ -42,7 +42,7 @@ const SOURCES_PRO_UPGRADE_TARGET: CanonicalModuleItem = {
   isMobilePrimary: false,
   upgradeBenefits: Object.freeze([
     'Accesso completo a tutte le 322 evidenze scientifiche peer-reviewed',
-    'Badge di affidabilita metodologica Oxford CEBM (1a-5) e PMID diretto',
+    'Badge di affidabilità metodologica Oxford CEBM (1a-5) e PMID diretto',
     'Correlazione automatica nei piani di periodizzazione clinica e VBT',
   ]),
 };
@@ -141,7 +141,7 @@ export const SourcesView: React.FC = () => {
             </span>
           </div>
           <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
-            Libreria Fonti Scientifiche
+            Fonti scientifiche
           </h2>
           <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary, #94a3b8)' }}>
             Repository di pubblicazioni peer-reviewed, RCT e metanalisi per la prescrizione dell&apos;allenamento evidence-based.
@@ -149,16 +149,16 @@ export const SourcesView: React.FC = () => {
         </div>
       </section>
 
-      {/* FeatureGate esplicito per Schede di Sintesi Premium & Area Studio (Tier 2+) vs Solo Open Access Tier 1 */}
+      {/* FeatureGate esplicito per Schede di Sintesi Premium & Area Studio (Piano Pro+) vs Solo Open Access Piano Base */}
       <FeatureGate
         requiredTier="tier2"
-        title="Schede di Sintesi Premium & Area Studio Digitale (Tier 2+)"
+        title="Schede di Sintesi Premium & Area Studio Digitale"
         description={`Accedi alle ${scientificSources.length} pubblicazioni complete con classificazione Oxford CEBM, PMID, Schede di Sintesi e Area Studio offline.`}
         onUpgradeClick={() => setIsUpgradeModalOpen(true)}
         fallback={
           <section
             role="region"
-            aria-label="Informazioni accesso fonti Tier 1"
+            aria-label="Informazioni accesso fonti Piano Base"
             style={{
               background: 'rgba(56, 189, 248, 0.08)',
               border: '1px solid rgba(56, 189, 248, 0.3)',
@@ -173,10 +173,10 @@ export const SourcesView: React.FC = () => {
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 280px' }}>
               <strong style={{ fontSize: '0.85rem', color: '#38bdf8' }}>
-                Piano Tier 1 (Sola Lettura — NO AI, NO RAG): {tierScopedSources.length} studi Open Access gratuiti
+                Piano Base (SOLO STUDIO, NO AI): {tierScopedSources.length} studi Open Access gratuiti
               </strong>
               <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
-                Consultazione pubblica in sola lettura: download, modifiche, Schede di Sintesi Premium e Area Studio sono disabilitati. Passa a Tier 2 Pro per sbloccare tutte le {scientificSources.length} fonti.
+                Consultazione pubblica in sola lettura: download, modifiche, Schede di Sintesi Premium e Area Studio sono disabilitati. Passa al Piano Pro per sbloccare tutte le {scientificSources.length} fonti.
               </span>
             </div>
             <button
@@ -201,7 +201,7 @@ export const SourcesView: React.FC = () => {
       >
         <section
           role="region"
-          aria-label="Stato archivio completo Tier 2+"
+          aria-label="Stato archivio completo Piano Pro+"
           style={{
             background: 'rgba(16, 185, 129, 0.08)',
             border: '1px solid rgba(16, 185, 129, 0.28)',
@@ -252,7 +252,16 @@ export const SourcesView: React.FC = () => {
           {paginatedSources.map((source) => (
             <article
               key={source.id}
+              tabIndex={0}
+              role="button"
+              aria-label={`Apri pubblicazione: ${source.title}`}
               onClick={() => setSelectedSource(source)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedSource(source);
+                }
+              }}
               style={{
                 background: 'var(--bg-surface, #111827)',
                 border: '1px solid var(--border, #1f293d)',
@@ -402,7 +411,7 @@ export const SourcesView: React.FC = () => {
                 }}
               >
                 <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                  {!isTier1 && source.pmid ? `PMID: ${source.pmid}` : `ID: ${source.id}`}
+                  {!isTier1 && source.pmid ? `PMID: ${source.pmid}` : source.journal}
                 </span>
                 <span
                   style={{
@@ -415,7 +424,7 @@ export const SourcesView: React.FC = () => {
                   }}
                 >
                   <span>Leggi evidenza</span>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="5" y1="12" x2="19" y2="12" />
                     <polyline points="12 5 19 12 12 19" />
                   </svg>
@@ -456,7 +465,7 @@ export const SourcesView: React.FC = () => {
               Precedente
             </button>
 
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #94a3b8)', padding: '0 0.5rem' }}>
+            <span aria-live="polite" style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #94a3b8)', padding: '0 0.5rem' }}>
               Pagina <strong style={{ color: 'var(--text-primary, #f1f5f9)' }}>{safePage}</strong> di {totalPages}
             </span>
 

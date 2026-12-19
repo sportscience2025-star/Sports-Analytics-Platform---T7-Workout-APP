@@ -85,6 +85,22 @@ export const ScheduleSessionModal: React.FC<ScheduleSessionModalProps> = ({
     onClose,
   });
 
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') {
+      return;
+    }
+    const handleEscapeKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEscapeKey);
+    return () => {
+      window.removeEventListener('keydown', handleEscapeKey);
+    };
+  }, [isOpen, onClose]);
+
   const [title, setTitle] = useState<string>('');
   const [category, setCategory] = useState<CalendarEventCategory>('training');
   const [matchDayCode, setMatchDayCode] = useState<MatchDayCode>('MD-3');
@@ -337,7 +353,7 @@ export const ScheduleSessionModal: React.FC<ScheduleSessionModalProps> = ({
             <input
               type="text"
               value={notes}
-              placeholder="Es. Focus MD-3 velocita e forza esplosiva"
+              placeholder="Es. Focus MD-3 velocità e forza esplosiva"
               onChange={(event) => setNotes(event.target.value)}
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,

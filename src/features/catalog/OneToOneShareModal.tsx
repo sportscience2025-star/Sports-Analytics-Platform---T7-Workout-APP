@@ -6,10 +6,11 @@
  * Conforme a Regola 01 (zero any, zero emoji), Regola 02 (costanti MAIUSCOLE) e ADR-02.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { Athlete } from '../../types/athlete';
 import { SILO1_PRO, TIER_LEVEL_PRO, type TierLevel } from '../../types/tier';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { formatTacticalRoleLabel } from '../roster/role-labels';
 import {
   proVideoClient,
   isApiGatewayError,
@@ -54,10 +55,44 @@ export const OneToOneShareModal: React.FC<OneToOneShareModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ProOneToOneShareReceipt | null>(null);
 
+  useEffect(() => {
+    if (athletes.length === 0) {
+      setSelectedAthleteId('');
+      return;
+    }
+    setSelectedAthleteId((prev) =>
+      prev && athletes.some((ath) => ath.id === prev) ? prev : athletes[0].id
+    );
+  }, [athletes]);
+
+  const receiptAthleteLabel = useMemo(() => {
+    if (!receipt) {
+      return '';
+    }
+    const ath = athletes.find((item) => item.id === receipt.assignedAthleteId);
+    return ath ? `${ath.name} ${ath.surname}` : 'Atleta selezionato';
+  }, [athletes, receipt]);
+
   const { dialogRef, titleId } = useModalDialog({
     isOpen,
     onClose,
   });
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') {
+      return;
+    }
+    const handleEscapeKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEscapeKey);
+    return () => {
+      window.removeEventListener('keydown', handleEscapeKey);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) {
     return null;
@@ -162,9 +197,26 @@ export const OneToOneShareModal: React.FC<OneToOneShareModalProps> = ({
             lineHeight: 1.45,
           }}
         >
-          <strong>Vincolo Isolamento Tier 2 (Silo 1 Pro):</strong> la condivisione broadcast multi-atleta e disabilitata (blocco gateway HTTP 403) ed e riservata a Tier 3 Elite Bunker. Selezionare esattamente 1 singolo allievo.
+          <strong>Condivisione privata 1:1:</strong> la condivisione di gruppo multi-atleta è riservata al piano Elite Club. Seleziona esattamente un singolo atleta destinatario.
         </div>
 
+        {athletes.length === 0 ? (
+          <div
+            role="status"
+            style={{
+              background: '#080c16',
+              border: '1px solid #334155',
+              borderRadius: '0.5rem',
+              padding: '1rem',
+              fontSize: '0.84rem',
+              color: '#cbd5e1',
+              lineHeight: 1.5,
+            }}
+          >
+            Nessun atleta presente nella squadra selezionata. Aggiungi almeno un atleta nella sezione
+            Atleti e cartella clinica prima di assegnare un video 1:1.
+          </div>
+        ) : (
         <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.84rem', color: '#e2e8f0' }}>
             <span>Seleziona Singolo Atleta Destinatario (1:1)</span>
@@ -183,21 +235,21 @@ export const OneToOneShareModal: React.FC<OneToOneShareModalProps> = ({
               <option value="">-- Seleziona un atleta --</option>
               {athletes.map((ath) => (
                 <option key={ath.id} value={ath.id}>
-                  {ath.name} {ath.surname} ({ath.tacticalRole})
+                  {ath.name} {ath.surname} ({formatTacticalRoleLabel(ath.tacticalRole)})
                 </option>
               ))}
             </select>
           </label>
 
-          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', fontSize: '0.82rem', color: '#cbd5e1', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', fontSize: '0.82rem', color: '#cbd5e1', cursor: 'pointer', minHeight: `${MIN_TOUCH_TARGET_PX}px` }}>
             <input
               type="checkbox"
               checked={gdprAccepted}
               onChange={(e) => setGdprAccepted(e.target.checked)}
-              style={{ marginTop: '0.2rem' }}
+              style={{ marginTop: '0.2rem', width: 18, height: 18 }}
             />
             <span>
-              Confermo il consenso informato esplicito GDPR Art. 9 per l&apos;archiviazione del video biometrico 1080p su partizione isolata <code>silo1_pro</code>.
+              Confermo il consenso informato esplicito GDPR Art. 9 per l&apos;archiviazione riservata del video biometrico 1080p dell&apos;atleta.
             </span>
           </label>
 
@@ -230,11 +282,10 @@ export const OneToOneShareModal: React.FC<OneToOneShareModalProps> = ({
               }}
             >
               <div>
-                Assegnazione completata su <strong>{receipt.siloPartition}</strong> per atleta{' '}
-                <code>{receipt.assignedAthleteId}</code>.
+                Assegnazione privata 1:1 completata per <strong>{receiptAthleteLabel}</strong>.
               </div>
               <div style={{ fontFamily: 'monospace', fontSize: '0.72rem', marginTop: '0.25rem' }}>
-                Audit SHA-256: {receipt.auditHashSha256.slice(0, 24)}...
+                Sigillo integrità: {receipt.auditHashSha256.slice(0, 24)}...
               </div>
             </div>
           )}
@@ -244,7 +295,7 @@ export const OneToOneShareModal: React.FC<OneToOneShareModalProps> = ({
               type="button"
               onClick={onClose}
               style={{
-                minHeight: '42px',
+                minHeight: '44px',
                 padding: '0.45rem 0.9rem',
                 background: '#1e293b',
                 color: '#cbd5e1',
@@ -257,22 +308,23 @@ export const OneToOneShareModal: React.FC<OneToOneShareModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !selectedAthleteId}
               style={{
-                minHeight: '42px',
+                minHeight: '44px',
                 padding: '0.45rem 1rem',
                 background: '#6366f1',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '0.375rem',
                 fontWeight: 700,
-                cursor: isSubmitting ? 'wait' : 'pointer',
+                cursor: isSubmitting || !selectedAthleteId ? 'not-allowed' : 'pointer',
               }}
             >
               {isSubmitting ? 'Salvataggio 1:1...' : 'Conferma Assegnazione 1:1'}
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

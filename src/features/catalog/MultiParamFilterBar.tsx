@@ -173,9 +173,19 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
         setIsQualityOpen(false);
       }
     };
+    const handleEscapeKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setIsMuscleOpen(false);
+        setIsLevelOpen(false);
+        setIsEquipmentOpen(false);
+        setIsQualityOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscapeKey);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscapeKey);
     };
   }, []);
 
@@ -624,7 +634,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           }}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {selectedEquipment === 'Tutta' ? 'Tutta Attrezzatura' : selectedEquipment}
+            {selectedEquipment === 'Tutta' ? 'Ogni attrezzo' : selectedEquipment}
           </span>
           <svg
             width="14"
@@ -716,7 +726,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           type="button"
           aria-expanded={isQualityOpen}
           aria-haspopup="listbox"
-          aria-label="Filtra per qualita neuromuscolare"
+          aria-label="Filtra per qualità neuromuscolare"
           onClick={() => {
             setIsQualityOpen((prev) => !prev);
             setIsMuscleOpen(false);
@@ -766,7 +776,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
         {isQualityOpen && (
           <div
             role="listbox"
-            aria-label="Qualita neuromuscolari"
+            aria-label="Qualità neuromuscolari"
             style={{
               position: 'absolute',
               top: 'calc(100% + 4px)',
@@ -862,7 +872,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
           title={
             canAddCustomExercise
               ? 'Aggiungi manualmente un nuovo esercizio'
-              : 'Funzionalita riservata a Tier 2 Pro e Tier 3 Elite'
+              : 'Funzionalità riservata ai piani Pro ed Elite'
           }
           style={{
             background: canAddCustomExercise ? SUCCESS_TEXT_SAFE : INFO_SURFACE_BG,

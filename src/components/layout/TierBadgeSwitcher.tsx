@@ -49,24 +49,24 @@ export interface TierStyleConfig {
 
 export const TIER_STYLES: Readonly<Record<TierLevel, TierStyleConfig>> = Object.freeze({
   tier1: {
-    label: 'TIER 1',
-    sublabel: 'Consumer',
+    label: 'Piano Base',
+    sublabel: 'Atleta',
     borderColor: 'rgba(148, 163, 184, 0.3)',
     textColor: '#94a3b8',
     bgColor: 'rgba(148, 163, 184, 0.1)',
     glowColor: 'rgba(148, 163, 184, 0.15)'
   },
   tier2: {
-    label: 'TIER 2',
-    sublabel: 'Pro Coach',
+    label: 'Piano Professionista',
+    sublabel: 'Preparatore',
     borderColor: 'rgba(56, 189, 248, 0.4)',
     textColor: '#38bdf8',
     bgColor: 'rgba(56, 189, 248, 0.12)',
     glowColor: 'rgba(56, 189, 248, 0.25)'
   },
   tier3: {
-    label: 'TIER 3',
-    sublabel: 'Elite Club',
+    label: 'Piano Club',
+    sublabel: 'Squadra e Staff',
     borderColor: 'rgba(168, 85, 247, 0.45)',
     textColor: '#c084fc',
     bgColor: 'rgba(168, 85, 247, 0.16)',
@@ -211,8 +211,8 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
         aria-controls={isOpen ? popoverId : undefined}
         aria-label={
           simulatorEnabled
-            ? 'Livello Tier attivo, premi per aprire il simulatore RBAC'
-            : 'Livello Tier attivo, premi per i dettagli del piano'
+            ? 'Livello piano attivo, premi per cambiare profilo di prova'
+            : 'Livello piano attivo, premi per i dettagli del piano'
         }
         style={{
           display: 'inline-flex',
@@ -250,7 +250,7 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
         <div
           id={popoverId}
           role="dialog"
-          aria-label="Pannello abbonamento Tier e permessi RBAC"
+          aria-label="Pannello piano di abbonamento e permessi"
           style={{
             position: 'absolute',
             top: `calc(100% + ${TIER_POPOVER_OFFSET_PX}px)`,
@@ -268,7 +268,7 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
           }}
         >
           <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            {simulatorEnabled ? 'Simulatore Abbonamento & RBAC' : 'Piano Attivo'}
+            {simulatorEnabled ? 'Cambio rapido piano e ruolo' : 'Piano Attivo'}
           </div>
 
           {simulatorEnabled ? (
@@ -340,7 +340,7 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
                     textTransform: 'uppercase'
                   }}
                 >
-                  Ruolo RBAC Simulato
+                  Ruolo attivo (prova)
                 </label>
                 <select
                   id={roleSelectId}
@@ -348,7 +348,7 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
                   onChange={handleRoleChange}
                   onFocus={(e) => handleControlFocus('role-select', e)}
                   onBlur={() => handleControlBlur('role-select')}
-                  aria-label="Seleziona ruolo RBAC simulato"
+                  aria-label="Seleziona ruolo attivo"
                   style={{
                     width: '100%',
                     minHeight: `${TIER_CONTROL_MIN_HEIGHT_PX}px`,
@@ -459,13 +459,13 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
               </strong>
             </div>
             <div>
-              Bunker KMS:{' '}
+              Area Club Protetta:{' '}
               <strong style={{ color: permissions.canAccessMultiStaffBunker ? '#10b981' : '#f43f5e' }}>
-                {permissions.canAccessMultiStaffBunker ? 'Attivo' : 'No'}
+                {permissions.canAccessMultiStaffBunker ? 'Attiva' : 'No'}
               </strong>
             </div>
             <div>
-              Partizione: <span style={{ color: '#38bdf8' }}>{formatDataSiloLabel(dataSilo)}</span>
+              Area dati: <span style={{ color: '#38bdf8' }}>{formatDataSiloLabel(dataSilo)}</span>
             </div>
           </div>
         </div>

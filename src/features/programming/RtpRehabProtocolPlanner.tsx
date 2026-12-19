@@ -426,7 +426,7 @@ export const RtpRehabProtocolPlanner: React.FC<RtpRehabProtocolPlannerProps> = (
             Protocollo Riabilitativo RTP ({RTP_TOTAL_PHASES} Fasi) — {safeAthleteName}
           </h3>
           <span style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-            Fase attiva: {protocol.currentStage} di {RTP_TOTAL_PHASES} | Silo 2 Club Bunker
+            Fase attiva: {protocol.currentStage} di {RTP_TOTAL_PHASES} | Archivio Clinico Riservato
           </span>
         </div>
 

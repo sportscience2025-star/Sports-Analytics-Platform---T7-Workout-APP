@@ -53,7 +53,7 @@ export const PREBUILT_CATEGORIES: readonly (PrebuiltProgramCategory | 'Tutte')[]
 ]);
 
 export const TIER1_GATING_NOTICE =
-  'Modalita Consumer Tier 1: parametri standardizzati offline, razionali didattici statici (zero AI/RAG) e nessuna connessione a Data Analisi.';
+  'Modalità Piano Base: parametri standardizzati offline, razionali didattici statici e nessuna connessione a Data Analysis.';
 
 // ============================================================================
 // TIPI PUBBLICI DEL CATALOGO PRE-CONFEZIONATO (FLOW-3A)
@@ -131,7 +131,7 @@ export const PREBUILT_PROGRAMS: readonly PrebuiltProgramPreset[] = Object.freeze
     summary:
       'Stimolo ipertrofico bilanciato su spinta orizzontale, tirata dorsale, flessori del gomito e tenuta isometrica del core.',
     staticRationale:
-      'Razionale didattico statico: combinare un multiarticolare di spinta (Panca Piana) e una tirata verticale guidata (Lat Machine) genera tensione meccanica elevata sui distretti superiori; i recuperi da 90 s preservano la qualita delle ripetizioni mentre la tenuta isometrica finale stabilizza il rachide.',
+      'Razionale didattico statico: combinare un multiarticolare di spinta (Panca Piana) e una tirata verticale guidata (Lat Machine) genera tensione meccanica elevata sui distretti superiori; i recuperi da 90 s preservano la qualità delle ripetizioni mentre la tenuta isometrica finale stabilizza il rachide.',
     exercises: Object.freeze([
       {
         exerciseId: 'ch_b01',
@@ -192,9 +192,9 @@ export const PREBUILT_PROGRAMS: readonly PrebuiltProgramPreset[] = Object.freeze
     frequencyPerWeek: 3,
     estimatedDurationMin: 60,
     summary:
-      'Progressione lineare standardizzata su spinte con bilanciere, controllo del ginocchio su box e stabilita scapolare.',
+      'Progressione lineare standardizzata su spinte con bilanciere, controllo del ginocchio su box e stabilità scapolare.',
     staticRationale:
-      'Razionale didattico statico: l apprendimento motorio dei fondamentali richiede serie a ripetizioni medio-basse (5-6) con recuperi ampi (120 s) per rigenerare fosfocreatina ed eseguire ogni serie con tecnica pulita, evitando il cedimento precoce.',
+      'Razionale didattico statico: l\'apprendimento motorio dei fondamentali richiede serie a ripetizioni medio-basse (5-6) con recuperi ampi (120 s) per rigenerare fosfocreatina ed eseguire ogni serie con tecnica pulita, evitando il cedimento precoce.',
     exercises: Object.freeze([
       {
         exerciseId: 'cli_04',
@@ -255,7 +255,7 @@ export const PREBUILT_PROGRAMS: readonly PrebuiltProgramPreset[] = Object.freeze
     frequencyPerWeek: 3,
     estimatedDurationMin: 45,
     summary:
-      'Circuito a stazioni con densita moderata, attenzione a postura, glutei, catena cinetica posteriore e braccia.',
+      'Circuito a stazioni con densità moderata, attenzione a postura, glutei, catena cinetica posteriore e braccia.',
     staticRationale:
       'Razionale didattico statico: alternare esercizi per arti inferiori, tronco e parte superiore con pause brevi (60 s) mantiene elevato il dispendio energetico della seduta riducendo la fatica locale su un singolo gruppo muscolare.',
     exercises: Object.freeze([
@@ -269,7 +269,7 @@ export const PREBUILT_PROGRAMS: readonly PrebuiltProgramPreset[] = Object.freeze
         indicativeLoadLabel: 'Corpo libero (o disco sul bacino)',
         defaultLoadKg: 0,
         restSec: 60,
-        technicalNote: 'Estendi l anca contraendo il gluteo senza compensare coi lombari.',
+        technicalNote: 'Estendi l\'anca contraendo il gluteo senza compensare coi lombari.',
       },
       {
         exerciseId: 'bk_b01',
@@ -318,9 +318,9 @@ export const PREBUILT_PROGRAMS: readonly PrebuiltProgramPreset[] = Object.freeze
     frequencyPerWeek: 2,
     estimatedDurationMin: 50,
     summary:
-      'Modulo standardizzato di reattivita elastica, sprint jump e stabilizzazione del core per sport situazionali.',
+      'Modulo standardizzato di reattività elastica, sprint jump e stabilizzazione del core per sport situazionali.',
     staticRationale:
-      'Razionale didattico statico: Jump Squat e Pogo Jump stimolano il ciclo stiramento-accorciamento migliorando la reattivita al suolo, mentre i lanci di palla medica integrano il trasferimento di forza dal core agli arti superiori.',
+      'Razionale didattico statico: Jump Squat e Pogo Jump stimolano il ciclo stiramento-accorciamento migliorando la reattività al suolo, mentre i lanci di palla medica integrano il trasferimento di forza dal core agli arti superiori.',
     exercises: Object.freeze([
       {
         exerciseId: 'pwr_l01',
@@ -329,7 +329,7 @@ export const PREBUILT_PROGRAMS: readonly PrebuiltProgramPreset[] = Object.freeze
         equipment: 'Corpo Libero',
         sets: 4,
         repsOrDuration: '6',
-        indicativeLoadLabel: 'Massima esplosivita a corpo libero',
+        indicativeLoadLabel: 'Massima esplosività a corpo libero',
         defaultLoadKg: 0,
         restSec: 90,
         technicalNote: 'Atterraggio silenzioso sugli avampiedi evitando il valgo del ginocchio.',
@@ -356,7 +356,7 @@ export const PREBUILT_PROGRAMS: readonly PrebuiltProgramPreset[] = Object.freeze
         indicativeLoadLabel: 'Palla medica 6 kg',
         defaultLoadKg: 6,
         restSec: 75,
-        technicalNote: 'Estensione completa verso l alto prima di accelerare al suolo.',
+        technicalNote: 'Estensione completa verso l\'alto prima di accelerare al suolo.',
       },
       {
         exerciseId: 'cli_01',
@@ -497,7 +497,7 @@ const DAILY_WORKOUT_PRESET_MAP: Readonly<
   },
   wkt_today_02: {
     presetId: 'preset_sport_calcio_04',
-    titleOverride: 'Conditioning Adattato & Mobilita Anca',
+    titleOverride: 'Conditioning Adattato & Mobilità Anca',
   },
   wkt_today_03: {
     presetId: 'preset_rehab_posturale_05',
@@ -637,7 +637,7 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
 
   return (
     <section
-      aria-label="Catalogo Schede Pre-Confezionate Tier 1"
+      aria-label="Catalogo Schede Pre-Confezionate Piano Base"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -672,7 +672,7 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
               color: ACCENT_CYAN,
             }}
           >
-            FLOW-3A Offline-First • Schede Standardizzate
+            Catalogo Offline-First • Schede Standardizzate
           </span>
           <h2
             style={{
@@ -712,21 +712,23 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
         </button>
       </header>
 
-      {/* Banner Informativo Vincoli Tier 1 */}
-      <div
-        role="note"
-        style={{
-          padding: '0.75rem 1rem',
-          borderRadius: '12px',
-          backgroundColor: WARNING_SURFACE_BG,
-          border: `1px solid ${WARNING_BORDER_COLOR}`,
-          color: WARNING_TEXT_SAFE,
-          fontSize: '0.82rem',
-          fontWeight: 600,
-        }}
-      >
-        {TIER1_GATING_NOTICE}
-      </div>
+      {/* Banner Informativo Piano Base visibile solo quando tier === 'tier1' */}
+      {tier === 'tier1' && (
+        <div
+          role="note"
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: '12px',
+            backgroundColor: WARNING_SURFACE_BG,
+            border: `1px solid ${WARNING_BORDER_COLOR}`,
+            color: WARNING_TEXT_SAFE,
+            fontSize: '0.82rem',
+            fontWeight: 600,
+          }}
+        >
+          {TIER1_GATING_NOTICE}
+        </div>
+      )}
 
       {/* Barra Ricerca & Filtri */}
       <div

@@ -41,9 +41,13 @@ export const FEATURE_GATE_CLASS_NAME = 't7-feature-gate-lock';
 export const FEATURE_GATE_MAX_WIDTH_PX = 560;
 export const FEATURE_GATE_RADIUS_PX = 16;
 export const FEATURE_GATE_BUTTON_MIN_HEIGHT_PX = MIN_TOUCH_TARGET_PX;
-export const DEFAULT_GATE_TITLE = 'Funzionalita riservata a un piano superiore';
+export const DEFAULT_GATE_TITLE = 'Funzionalità riservata a un piano superiore';
 export const DEFAULT_GATE_DESCRIPTION =
   'Aggiorna il livello di abbonamento per sbloccare questo modulo e i relativi strumenti avanzati.';
+export const ROLE_RESTRICTED_TITLE = 'Accesso riservato allo staff abilitato';
+export const ROLE_RESTRICTED_DESCRIPTION =
+  'Accesso riservato allo staff tecnico o sanitario abilitato.';
+export const RETURN_TO_DASHBOARD_LABEL = 'Torna alla Dashboard';
 
 const TIER_RANK: Readonly<Record<TierLevel, number>> = Object.freeze({
   tier1: 1,
@@ -72,6 +76,8 @@ export interface FeatureGateProps {
   description?: string;
   /** Callback esterna opzionale invocata al click sulla CTA di upgrade. */
   onUpgradeClick?: (requiredTier: TierLevel) => void;
+  /** Callback opzionale invocata dal pulsante "Torna alla Dashboard" quando il blocco dipende dal ruolo. */
+  onReturnToDashboard?: () => void;
   /** Contenuto alternativo renderizzato quando l'accesso e negato (sostituisce la lock card). */
   fallback?: React.ReactNode;
   /** Contenuto protetto renderizzato solo quando tutti i criteri di accesso risultano soddisfatti. */
@@ -201,6 +207,7 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
   title,
   description,
   onUpgradeClick,
+  onReturnToDashboard,
   fallback,
   children
 }) => {
@@ -220,10 +227,18 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
   });
 
   const resolvedTier = resolveRequiredTierForGate(moduleId, requiredTier, featureKey);
+  const isBlockedByRole =
+    blockedRoles !== undefined && role !== undefined && blockedRoles.includes(role);
+  const isTierSatisfied = isTierAtLeast(tier, resolvedTier);
+  const isRoleRestricted = !hasAccess && isTierSatisfied && (isBlockedByRole || featureKey !== undefined);
+
   const canonicalModule = moduleId ? getCanonicalModuleById(moduleId) : undefined;
-  const resolvedTitle = title ?? (canonicalModule ? `${canonicalModule.label} bloccato` : DEFAULT_GATE_TITLE);
-  const resolvedDescription =
-    description ?? (canonicalModule ? canonicalModule.description : DEFAULT_GATE_DESCRIPTION);
+  const resolvedTitle = isRoleRestricted
+    ? title ?? (canonicalModule ? `${canonicalModule.label} — Accesso riservato` : ROLE_RESTRICTED_TITLE)
+    : title ?? (canonicalModule ? `${canonicalModule.label} bloccato` : DEFAULT_GATE_TITLE);
+  const resolvedDescription = isRoleRestricted
+    ? ROLE_RESTRICTED_DESCRIPTION
+    : description ?? (canonicalModule ? canonicalModule.description : DEFAULT_GATE_DESCRIPTION);
 
   const syntheticTargetModule = useMemo<CanonicalModuleItem>(() => {
     if (canonicalModule) {
@@ -236,7 +251,7 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
       id: moduleId ?? 'rag',
       label: resolvedTitle,
       shortLabel: resolvedTitle,
-      hash: '#cockpit',
+      hash: '#dashboard',
       description: resolvedDescription,
       requiredTier: resolvedTier,
       isMobilePrimary: false,
@@ -248,12 +263,22 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
   }, [canonicalModule, moduleId, resolvedTitle, resolvedDescription, resolvedTier]);
 
   const handleCtaClick = useCallback((): void => {
+    if (isRoleRestricted) {
+      if (typeof onReturnToDashboard === 'function') {
+        onReturnToDashboard();
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.location.hash = '#dashboard';
+      }
+      return;
+    }
     if (typeof onUpgradeClick === 'function') {
       onUpgradeClick(resolvedTier);
       return;
     }
     setIsModalOpen(true);
-  }, [onUpgradeClick, resolvedTier]);
+  }, [isRoleRestricted, onReturnToDashboard, onUpgradeClick, resolvedTier]);
 
   const handleCloseModal = useCallback((): void => {
     setIsModalOpen(false);
@@ -278,7 +303,9 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
   }
 
   const tierStyle = TIER_STYLES[resolvedTier];
-  const ctaText = simulatorEnabled
+  const ctaText = isRoleRestricted
+    ? RETURN_TO_DASHBOARD_LABEL
+    : simulatorEnabled
     ? `Sblocca con ${tierStyle.label}`
     : `Scopri ${tierStyle.label} • ${tierStyle.sublabel}`;
 
@@ -288,6 +315,7 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
       role="region"
       aria-label={resolvedTitle}
       data-gated-tier={resolvedTier}
+      data-gated-reason={isRoleRestricted ? 'role' : 'tier'}
       style={{
         width: '100%',
         maxWidth: `${FEATURE_GATE_MAX_WIDTH_PX}px`,
@@ -320,7 +348,11 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
         }}
       >
         <LockNavIcon />
-        <span>RICHIEDE {tierStyle.label} • {tierStyle.sublabel.toUpperCase()}</span>
+        <span>
+          {isRoleRestricted
+            ? 'ACCESSO RISERVATO AL RUOLO ABILITATO'
+            : `RICHIEDE ${tierStyle.label} • ${tierStyle.sublabel.toUpperCase()}`}
+        </span>
       </span>
 
       <h2
@@ -376,7 +408,7 @@ export const FeatureGate: React.FC<FeatureGateProps> = ({
         </button>
       </div>
 
-      {!onUpgradeClick && (
+      {!isRoleRestricted && !onUpgradeClick && (
         <TierUpgradeModal
           isOpen={isModalOpen}
           targetModule={syntheticTargetModule}

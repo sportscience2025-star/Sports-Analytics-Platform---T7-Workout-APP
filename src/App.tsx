@@ -20,13 +20,13 @@ import { useAuth } from './hooks/useAuth';
 import { useTier } from './hooks/useTier';
 import { useAthleteContext } from './hooks/useAthleteContext';
 import { useFavorites } from './hooks/useFavorites';
+import { isAuthorizedForTeamAlerts } from './features/home/home-mock-data';
 import { createEngineClient, EngineApiProvider } from './services/api';
 import {
   GlobalNavigationShell,
   TierUpgradeModal,
   DEFAULT_ACTIVE_MODULE,
   CanonicalModuleItem,
-  computeRosterAlertCount,
   getCanonicalModuleById,
   resolveModuleFromHash
 } from './components/layout';
@@ -38,42 +38,44 @@ const PROGRAMMING_MODULE_ID: AppModuleId = 'programming';
 const ROSTER_MODULE_ID: AppModuleId = 'roster';
 const INBOX_MODULE_ID: AppModuleId = 'inbox';
 const CALENDAR_MODULE_ID: AppModuleId = 'calendar';
+const READINESS_MODULE_ID: AppModuleId = 'readiness';
 const RAG_REQUIRED_TIER: TierLevel = 'tier3';
 const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
 const INBOX_REQUIRED_TIER: TierLevel = 'tier2';
 const ROSTER_HASH = '#roster';
 const COMMUNICATIONS_HASH = '#comunicazioni';
 const CALENDAR_HASH = '#calendario';
+const READINESS_HASH = '#readiness';
 const SUSPENSE_SKELETON_ROWS = 4;
 const BUNKER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
 
 const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleItem>> = Object.freeze({
   roster: {
     id: 'roster',
-    label: 'Gestione Roster & Cartella Clinica EMR',
-    shortLabel: 'Roster Pro',
+    label: 'Atleti e cartella clinica',
+    shortLabel: 'Atleti',
     hash: ROSTER_HASH,
-    description: 'Gestione multi-atleta, semaforo RTP e cartella clinica isolata.',
+    description: 'Gestione squadra, disponibilità atleti e cartella clinica riservata.',
     requiredTier: 'tier2',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Gestione roster fino a 50 atleti su Silo 1 Pro (illimitati in Tier 3)',
-      'Cartella clinica EMR segregata GDPR Art. 9 e registro infortuni',
-      'Semaforo RTP e storico disponibilita per atleta'
+      'Gestione squadra fino a 50 atleti per preparatori (illimitati nel Piano Club)',
+      'Cartella clinica riservata GDPR Art. 9 e registro infortuni',
+      'Stato di disponibilità e storico per atleta'
     ])
   },
   inbox: {
     id: 'inbox',
-    label: 'Centro Notifiche, Approvazioni & Chat Privata',
-    shortLabel: 'Inbox Pro',
+    label: 'Chat e notifiche',
+    shortLabel: 'Chat',
     hash: COMMUNICATIONS_HASH,
-    description: 'Chat privata 1:1 criptata, approvazioni e comunicazioni di staff.',
+    description: 'Chat privata 1:1 cifrata, approvazioni e comunicazioni di staff.',
     requiredTier: 'tier2',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Chat cifrata 1:1 tra coach e atleta con storage protetto',
-      'Workflow di approvazione human-in-the-loop e notifiche prioritarie',
-      'Canali staff multi-disciplinari sbloccati in Tier 3 Elite'
+      'Chat cifrata 1:1 tra preparatore e atleta con archivio protetto',
+      'Workflow di approvazione condivisa e notifiche prioritarie',
+      'Canali staff multidisciplinari inclusi nel Piano Club'
     ])
   },
   catalog_pro_video: {
@@ -81,83 +83,82 @@ const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleItem>> =
     label: 'Studio Video Pro 1080p & AI Coach',
     shortLabel: 'Video Pro',
     hash: '#catalog-pro-video',
-    description: 'Caricamento video 1080p, trimmer frame-accurate e correzioni AI Coach.',
+    description: 'Caricamento video 1080p, taglio fotogramma per fotogramma e correzioni AI.',
     requiredTier: 'tier2',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Upload e trimming frame-accurate fino a 1080p Full HD',
-      'Analisi tecnica AI Coach ancorata alle 322 fonti scientifiche',
-      'Condivisione privata 1:1 con singolo atleta su Silo 1 Pro'
+      'Caricamento e taglio video preciso fino a 1080p Full HD',
+      'Analisi tecnica AI ancorata alle 322 fonti scientifiche',
+      'Condivisione privata 1:1 con singolo atleta'
     ])
   },
   catalog_elite_4k: {
     id: 'catalog',
-    label: 'Suite Elite Multi-Camera 4K & FEA',
-    shortLabel: 'Suite Elite 4K',
+    label: 'Suite Video Multi-Camera 4K & FEA',
+    shortLabel: 'Video 4K',
     hash: '#catalog-elite-4k',
-    description: 'Player multi-camera 4K, mappe stress FEA (N/MPa) e Secret Vault.',
+    description: 'Player multi-camera 4K, mappe di stress muscolare FEA (N/MPa) e archivio protetto.',
     requiredTier: 'tier3',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Riproduzione sincronizzata multi-camera fino a 4K con watermark forense',
-      'Viewer 3D passivo delle mappe di stress muscolare FEA (N / MPa)',
-      'Doppia firma congiunta FIDO2 (Medico + Head S&C) su Silo 2 Club Bunker'
+      'Riproduzione sincronizzata multi-camera fino a 4K con filigrana di sicurezza',
+      'Visualizzatore 3D passivo delle mappe di stress muscolare FEA (N / MPa)',
+      'Doppia firma congiunta (Medico e Preparatore Capo) nell’area club protetta'
     ])
   },
   catalog_elite_collab: {
     id: 'catalog',
-    label: 'Club Workgroups, Batch Upload 30 & Vector Telestrator',
-    shortLabel: 'Collab Elite 4K',
+    label: 'Annotazioni video e gruppi staff',
+    shortLabel: 'Staff video',
     hash: '#catalog-elite-collab',
-    description: 'Gruppi di lavoro per reparto, upload batch fino a 30 atleti e telestrator vettoriale.',
+    description: 'Gruppi di lavoro per reparto, caricamento multiplo fino a 30 atleti e annotazioni video.',
     requiredTier: 'tier3',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Workgroups club per reparto su Silo 2 Bunker con condivisione controllata',
-      'Batch multi-upload simultaneo fino a 30 atleti con consenso GDPR Art. 9',
-      'Vector Telestrator Overlay non distruttivo ancorato a timestamp VideoTimelineCanvas'
+      'Gruppi di lavoro club per reparto con condivisione controllata',
+      'Caricamento simultaneo fino a 30 atleti con consenso GDPR Art. 9',
+      'Annotazioni video non distruttive sincronizzate sulla timeline'
     ])
   },
   programming_anamnestic: {
     id: 'programming',
-    label: 'Triage Clinico 119 & Macrociclo 4-24 Settimane',
-    shortLabel: 'Triage & Macrocicli',
+    label: 'Valutazione Clinica 119 & Macrociclo 4-24 Settimane',
+    shortLabel: 'Macrocicli',
     hash: '#programmazione-anamnestica',
-    description: 'Classificatore ternario su 119 patologie, guardia Art. 348 c.p. ed export 4 formati.',
+    description: 'Valutazione su 119 condizioni cliniche, tutela professionale Art. 348 c.p. ed esportazione in 4 formati.',
     requiredTier: 'tier2',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Triage clinico su 119 patologie (EXCLUDED / ADAPTED / AVAILABLE) con guardia Art. 348 c.p.',
+      'Valutazione su 119 condizioni cliniche (escluso, adattato, disponibile) con tutela Art. 348 c.p.',
       'Periodizzazione DUP / Blocchi 4-24 settimane con scarico automatico -40%',
-      'Esportazione sbloccata in 4 formati: PDF, Excel (.xlsx), Word (.docx) e Notes'
+      'Esportazione sbloccata in 4 formati: PDF, Excel (.xlsx), Word (.docx) e Note'
     ])
   },
   programming_mdx: {
     id: 'programming',
-    label: 'Microciclo Team MD-X, Style Cloning & Stagione 52 Settimane',
-    shortLabel: 'Microciclo MD-X',
+    label: 'Piano squadra e stagione',
+    shortLabel: 'Piano squadra',
     hash: '#microciclo-mdx',
-    description: 'Split Titolari/Riserve (60 min), settimane congestionate 2-3 gare, Style Cloning KMS e RTP 6 fasi.',
+    description: 'Gestione titolari e riserve (60 min), settimane con più gare, clonazione stile e protocolli di rientro.',
     requiredTier: 'tier3',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Modello MD-X per settimane standard e congestionate (2-3 gare) con soglia 60 min',
-      'Pianificatore stagionale virtualizzato fino a 52 settimane con scarico programmato',
-      'Coach Style Cloning su Silo 2 KMS e protocolli RTP a 6 fasi con firma clinica'
+      'Modello settimanale per settimane ordinarie e con più gare (soglia 60 min)',
+      'Pianificatore stagionale fino a 52 settimane con scarico programmato',
+      'Clonazione stile del preparatore e protocolli di rientro in 6 fasi con firma clinica'
     ])
   },
-  readiness_elite: {
-    id: 'programming',
-    label: 'Readiness Section — 6 Pilastri Metodologici (PVT-B & MAD)',
-    shortLabel: 'Readiness 6P',
-    hash: '#readiness',
-    description: 'PVT-B 3-min, Dual Testing Protocol, 4 domini disaccoppiati, Z-Score MAD 28g e Two-Phase Risk.',
+  readiness: {
+    id: 'readiness',
+    label: 'Readiness e rischio infortuni',
+    shortLabel: 'Readiness',
+    hash: READINESS_HASH,
+    description: 'Test PVT-B, 4 domini indipendenti, controllo baseline individuale e modulazione carichi.',
     requiredTier: 'tier3',
     isMobilePrimary: false,
     upgradeBenefits: Object.freeze([
-      'Test psicofisiologico PVT-B a risoluzione millisecondo con invalidazione visibilitychange',
-      '4 domini disaccoppiati con normalizzazione Robust Z-Score MAD server-side a 28 giorni',
-      'Architettura Two-Phase Injury Risk su Silo 2 Club Bunker e modulazione selettiva carico'
+      'Test attentivo PVT-B da 3 minuti con verifica validità della finestra',
+      'Monitoraggio separato su 4 domini e avvisi preventivi di sovraccarico'
     ])
   }
 });
@@ -184,10 +185,17 @@ const LazyCatalogView = lazy(() =>
   }))
 );
 
-const LazyProgrammingView = lazy(() =>
-  import('./features/programming/ProgrammingView').then((module) => ({
-    default: module.ProgrammingView
-  }))
+type ExtendedProgrammingViewProps = React.ComponentProps<
+  typeof import('./features/programming/ProgrammingView').ProgrammingView
+> & {
+  readonly initialTitleOverride?: string;
+};
+
+const LazyProgrammingView = lazy(
+  (): Promise<{ default: React.ComponentType<ExtendedProgrammingViewProps> }> =>
+    import('./features/programming/ProgrammingView').then((module) => ({
+      default: module.ProgrammingView
+    }))
 );
 
 const LazyAnalysisView = lazy(() =>
@@ -231,7 +239,7 @@ const CONSUMER_ONBOARDING_HASHES: ReadonlySet<string> = new Set([
  * @returns true se il wizard Consumer Onboarding deve risultare aperto
  */
 export function isConsumerOnboardingHash(hash: string): boolean {
-  return CONSUMER_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
+  return CONSUMER_ONBOARDING_HASHES.has(stripHashQuery(hash));
 }
 
 const LazyProOnboardingModal = lazy(() =>
@@ -251,7 +259,7 @@ const PRO_ONBOARDING_HASHES: ReadonlySet<string> = new Set([
  * @returns true se il wizard Pro Onboarding deve risultare aperto
  */
 export function isProOnboardingHash(hash: string): boolean {
-  return PRO_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
+  return PRO_ONBOARDING_HASHES.has(stripHashQuery(hash));
 }
 
 const LazyEnterpriseOnboardingModal = lazy(() =>
@@ -271,7 +279,7 @@ const ENTERPRISE_ONBOARDING_HASHES: ReadonlySet<string> = new Set([
  * @returns true se il wizard Enterprise Bunker deve risultare aperto
  */
 export function isEnterpriseOnboardingHash(hash: string): boolean {
-  return ENTERPRISE_ONBOARDING_HASHES.has(hash.trim().toLowerCase());
+  return ENTERPRISE_ONBOARDING_HASHES.has(stripHashQuery(hash));
 }
 
 const LazyRosterListView = lazy(() =>
@@ -286,7 +294,7 @@ const LazyRosterListView = lazy(() =>
  * @returns true se l'hash corrisponde a `#roster`
  */
 export function isRosterHash(hash: string): boolean {
-  return hash.trim().toLowerCase() === ROSTER_HASH;
+  return stripHashQuery(hash) === ROSTER_HASH;
 }
 
 const LazyPrivateStaffChatView = lazy(() =>
@@ -306,12 +314,18 @@ const COMMUNICATIONS_HASHES: ReadonlySet<string> = new Set([
  * @returns true se l'hash corrisponde a `#comunicazioni` o `#inbox`
  */
 export function isCommunicationsHash(hash: string): boolean {
-  return COMMUNICATIONS_HASHES.has(hash.trim().toLowerCase());
+  return COMMUNICATIONS_HASHES.has(stripHashQuery(hash));
 }
 
 const LazySeasonCalendarView = lazy(() =>
   import('./features/calendar/SeasonCalendarView').then((module) => ({
     default: module.SeasonCalendarView
+  }))
+);
+
+const LazyReadinessDashboardView = lazy(() =>
+  import('./features/readiness/ReadinessDashboardView').then((module) => ({
+    default: module.ReadinessDashboardView
   }))
 );
 
@@ -364,6 +378,21 @@ export function extractExerciseIdFromHash(hash: string): string | undefined {
   const params = new URLSearchParams(hash.slice(queryIndex + 1));
   const rawId = params.get('exercise')?.trim();
   return rawId && rawId.length > 0 ? rawId : undefined;
+}
+
+/**
+ * Estrae l'eventuale parametro `title` da un hash URL del player (es. `#workout-player?title=Forza%20Upper`).
+ * @param hash Hash URL corrente
+ * @returns Titolo sessione sanitizzato oppure `undefined`
+ */
+export function extractWorkoutTitleFromHash(hash: string): string | undefined {
+  const queryIndex = hash.indexOf('?');
+  if (queryIndex < 0) {
+    return undefined;
+  }
+  const params = new URLSearchParams(hash.slice(queryIndex + 1));
+  const rawTitle = params.get('title')?.trim();
+  return rawTitle && rawTitle.length > 0 ? rawTitle : undefined;
 }
 
 /**
@@ -451,7 +480,7 @@ const WORKOUT_PLAYER_HASHES: ReadonlySet<string> = new Set([
  * @returns true se l'hash corrisponde a `#workout-player` o `#player`
  */
 export function isWorkoutPlayerHash(hash: string): boolean {
-  return WORKOUT_PLAYER_HASHES.has(hash.trim().toLowerCase());
+  return WORKOUT_PLAYER_HASHES.has(stripHashQuery(hash));
 }
 
 /**
@@ -460,7 +489,7 @@ export function isWorkoutPlayerHash(hash: string): boolean {
  * @returns true se l'hash corrisponde a `#calendario` o `#calendar`
  */
 export function isCalendarHash(hash: string): boolean {
-  return CALENDAR_HASHES.has(hash.trim().toLowerCase());
+  return CALENDAR_HASHES.has(stripHashQuery(hash));
 }
 
 /**
@@ -478,11 +507,13 @@ function getInitialCandidateModule(): AppModuleId {
     if (isCalendarHash(window.location.hash)) {
       return CALENDAR_MODULE_ID;
     }
+    if (isReadinessHash(window.location.hash)) {
+      return READINESS_MODULE_ID;
+    }
     if (
       isWorkoutPlayerHash(window.location.hash) ||
       isAnamnesticProgrammingHash(window.location.hash) ||
-      isTeamMicrocycleHash(window.location.hash) ||
-      isReadinessHash(window.location.hash)
+      isTeamMicrocycleHash(window.location.hash)
     ) {
       return PROGRAMMING_MODULE_ID;
     }
@@ -516,6 +547,8 @@ function syncBrowserHash(moduleId: AppModuleId, replace: boolean = false): void 
       ? COMMUNICATIONS_HASH
       : moduleId === CALENDAR_MODULE_ID
       ? CALENDAR_HASH
+      : moduleId === READINESS_MODULE_ID
+      ? READINESS_HASH
       : undefined);
   if (!targetHash || window.location.hash === targetHash) {
     return;
@@ -530,18 +563,18 @@ function syncBrowserHash(moduleId: AppModuleId, replace: boolean = false): void 
 interface NutritionWorkspacePlaceholderProps {
   /** Flag normativo Art. 348 c.p. per abilitazione prescrizioni dietetiche grammate. */
   readonly canPrescribeDiet: boolean;
-  /** Handler per tornare alla Control Room Cockpit. */
-  readonly onReturnToCockpit: () => void;
+  /** Handler per tornare alla Dashboard. */
+  readonly onReturnToDashboard: () => void;
 }
 
 /**
  * Vista informativa per il modulo Diario Nutrizione & Stile di Vita conforme ad Art. 348 c.p.
  * @param props Stato abilitazione clinica nutrizionale e callback di navigazione rapida
- * @returns Card strutturata Dark Cockpit senza emoji
+ * @returns Card strutturata senza emoji
  */
 const NutritionWorkspacePlaceholder: React.FC<NutritionWorkspacePlaceholderProps> = ({
   canPrescribeDiet,
-  onReturnToCockpit
+  onReturnToDashboard
 }) => {
   return (
     <div style={{ width: '100%', maxWidth: '960px', margin: '1.5rem auto', padding: '0 1rem', boxSizing: 'border-box' }}>
@@ -549,15 +582,15 @@ const NutritionWorkspacePlaceholder: React.FC<NutritionWorkspacePlaceholderProps
         title="Diario Nutrizione & Stile di Vita"
         description={
           canPrescribeDiet
-            ? 'Profilo abilitato alla gestione nutrizionale clinica (Art. 348 c.p.). Il modulo diario e timing peri-workout e in preparazione.'
-            : 'Modalita educazione alimentare e idratazione attiva. La prescrizione di diete grammate richiede ruolo clinico abilitato e licenza attiva (Art. 348 c.p.).'
+            ? 'Profilo abilitato alla gestione nutrizionale clinica (Art. 348 c.p.). Monitoraggio idratazione, composizione corporea e timing energetico peri-workout attivo.'
+            : 'Modalità educazione alimentare e idratazione attiva. La prescrizione di diete grammate richiede ruolo clinico abilitato e licenza attiva (Art. 348 c.p.).'
         }
         checklist={[
           { id: 'nut-hydration', label: 'Monitoraggio idratazione giornaliera e peso corporeo', completed: true },
           { id: 'nut-peri', label: 'Timing energetico peri-workout sincronizzato con la scheda', completed: false }
         ]}
-        actionLabel="Torna al Cockpit"
-        onAction={onReturnToCockpit}
+        actionLabel="Torna alla Dashboard"
+        onAction={onReturnToDashboard}
       />
     </div>
   );
@@ -569,8 +602,8 @@ const NutritionWorkspacePlaceholder: React.FC<NutritionWorkspacePlaceholderProps
  * @returns GlobalNavigationShell completa con vista attiva protetta da Suspense e FeatureGate
  */
 const T7WorkspaceShell: React.FC = () => {
-  const { tier, isModuleAllowed, canPrescribeDiet } = useTier();
-  const { roster } = useAthleteContext();
+  const { tier, role, isModuleAllowed, canPrescribeDiet } = useTier();
+  const { unacknowledgedAlertCount } = useAthleteContext();
   const { favoritesCount } = useFavorites();
 
   const [activeModule, setActiveModule] = useState<AppModuleId>(() => {
@@ -649,13 +682,6 @@ const T7WorkspaceShell: React.FC = () => {
     return false;
   });
 
-  const [isReadinessDirect, setIsReadinessDirect] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && window.location.hash) {
-      return isReadinessHash(window.location.hash);
-    }
-    return false;
-  });
-
   const [selectedCatalogExerciseId, setSelectedCatalogExerciseId] = useState<string | undefined>(() => {
     if (typeof window !== 'undefined' && window.location.hash) {
       return extractExerciseIdFromHash(window.location.hash);
@@ -664,11 +690,17 @@ const T7WorkspaceShell: React.FC = () => {
   });
 
   const [pendingWorkoutId, setPendingWorkoutId] = useState<string | null>(null);
+  const [selectedWorkoutTitle, setSelectedWorkoutTitle] = useState<string | undefined>(() => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      return extractWorkoutTitleFromHash(window.location.hash);
+    }
+    return undefined;
+  });
 
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
 
-  const alertCount = useMemo<number>(() => computeRosterAlertCount(roster), [roster]);
+  const alertCount = isAuthorizedForTeamAlerts(tier, role) ? unacknowledgedAlertCount : 0;
 
   /**
    * Naviga verso un modulo canonico verificando rigorosamente il Feature Gating del Tier attivo.
@@ -699,8 +731,8 @@ const T7WorkspaceShell: React.FC = () => {
       setIsWorkoutPlayerDirect(false);
       setIsAnamnesticProgrammingDirect(false);
       setIsTeamMicrocycleDirect(false);
-      setIsReadinessDirect(false);
       setPendingWorkoutId(null);
+      setSelectedWorkoutTitle(undefined);
       setActiveModule(moduleId);
       syncBrowserHash(moduleId, false);
     },
@@ -756,9 +788,9 @@ const T7WorkspaceShell: React.FC = () => {
     (workoutId: string): void => {
       setLockedDeepLinkModule(null);
       setPendingWorkoutId(workoutId || null);
+      setSelectedWorkoutTitle(undefined);
       setIsAnamnesticProgrammingDirect(false);
       setIsTeamMicrocycleDirect(false);
-      setIsReadinessDirect(false);
       setIsWorkoutPlayerDirect(true);
       setActiveModule(PROGRAMMING_MODULE_ID);
       if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
@@ -769,14 +801,14 @@ const T7WorkspaceShell: React.FC = () => {
   );
 
   /**
-   * Ripristina la navigazione standard del modulo Programmazione all uscita dal Workout Player o deep-link diretto.
+   * Ripristina la navigazione standard del modulo Programmazione all'uscita dal Workout Player o deep-link diretto.
    */
   const handleExitDirectPlayer = useCallback((): void => {
     setIsWorkoutPlayerDirect(false);
     setIsAnamnesticProgrammingDirect(false);
     setIsTeamMicrocycleDirect(false);
-    setIsReadinessDirect(false);
     setPendingWorkoutId(null);
+    setSelectedWorkoutTitle(undefined);
     syncBrowserHash(PROGRAMMING_MODULE_ID, true);
   }, []);
 
@@ -815,7 +847,6 @@ const T7WorkspaceShell: React.FC = () => {
         setIsEliteCollabCatalogOpen(isEliteCollabCatalogHash(targetHash));
         setIsAnamnesticProgrammingDirect(isAnamnesticProgrammingHash(targetHash));
         setIsTeamMicrocycleDirect(isTeamMicrocycleHash(targetHash));
-        setIsReadinessDirect(isReadinessHash(targetHash));
         if (window.location.hash !== targetHash) {
           window.history.pushState(null, '', targetHash);
         }
@@ -835,7 +866,6 @@ const T7WorkspaceShell: React.FC = () => {
       setIsEliteCollabCatalogOpen(false);
       setIsAnamnesticProgrammingDirect(false);
       setIsTeamMicrocycleDirect(false);
-      setIsReadinessDirect(false);
       syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
       return;
     }
@@ -846,10 +876,9 @@ const T7WorkspaceShell: React.FC = () => {
         setIsEliteCollabCatalogOpen(false);
         syncBrowserHash('catalog', true);
       }
-      if (isAnamnesticProgrammingDirect || isTeamMicrocycleDirect || isReadinessDirect) {
+      if (isAnamnesticProgrammingDirect || isTeamMicrocycleDirect) {
         setIsAnamnesticProgrammingDirect(false);
         setIsTeamMicrocycleDirect(false);
-        setIsReadinessDirect(false);
         syncBrowserHash('programming', true);
       }
     } else if (tier === 'tier2') {
@@ -858,9 +887,8 @@ const T7WorkspaceShell: React.FC = () => {
         setIsEliteCollabCatalogOpen(false);
         syncBrowserHash('catalog', true);
       }
-      if (isTeamMicrocycleDirect || isReadinessDirect) {
+      if (isTeamMicrocycleDirect) {
         setIsTeamMicrocycleDirect(false);
-        setIsReadinessDirect(false);
         syncBrowserHash('programming', true);
       }
     }
@@ -876,14 +904,17 @@ const T7WorkspaceShell: React.FC = () => {
     isEliteVideoCatalogOpen,
     isEliteCollabCatalogOpen,
     isAnamnesticProgrammingDirect,
-    isTeamMicrocycleDirect,
-    isReadinessDirect
+    isTeamMicrocycleDirect
   ]);
 
   // Ascolto eventi History API (hashchange e popstate) con enforcement rigoroso del Feature Gating
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
+    }
+
+    if (stripHashQuery(window.location.hash) === '#cockpit') {
+      syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
     }
 
     /**
@@ -918,20 +949,21 @@ const T7WorkspaceShell: React.FC = () => {
       setIsEliteVideoCatalogOpen(isEliteVideoCatalogHash(window.location.hash));
       setIsEliteCollabCatalogOpen(isEliteCollabCatalogHash(window.location.hash));
       setSelectedCatalogExerciseId(extractExerciseIdFromHash(window.location.hash));
+      setSelectedWorkoutTitle(extractWorkoutTitleFromHash(window.location.hash));
       setIsWorkoutPlayerDirect(isWorkoutPlayerHash(window.location.hash));
       setIsAnamnesticProgrammingDirect(isAnamnesticProgrammingHash(window.location.hash));
       setIsTeamMicrocycleDirect(isTeamMicrocycleHash(window.location.hash));
-      setIsReadinessDirect(isReadinessHash(window.location.hash));
       const resolved = isRosterHash(window.location.hash)
         ? ROSTER_MODULE_ID
         : isCommunicationsHash(window.location.hash)
         ? INBOX_MODULE_ID
         : isCalendarHash(window.location.hash)
         ? CALENDAR_MODULE_ID
+        : isReadinessHash(window.location.hash)
+        ? READINESS_MODULE_ID
         : isWorkoutPlayerHash(window.location.hash) ||
           isAnamnesticProgrammingHash(window.location.hash) ||
-          isTeamMicrocycleHash(window.location.hash) ||
-          isReadinessHash(window.location.hash)
+          isTeamMicrocycleHash(window.location.hash)
         ? PROGRAMMING_MODULE_ID
         : isProVideoCatalogHash(window.location.hash) ||
           isEliteVideoCatalogHash(window.location.hash) ||
@@ -959,6 +991,9 @@ const T7WorkspaceShell: React.FC = () => {
       suppressSameModuleModalCloseRef.current = false;
       setLockedDeepLinkModule(null);
       setActiveModule(resolved);
+      if (resolved === DEFAULT_ACTIVE_MODULE && stripHashQuery(window.location.hash) === '#cockpit') {
+        syncBrowserHash(DEFAULT_ACTIVE_MODULE, true);
+      }
     };
 
     window.addEventListener('hashchange', handleHashNavigation);
@@ -1009,6 +1044,7 @@ const T7WorkspaceShell: React.FC = () => {
                 moduleId="catalog"
                 requiredTier={RAG_REQUIRED_TIER}
                 blockedRoles={BUNKER_BLOCKED_ROLES}
+                onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
                 onUpgradeClick={() =>
                   setLockedDeepLinkModule(
                     isEliteCollabCatalogOpen
@@ -1027,6 +1063,8 @@ const T7WorkspaceShell: React.FC = () => {
               <FeatureGate
                 moduleId="catalog"
                 requiredTier={ROSTER_REQUIRED_TIER}
+                blockedRoles={BUNKER_BLOCKED_ROLES}
+                onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
                 onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.catalog_pro_video)}
               >
                 <LazyProVideoUploader
@@ -1038,26 +1076,12 @@ const T7WorkspaceShell: React.FC = () => {
               <LazyCatalogView />
             ))}
           {effectiveModule === 'programming' &&
-            (isReadinessDirect ? (
+            (isTeamMicrocycleDirect ? (
               <FeatureGate
                 moduleId="programming"
                 requiredTier={RAG_REQUIRED_TIER}
                 blockedRoles={BUNKER_BLOCKED_ROLES}
-                onUpgradeClick={() =>
-                  setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.readiness_elite)
-                }
-              >
-                <LazyProgrammingView
-                  initialMode="readiness"
-                  initialWorkoutId={pendingWorkoutId}
-                  onExitDirectPlayer={handleExitDirectPlayer}
-                />
-              </FeatureGate>
-            ) : isTeamMicrocycleDirect ? (
-              <FeatureGate
-                moduleId="programming"
-                requiredTier={RAG_REQUIRED_TIER}
-                blockedRoles={BUNKER_BLOCKED_ROLES}
+                onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
                 onUpgradeClick={() =>
                   setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.programming_mdx)
                 }
@@ -1072,6 +1096,8 @@ const T7WorkspaceShell: React.FC = () => {
               <FeatureGate
                 moduleId="programming"
                 requiredTier={ROSTER_REQUIRED_TIER}
+                blockedRoles={BUNKER_BLOCKED_ROLES}
+                onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
                 onUpgradeClick={() =>
                   setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.programming_anamnestic)
                 }
@@ -1086,6 +1112,7 @@ const T7WorkspaceShell: React.FC = () => {
               <LazyProgrammingView
                 initialMode={isWorkoutPlayerDirect ? 'player' : undefined}
                 initialWorkoutId={pendingWorkoutId}
+                initialTitleOverride={isWorkoutPlayerDirect ? selectedWorkoutTitle : undefined}
                 onExitDirectPlayer={handleExitDirectPlayer}
               />
             ))}
@@ -1095,6 +1122,8 @@ const T7WorkspaceShell: React.FC = () => {
             <FeatureGate
               moduleId={RAG_MODULE_ID}
               requiredTier={RAG_REQUIRED_TIER}
+              blockedRoles={BUNKER_BLOCKED_ROLES}
+              onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
               onUpgradeClick={handleOpenRagUpgradeModal}
             >
               <LazyRagView />
@@ -1105,6 +1134,8 @@ const T7WorkspaceShell: React.FC = () => {
             <FeatureGate
               moduleId={ROSTER_MODULE_ID}
               requiredTier={ROSTER_REQUIRED_TIER}
+              blockedRoles={BUNKER_BLOCKED_ROLES}
+              onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
               onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.roster)}
             >
               <LazyRosterListView />
@@ -1114,16 +1145,29 @@ const T7WorkspaceShell: React.FC = () => {
             <FeatureGate
               moduleId={INBOX_MODULE_ID}
               requiredTier={INBOX_REQUIRED_TIER}
+              blockedRoles={BUNKER_BLOCKED_ROLES}
+              onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
               onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.inbox)}
             >
               <LazyPrivateStaffChatView />
             </FeatureGate>
           )}
           {effectiveModule === CALENDAR_MODULE_ID && <LazySeasonCalendarView />}
+          {effectiveModule === READINESS_MODULE_ID && (
+            <FeatureGate
+              moduleId={READINESS_MODULE_ID}
+              requiredTier={RAG_REQUIRED_TIER}
+              blockedRoles={BUNKER_BLOCKED_ROLES}
+              onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
+              onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.readiness)}
+            >
+              <LazyReadinessDashboardView />
+            </FeatureGate>
+          )}
           {effectiveModule === NUTRITION_MODULE_ID && (
             <NutritionWorkspacePlaceholder
               canPrescribeDiet={canPrescribeDiet}
-              onReturnToCockpit={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
+              onReturnToDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
             />
           )}
         </Suspense>

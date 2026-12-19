@@ -182,7 +182,7 @@ async function testSsrKineposeComponentsAndTierGate(): Promise<void> {
     })
   );
   assert.ok(uncalStripHtml.includes('--'));
-  assert.ok(uncalStripHtml.includes('Calibrazione 4-pt richiesta'));
+  assert.ok(uncalStripHtml.includes('Calibrazione 4 punti richiesta'));
 
   const calStripHtml = renderToStaticMarkup(
     React.createElement(HeroKpiStrip, {
@@ -198,8 +198,8 @@ async function testSsrKineposeComponentsAndTierGate(): Promise<void> {
       angles: calibratedRes.data.frames[0].jointAngles,
     })
   );
-  assert.ok(matrixHtml.includes('KNEE'));
-  assert.ok(matrixHtml.includes('ELBOW'));
+  assert.ok(matrixHtml.includes('Ginocchio'));
+  assert.ok(matrixHtml.includes('Gomito'));
   assert.ok(matrixHtml.includes('°'));
 
   const radarHtml = renderToStaticMarkup(
@@ -208,15 +208,15 @@ async function testSsrKineposeComponentsAndTierGate(): Promise<void> {
     })
   );
   assert.ok(radarHtml.includes('DRIVER'));
-  assert.ok(radarHtml.includes('44% GROUND'));
+  assert.ok(radarHtml.includes('44% a terra'));
 
   const strideHtml = renderToStaticMarkup(
     React.createElement(StrideWaveformCard, {
       waveform: calibratedRes.data.strideWaveform,
     })
   );
-  assert.ok(strideHtml.includes('107° RIGHT, AVERAGE'));
-  assert.ok(strideHtml.includes('102° LEFT, AVERAGE'));
+  assert.ok(strideHtml.includes('107° destra, media'));
+  assert.ok(strideHtml.includes('102° sinistra, media'));
 
   const scrubberHtml = renderToStaticMarkup(
     React.createElement(FilmstripTimelineScrubber, {
@@ -237,7 +237,7 @@ async function testSsrKineposeComponentsAndTierGate(): Promise<void> {
       onExportSnapshot: () => undefined,
     })
   );
-  assert.ok(scrubberHtml.includes('SNAPSHOT PNG (WATERMARK)'));
+  assert.ok(scrubberHtml.includes('Salva immagine PNG'));
 
   const tier3Html = renderToStaticMarkup(
     React.createElement(
@@ -255,7 +255,7 @@ async function testSsrKineposeComponentsAndTierGate(): Promise<void> {
     )
   );
   assert.ok(tier3Html.includes('kinepose-cockpit-root'));
-  assert.ok(tier3Html.includes('NON CALIBRATO (10M/STEP = --)'));
+  assert.ok(tier3Html.includes('Non calibrato (10 m e passo non disponibili)'));
   assert.strictEqual(EMOJI_PATTERN.test(tier3Html), false);
   assert.strictEqual(/\bundefined\b|\bNaN\b/.test(tier3Html), false);
 
@@ -274,7 +274,7 @@ async function testSsrKineposeComponentsAndTierGate(): Promise<void> {
       )
     )
   );
-  assert.ok(tier2LockedHtml.includes('Tier 3 Elite'));
+  assert.ok(tier2LockedHtml.includes('Piano Elite'));
   assert.strictEqual(tier2LockedHtml.includes('kinepose-cockpit-root'), false);
 }
 

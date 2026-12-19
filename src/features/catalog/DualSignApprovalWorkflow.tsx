@@ -148,12 +148,12 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
       }
       setStatusMessage(
         response.data.status === 'unlocked_in_secret_vault'
-          ? 'Doppia firma FIDO2 completata: esercizio sbloccato in Secret Vault (KMS + WORM).'
-          : `Firma FIDO2 registrata per lo slot ${slot === 'team_doctor' ? 'Medico Sociale' : 'Head S&C'}.`
+          ? 'Doppia firma FIDO2 completata: esercizio sbloccato nell\'archivio protetto.'
+          : `Firma FIDO2 registrata per lo slot ${slot === 'team_doctor' ? 'Medico Sociale' : 'Preparatore Atletico'}.`
       );
     } catch (err: unknown) {
       setErrorMessage(
-        isApiGatewayError(err) ? err.message : 'Errore durante l apposizione della firma FIDO2.'
+        isApiGatewayError(err) ? err.message : 'Errore durante l\'apposizione della firma FIDO2.'
       );
     } finally {
       setIsSigning(false);
@@ -162,7 +162,7 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
 
   const content = (
     <section
-      aria-label="Workflow Doppia Firma FIDO2 Secret Vault"
+      aria-label="Archivio di salvataggio a doppia firma"
       style={{
         background: SURFACE_DARK_BG,
         border: isUnlocked ? `1px solid ${SUCCESS_BORDER_COLOR}` : `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -176,10 +176,10 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div>
           <h3 id={asModal ? titleId : undefined} style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST, textTransform: 'uppercase' }}>
-            Secret Vault Club — Doppia Firma Congiunta FIDO2
+            Archivio di salvataggio a doppia firma
           </h3>
           <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-            Silo: <code>{effectiveSilo}</code> | KMS: <code>{record.kmsKeyId}</code>
+            Richiede la doppia convalida disgiunta tra staff sanitario e staff tecnico.
           </p>
         </div>
 
@@ -195,15 +195,15 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
           }}
         >
           {isUnlocked
-            ? 'Secret Vault Sbloccato (KMS + WORM)'
+            ? 'Archivio Sbloccato'
             : record.status === 'partially_signed'
-            ? 'In Attesa Seconda Firma FIDO2'
+            ? 'In Attesa Seconda Firma di Sicurezza'
             : 'Bloccato (2 Firme Richieste)'}
         </span>
       </div>
 
       <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-        <span>Asserzione Hardware FIDO2 / WebAuthn</span>
+        <span>Codice chiave di sicurezza hardware</span>
         <input
           type="text"
           value={fido2Token}
@@ -242,7 +242,7 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
           <strong style={{ fontSize: '0.84rem', color: TEXT_PRIMARY_CONTRAST }}>1. Firma Medico Sociale</strong>
           {record.doctorSignature ? (
             <div role="status" style={{ fontSize: '0.78rem', color: SUCCESS_TEXT_SAFE }}>
-              Firmato da {record.doctorSignature.signerName} ({record.doctorSignature.accountId})
+              Firmato da {record.doctorSignature.signerName}
             </div>
           ) : (
             <>
@@ -283,14 +283,14 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
             gap: '0.45rem',
           }}
         >
-          <strong style={{ fontSize: '0.84rem', color: TEXT_PRIMARY_CONTRAST }}>2. Firma Head S&amp;C / Coach</strong>
+          <strong style={{ fontSize: '0.84rem', color: TEXT_PRIMARY_CONTRAST }}>2. Firma Preparatore Atletico / Allenatore</strong>
           {record.coachSignature ? (
             <div role="status" style={{ fontSize: '0.78rem', color: SUCCESS_TEXT_SAFE }}>
-              Firmato da {record.coachSignature.signerName} ({record.coachSignature.accountId})
+              Firmato da {record.coachSignature.signerName}
             </div>
           ) : (
             <>
-              <div style={{ fontSize: '0.76rem', color: TEXT_SECONDARY_CONTRAST }}>In attesa firma Head S&amp;C su account distinto</div>
+              <div style={{ fontSize: '0.76rem', color: TEXT_SECONDARY_CONTRAST }}>In attesa firma Preparatore Atletico su account distinto</div>
               <button
                 type="button"
                 disabled={!canSignCoach || isSigning}
@@ -307,7 +307,7 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
                   cursor: canSignCoach ? 'pointer' : 'not-allowed',
                 }}
               >
-                Firma Slot Head S&amp;C
+                Firma Slot Preparatore / Allenatore
               </button>
             </>
           )}
@@ -347,7 +347,7 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
       )}
 
       <div style={{ fontSize: '0.74rem', fontFamily: 'monospace', color: TEXT_MUTED_SAFE }}>
-        Audit SHA-256 WORM: {record.auditHashSha256}
+        Registro di verifica SHA-256: {record.auditHashSha256}
       </div>
 
       {asModal && onClose && (

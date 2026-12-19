@@ -34,7 +34,6 @@ import {
 } from '../../components/common/ui-state-utils';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
-  COACH_EMBEDDINGS_COLLECTION,
   teamMicrocycleClient,
   type CoachStyleProfile,
   type SyncCoachStyleCloningInput,
@@ -45,7 +44,7 @@ import {
 // ============================================================================
 
 export const SILO2_KMS_EXPLICIT_BADGE =
-  'Silo 2 Bunker KMS (coach_methodology_embeddings) — Zero Vector Store Locale';
+  'Preferenze di allenamento • Archivio Club Protetto';
 
 const CARD_RADIUS_PX = 16;
 const SUCCESS_TEXT_SAFE = '#34D399';
@@ -55,9 +54,9 @@ const SILO2_BADGE_BG = 'rgba(56, 189, 248, 0.14)';
 const SILO2_BADGE_BORDER = 'rgba(56, 189, 248, 0.42)';
 const DEFAULT_CLUB_ID = 'T7-CLUB-BUNKER';
 const DEFAULT_COACH_NAME = 'Mister Andrea Conti';
-const DEFAULT_LEXICON_RAW = 'Riaggressione 5s, Ampiezza, Transizione Positiva, Densita Centrale';
+const DEFAULT_LEXICON_RAW = 'Riaggressione 5s, Ampiezza, Transizione Positiva, Densità Centrale';
 const DEFAULT_PRINCIPLES_RAW =
-  'Microciclo strutturato su intensita specifiche; Protezione Titolari >60 min in MD+1; Compensazione neuromuscolare Riserve';
+  'Microciclo strutturato su intensità specifiche; Protezione Titolari >60 min in MD+1; Compensazione neuromuscolare Riserve';
 const DEFAULT_FORMATIONS_RAW = '4-3-3, 3-4-2-1';
 
 export interface CoachStyleCloningCardProps {
@@ -174,7 +173,7 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
         setSyncError(
           extractSafeErrorMessage(
             err,
-            'Errore durante la sincronizzazione Coach Style Cloning su Silo 2 KMS.'
+            'Errore durante il salvataggio delle preferenze di allenamento.'
           )
         );
       } finally {
@@ -198,8 +197,7 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
 
   return (
     <section
-      aria-label="Coach Style Cloning verso Silo 2 KMS"
-      data-coach-cloning-collection={COACH_EMBEDDINGS_COLLECTION}
+      aria-label="Preferenze di allenamento dello staff"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -236,7 +234,7 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
               color: TEXT_PRIMARY_CONTRAST,
             }}
           >
-            Coach Style Cloning — Lessico & Metodologia
+            Preferenze di allenamento — Lessico &amp; Metodologia
           </h3>
 
           <span
@@ -265,7 +263,7 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
             lineHeight: 1.45,
           }}
         >
-          Indicizza il lessico tattico e i principi metodologici dello staff esclusivamente nel vault crittografato Silo 2 Club Bunker ({COACH_EMBEDDINGS_COLLECTION}). Nessun embedding viene salvato in locale.
+          Personalizza il lessico tattico e i principi metodologici dello staff nell&apos;archivio crittografato riservato al club.
         </p>
       </div>
 
@@ -282,7 +280,7 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
             fontWeight: 600,
           }}
         >
-          Attenzione: la partizione corrente ({siloPartition}) non e Silo 2 Club Bunker. La sincronizzazione richiede Tier 3 su silo2_club_bunker.
+          Attenzione: il salvataggio delle preferenze di allenamento di squadra è riservato al piano Elite Club.
         </div>
       )}
 
@@ -446,7 +444,7 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
           }}
         >
           <span style={{ fontSize: '0.75rem', color: TEXT_MUTED_SAFE }}>
-            Club Tenant: {sanitizeDisplayText(clubId, DEFAULT_CLUB_ID)} | Target: {COACH_EMBEDDINGS_COLLECTION}
+            Club: {sanitizeDisplayText(clubId, DEFAULT_CLUB_ID)} | Archivio riservato del club
           </span>
 
           <button
@@ -468,8 +466,8 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
             }}
           >
             {isSyncing
-              ? 'Sincronizzazione Silo 2 KMS...'
-              : 'Sincronizza Stile Coach su Silo 2 KMS'}
+              ? 'Salvataggio preferenze...'
+              : 'Salva Preferenze di Allenamento'}
           </button>
         </div>
       </form>
@@ -499,10 +497,10 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
             }}
           >
             <span style={{ fontSize: '0.82rem', fontWeight: 800, color: SUCCESS_TEXT_SAFE }}>
-              Profilo Stile Sincronizzato su Silo 2 Bunker KMS
+              Preferenze di allenamento salvate per lo staff
             </span>
             <span style={{ fontSize: '0.72rem', color: TEXT_SECONDARY_CONTRAST }}>
-              localVectorStoreUsed: {String(syncedProfile.localVectorStoreUsed)} | {syncedProfile.embeddingTarget}
+              Archivio crittografato club aggiornato
             </span>
           </div>
 

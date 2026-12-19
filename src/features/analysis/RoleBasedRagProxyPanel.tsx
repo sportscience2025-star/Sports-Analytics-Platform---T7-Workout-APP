@@ -9,7 +9,7 @@
  * Conforme ad ADR-01 (Thin Client), ADR-02 (Silo 2 KMS), ADR-04 (Engine 4 server-side) e Regole 01/02/03.
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FeatureGate } from '../../components/common/FeatureGate';
 import {
   ACCENT_CYAN,
@@ -25,9 +25,7 @@ import {
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import {
-  RAG_EMBEDDING_DIMENSIONS,
-  RAG_PRIVACY_LEVEL_KMS,
-  RAG_RLS_POLICY_LABEL,
+  ALLOWED_UNIVERSAL_UPLOAD_MIMES,
   resolvePreferredAudioMimeType,
   roleBasedRagClient,
   type ClubVaultSaveResponse,
@@ -40,8 +38,9 @@ import {
   type UniversalUploadResponse,
   type VerifyWorkoutPlanResponse,
 } from '../../services/api/role-based-rag-client';
-import { SILO2_CLUB_BUNKER, isClinicalStaff } from '../../types/tier';
+import { isClinicalStaff } from '../../types/tier';
 import { formatNumericValue } from '../../utils/number-format';
+import { formatUserRoleLabel } from '../roster/role-labels';
 import { clubVaultExerciseSaver } from './ClubVaultExerciseSaver';
 import { ConflictAlertBanner } from './ConflictAlertBanner';
 import { crossModuleBaselineBridge } from './CrossModuleBaselineBridge';
@@ -69,17 +68,53 @@ const CONFIDENTIALITY_OPTIONS: readonly { readonly value: ConfidentialityLevel; 
     { value: 'ATHLETE_VISIBLE', label: 'Visibile anche ad Atleta' },
   ]);
 
+const EXTENSION_TO_MIME: Readonly<Record<string, string>> = Object.freeze({
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls: 'application/vnd.ms-excel',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword',
+  csv: 'text/csv',
+  m4a: 'audio/mp4',
+  mp4: 'audio/mp4',
+  webm: 'audio/webm',
+});
+
+/**
+ * Risolve e valida il tipo MIME di un file caricato senza mai mascherare
+ * estensioni sconosciute come PDF.
+ *
+ * @param file - File selezionato dall'utente
+ * @returns Tipo MIME valido oppure `null` se il formato non è supportato
+ */
+function resolveValidatedMimeType(file: File): string | null {
+  const declared = file.type.trim().toLowerCase();
+  if (declared && ALLOWED_UNIVERSAL_UPLOAD_MIMES.includes(declared)) {
+    return declared;
+  }
+  const dotIndex = file.name.lastIndexOf('.');
+  if (dotIndex < 0) {
+    return null;
+  }
+  const ext = file.name.slice(dotIndex + 1).toLowerCase();
+  const mapped = EXTENSION_TO_MIME[ext];
+  if (mapped && ALLOWED_UNIVERSAL_UPLOAD_MIMES.includes(mapped)) {
+    return mapped;
+  }
+  return null;
+}
+
 const BASELINE_METRIC_OPTIONS: readonly {
   readonly value: SeasonalBaselineMetricKey;
   readonly label: string;
   readonly unit: string;
 }[] = Object.freeze([
-  { value: 'vbt_mean_velocity_mps', label: 'Velocita Media VBT @ carico ref', unit: 'm/s' },
-  { value: 'f0_relative_n_kg', label: 'Forza Teorica F0 Relativa', unit: 'N/kg' },
-  { value: 'pmax_w_kg', label: 'Potenza Massima Pmax', unit: 'W/kg' },
-  { value: 'hrv_ln_rmssd', label: 'HRV Notturna ln(rMSSD)', unit: 'ln(ms)' },
-  { value: 'hsr_distance_m', label: 'Distanza High-Speed Running', unit: 'm' },
-  { value: 'gait_symmetry_pct', label: 'Simmetria Corsa Kinepose', unit: '%' },
+  { value: 'vbt_mean_velocity_mps', label: 'Velocità media VBT al carico di riferimento', unit: 'm/s' },
+  { value: 'f0_relative_n_kg', label: 'Forza teorica F0 relativa', unit: 'N/kg' },
+  { value: 'pmax_w_kg', label: 'Potenza massima Pmax', unit: 'W/kg' },
+  { value: 'hrv_ln_rmssd', label: 'HRV notturna ln(rMSSD)', unit: 'ln(ms)' },
+  { value: 'hsr_distance_m', label: 'Distanza corsa ad alta velocità', unit: 'm' },
+  { value: 'gait_symmetry_pct', label: 'Simmetria della corsa', unit: '%' },
 ]);
 
 /**
@@ -88,13 +123,14 @@ const BASELINE_METRIC_OPTIONS: readonly {
  * @returns Vista protetta da `FeatureGate` Tier 3 (`canAccessMultiStaffBunker`)
  */
 export const RoleBasedRagProxyPanel: React.FC = () => {
-  const { tier, role, hasClinicalLicense } = useTier();
+  const { tier, role, dataSilo, hasClinicalLicense } = useTier();
   const { selectedAthlete } = useAthleteContext();
 
   const athleteId = selectedAthlete?.id ?? DEFAULT_ATHLETE_ID;
   const athleteDisplayName = selectedAthlete
     ? `${sanitizeDisplayText(selectedAthlete.name, 'Atleta')} ${sanitizeDisplayText(selectedAthlete.surname, '')}`.trim()
-    : 'Atleta #10';
+    : 'Atleta selezionato';
+  const roleLabel = formatUserRoleLabel(role);
 
   const canInspectMedicalRecords = isClinicalStaff(role) && hasClinicalLicense;
 
@@ -107,7 +143,30 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
   const [isRecordingAudio, setIsRecordingAudio] = useState<boolean>(false);
   const [audioStatusNote, setAudioStatusNote] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const isMountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== 'inactive') {
+        try {
+          recorder.onstop = null;
+          recorder.stop();
+        } catch {
+          // Ignora eventuale stato già chiuso durante unmount
+        }
+      }
+      mediaRecorderRef.current = null;
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+      }
+    };
+  }, []);
 
   const [queryText, setQueryText] = useState<string>(
     'Verifica se la progressione di squat eccentrico a 140 kg rispetta i referti del club'
@@ -151,25 +210,34 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
       return;
     }
 
+    const validatedMimeType = resolveValidatedMimeType(file);
+    if (!validatedMimeType) {
+      setUploadError(
+        'Formato file non supportato. Carica un documento PDF, Excel, Word, CSV oppure una nota vocale MP4/WebM.'
+      );
+      event.target.value = '';
+      return;
+    }
+
     setIsUploading(true);
     setUploadError(null);
     try {
       const result = await roleBasedRagClient.uploadDocument({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: DEFAULT_CLUB_ID,
         uploaderRole: role,
         documentType,
         confidentialityLevel: confidentiality,
         fileName: file.name,
-        mimeType: file.type || 'application/pdf',
+        mimeType: validatedMimeType,
         sizeBytes: file.size > 0 ? file.size : DEFAULT_UPLOAD_SIZE_BYTES,
         fileBlob: file,
       });
       setUploadReceipt(result.data);
     } catch (error: unknown) {
       setUploadError(
-        error instanceof Error ? error.message : 'Errore durante l upload cifrato su Engine 4.'
+        error instanceof Error ? error.message : 'Errore durante l\'upload protetto del documento.'
       );
     } finally {
       setIsUploading(false);
@@ -191,14 +259,21 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
       !preferredAudioMime
     ) {
       setAudioStatusNote(
-        'Registrazione microfono live non disponibile in questo ambiente: simulazione codec pronto via upload.'
+        'Registrazione microfono non disponibile in questo browser: puoi caricare un file audio registrato sul dispositivo.'
       );
       return;
     }
 
+    let acquiredStream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream, { mimeType: preferredAudioMime });
+      acquiredStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isMountedRef.current) {
+        acquiredStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      mediaStreamRef.current = acquiredStream;
+
+      const recorder = new MediaRecorder(acquiredStream, { mimeType: preferredAudioMime });
       audioChunksRef.current = [];
 
       recorder.ondataavailable = (chunkEvent: BlobEvent): void => {
@@ -208,14 +283,18 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
       };
 
       recorder.onstop = (): void => {
-        stream.getTracks().forEach((track) => track.stop());
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+          mediaStreamRef.current = null;
+        }
+        mediaRecorderRef.current = null;
         const extension = preferredAudioMime === 'audio/mp4' ? 'm4a' : 'webm';
         const blob = new Blob(audioChunksRef.current, { type: preferredAudioMime });
         const sizeBytes = blob.size > 0 ? blob.size : DEFAULT_VOICE_SAMPLE_BYTES;
         void roleBasedRagClient
           .uploadDocument({
             tier,
-            siloPartition: SILO2_CLUB_BUNKER,
+            siloPartition: dataSilo,
             clubId: DEFAULT_CLUB_ID,
             uploaderRole: role,
             documentType: 'VOICE_NOTE',
@@ -226,21 +305,34 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
             fileBlob: blob,
           })
           .then((res) => {
-            setUploadReceipt(res.data);
-            setAudioStatusNote(`Nota vocale (${preferredAudioMime}) inviata ad Engine 4 Whisper.`);
+            if (isMountedRef.current) {
+              setUploadReceipt(res.data);
+              setAudioStatusNote('Nota vocale inviata per la trascrizione protetta.');
+            }
           })
           .catch((err: unknown) => {
-            setUploadError(
-              err instanceof Error ? err.message : 'Errore upload nota vocale verso Engine 4.'
-            );
+            if (isMountedRef.current) {
+              setUploadError(
+                err instanceof Error ? err.message : 'Errore durante l\'invio della nota vocale.'
+              );
+            }
           });
       };
 
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsRecordingAudio(true);
-      setAudioStatusNote(`Registrazione attiva (${preferredAudioMime})...`);
+      setAudioStatusNote('Registrazione vocale attiva...');
     } catch {
+      if (acquiredStream) {
+        acquiredStream.getTracks().forEach((track) => track.stop());
+      }
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+      }
+      mediaRecorderRef.current = null;
+      setIsRecordingAudio(false);
       setAudioStatusNote('Permesso microfono negato o dispositivo audio assente.');
     }
   };
@@ -252,7 +344,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
     try {
       const response = await roleBasedRagClient.queryAndVerify({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: DEFAULT_CLUB_ID,
         athleteId,
         userRole: role,
@@ -266,7 +358,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
       setRagResponse(response.data);
     } catch (error: unknown) {
       setRagError(
-        error instanceof Error ? error.message : 'Errore durante l interrogazione RAG Silo 2.'
+        error instanceof Error ? error.message : 'Errore durante l\'interrogazione dell\'archivio riservato.'
       );
     } finally {
       setIsQuerying(false);
@@ -279,7 +371,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
     try {
       const response = await roleBasedRagClient.verifyWorkoutPlan({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: DEFAULT_CLUB_ID,
         athleteId,
         userRole: role,
@@ -302,7 +394,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
     try {
       const res = await crossModuleBaselineBridge.syncSeasonalBaseline({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: DEFAULT_CLUB_ID,
         athleteId,
         userRole: role,
@@ -314,7 +406,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
       setBaselineResult(res.data);
     } catch (error: unknown) {
       setBridgeError(
-        error instanceof Error ? error.message : 'Errore sincronizzazione baseline stagionale.'
+        error instanceof Error ? error.message : 'Errore sincronizzazione riferimento stagionale.'
       );
     }
   };
@@ -324,7 +416,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
     try {
       const res = await clubVaultExerciseSaver.saveClipToVault({
         tier,
-        siloPartition: SILO2_CLUB_BUNKER,
+        siloPartition: dataSilo,
         clubId: DEFAULT_CLUB_ID,
         athleteId,
         userRole: role,
@@ -341,7 +433,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
       setVaultResult(res.data);
     } catch (error: unknown) {
       setBridgeError(
-        error instanceof Error ? error.message : 'Errore esportazione clip nella Vault di club.'
+        error instanceof Error ? error.message : 'Errore salvataggio nell\'archivio esercizi del club.'
       );
     }
   };
@@ -350,8 +442,8 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
     <FeatureGate
       requiredTier="tier3"
       featureKey="canAccessMultiStaffBunker"
-      title="Private Role-Based RAG & Cross-Module Bridge (Tier 3 Elite)"
-      description="L enclave crittografata Silo 2 KMS con Engine 4 (ASR Whisper, OCR, pgvector VECTOR(768), RLS-Before-LLM) e il ponte verso Programmazione (#15) e Catalogo (#14) sono riservati ai club Tier 3 Elite."
+      title="Documenti riservati e controllo conflitti"
+      description="L'archivio riservato del club con protezione dei dati sanitari, il controllo automatico dei conflitti tra schede e referti e l'invio all'archivio esercizi del club sono disponibili nel Piano Elite."
     >
       <div
         data-testid="role-based-rag-proxy-root"
@@ -361,7 +453,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
           gap: '1.25rem',
         }}
       >
-        {/* 1. Enclave Security Header */}
+        {/* 1. Intestazione Documenti riservati */}
         <section
           style={{
             background: SURFACE_CARD_BG,
@@ -385,7 +477,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 borderRadius: '999px',
               }}
             >
-              {RAG_PRIVACY_LEVEL_KMS}
+              Archivio cifrato riservato al club
             </span>
             <span
               style={{
@@ -398,20 +490,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 borderRadius: '999px',
               }}
             >
-              {RAG_RLS_POLICY_LABEL}
-            </span>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                color: TEXT_PRIMARY_CONTRAST,
-                background: SURFACE_SUBTLE_BG,
-                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-                padding: '0.2rem 0.6rem',
-                borderRadius: '999px',
-              }}
-            >
-              pgvector VECTOR({RAG_EMBEDDING_DIMENSIONS}) — Engine 4 Server-Side
+              Accesso filtrato per ruolo
             </span>
             <span
               style={{
@@ -429,20 +508,20 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
               }}
             >
               {canInspectMedicalRecords
-                ? `Ruolo: ${role} (Accesso Clinico Completo)`
-                : `Ruolo: ${role} (Modalita Mascherata Art. 348 c.p.)`}
+                ? `Ruolo: ${roleLabel} (Accesso clinico completo)`
+                : `Ruolo: ${roleLabel} (Modalità mascherata Art. 348 c.p.)`}
             </span>
           </div>
 
           <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            Enclave RAG Privata Silo 2 KMS &amp; Cross-Module Bridge — {athleteDisplayName}
+            Documenti riservati e controllo conflitti — {athleteDisplayName}
           </h3>
           <p style={{ margin: 0, fontSize: '0.84rem', color: TEXT_SECONDARY_CONTRAST }}>
-            Nessun chunking, OCR, trascrizione audio o ricerca vettoriale viene eseguito nel browser (ADR-01 / ADR-04). Tutti i referti e le note vocali sono filtrati da PostgreSQL FORCE ROW LEVEL SECURITY prima dell LLM.
+            L&apos;indicizzazione dei documenti e la trascrizione delle note vocali avvengono interamente sul server protetto. I dati sanitari restano filtrati in base al tuo ruolo prima di ogni risposta.
           </p>
         </section>
 
-        {/* 2. Universal Upload Multi-Formato & Audio Engine 4 */}
+        {/* 2. Caricamento Documenti e Note Vocali */}
         <section
           style={{
             background: SURFACE_CARD_BG,
@@ -455,23 +534,25 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
           }}
         >
           <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            1. Ingestion Universale Multi-Formato &amp; Note Vocali (Engine 4)
+            1. Caricamento documenti e note vocali
           </h4>
 
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
               gap: '0.75rem',
             }}
           >
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
               Tipo Documento
               <select
+                aria-label="Tipo documento"
                 value={documentType}
                 onChange={(e) => setDocumentType(e.target.value as UniversalDocumentType)}
                 style={{
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0.5rem 0.75rem',
                   borderRadius: '8px',
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -488,12 +569,14 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
             </label>
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
-              Livello Confidenzialita KMS
+              Livello di riservatezza
               <select
+                aria-label="Livello di riservatezza"
                 value={confidentiality}
                 onChange={(e) => setConfidentiality(e.target.value as ConfidentialityLevel)}
                 style={{
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0.5rem 0.75rem',
                   borderRadius: '8px',
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -526,9 +609,10 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              <span>{isUploading ? 'Indicizzazione Engine 4...' : 'Carica PDF / Excel / Word / CSV / Audio'}</span>
+              <span>{isUploading ? 'Caricamento in corso...' : 'Carica PDF / Excel / Word / CSV / Audio'}</span>
               <input
                 type="file"
+                aria-label="Seleziona documento o audio da caricare"
                 accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,audio/mp4,audio/webm"
                 onChange={(e) => void handleFileSelected(e)}
                 style={{ display: 'none' }}
@@ -551,21 +635,28 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
               }}
             >
               {isRecordingAudio
-                ? 'Ferma e Invia Nota Vocale'
-                : `Registra Nota Vocale (${preferredAudioMime ?? 'Non supportato'})`}
+                ? 'Ferma e invia nota vocale'
+                : preferredAudioMime
+                  ? 'Registra nota vocale'
+                  : 'Registrazione non supportata'}
             </button>
           </div>
 
           {audioStatusNote && (
-            <div style={{ fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>{audioStatusNote}</div>
+            <div role="status" style={{ fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
+              {audioStatusNote}
+            </div>
           )}
 
           {uploadError && (
-            <div style={{ fontSize: '0.82rem', color: '#fda4af' }}>{uploadError}</div>
+            <div role="alert" style={{ fontSize: '0.82rem', color: '#fda4af' }}>
+              {uploadError}
+            </div>
           )}
 
           {uploadReceipt && (
             <div
+              role="status"
               style={{
                 background: SURFACE_SUBTLE_BG,
                 border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -575,15 +666,14 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 color: TEXT_PRIMARY_CONTRAST,
               }}
             >
-              <strong>Indicizzato Server-Side:</strong> {uploadReceipt.documentId} —{' '}
-              {formatNumericValue(uploadReceipt.chunksCreated, 0)} chunk in pgvector VECTOR(
-              {formatNumericValue(uploadReceipt.embeddingDimensions, 0)}), regole estratte:{' '}
+              <strong>Documento archiviato:</strong>{' '}
+              {formatNumericValue(uploadReceipt.chunksCreated, 0)} sezioni indicizzate, regole di sicurezza estratte:{' '}
               {formatNumericValue(uploadReceipt.conflictRulesExtracted.length, 0)}.
             </div>
           )}
         </section>
 
-        {/* 3. Query RAG & Verifica Deterministica Scheda */}
+        {/* 3. Ricerca riservata e controllo conflitti */}
         <section
           style={{
             background: SURFACE_CARD_BG,
@@ -596,30 +686,33 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
           }}
         >
           <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            2. Query Enclave RLS-Before-LLM &amp; Controllo Conflitti Scheda/Referto
+            2. Interrogazione archivio e controllo conflitti scheda/referto
           </h4>
 
-          <textarea
-            value={queryText}
-            onChange={(e) => setQueryText(e.target.value)}
-            rows={2}
-            aria-label="Richiesta semantica al RAG privato"
-            style={{
-              width: '100%',
-              boxSizing: 'border-box',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-              background: SURFACE_SUBTLE_BG,
-              color: TEXT_PRIMARY_CONTRAST,
-              fontSize: '0.85rem',
-            }}
-          />
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
+            Domanda sui documenti dell&apos;atleta
+            <textarea
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              rows={2}
+              aria-label="Richiesta sui documenti riservati dell'atleta"
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '0.65rem 0.85rem',
+                borderRadius: '8px',
+                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                background: SURFACE_SUBTLE_BG,
+                color: TEXT_PRIMARY_CONTRAST,
+                fontSize: '0.85rem',
+              }}
+            />
+          </label>
 
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
               gap: '0.75rem',
               alignItems: 'end',
             }}
@@ -628,10 +721,12 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
               Esercizio proposto
               <input
                 type="text"
+                aria-label="Esercizio proposto"
                 value={proposedExerciseName}
                 onChange={(e) => setProposedExerciseName(e.target.value)}
                 style={{
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0.45rem 0.75rem',
                   borderRadius: '8px',
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -645,6 +740,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
               Carico eccentrico proposto (kg)
               <input
                 type="number"
+                aria-label="Carico eccentrico proposto in chilogrammi"
                 min={0}
                 max={400}
                 step={5}
@@ -652,6 +748,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 onChange={(e) => setProposedEccentricLoadKg(Number(e.target.value) || 0)}
                 style={{
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0.45rem 0.75rem',
                   borderRadius: '8px',
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -664,10 +761,12 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}>
               Lingua Output Staff/Atleta
               <select
+                aria-label="Lingua della risposta"
                 value={targetLanguage}
                 onChange={(e) => setTargetLanguage(e.target.value as RagTargetLanguage)}
                 style={{
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0.45rem 0.75rem',
                   borderRadius: '8px',
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -677,8 +776,8 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
               >
                 <option value="it">Italiano (IT)</option>
                 <option value="en">English (EN)</option>
-                <option value="es">Espanol (ES)</option>
-                <option value="fr">Francais (FR)</option>
+                <option value="es">Español (ES)</option>
+                <option value="fr">Français (FR)</option>
               </select>
             </label>
 
@@ -697,8 +796,9 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 type="checkbox"
                 checked={enableCoachStyleCloning}
                 onChange={(e) => setEnableCoachStyleCloning(e.target.checked)}
+                style={{ width: '18px', height: '18px' }}
               />
-              Clonazione Stile Coach
+              Adatta allo stile dell&apos;allenatore
             </label>
           </div>
 
@@ -719,7 +819,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              {isQuerying ? 'Verifica RLS-Before-LLM...' : 'Interroga Enclave & Verifica'}
+              {isQuerying ? 'Verifica in corso...' : 'Interroga archivio e verifica'}
             </button>
 
             <button
@@ -738,11 +838,15 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Verifica Conflitto Scheda
+              Verifica conflitto scheda
             </button>
           </div>
 
-          {ragError && <div style={{ fontSize: '0.82rem', color: '#fda4af' }}>{ragError}</div>}
+          {ragError && (
+            <div role="alert" style={{ fontSize: '0.82rem', color: '#fda4af' }}>
+              {ragError}
+            </div>
+          )}
 
           {activeConflict && activeConflict.hasConflict ? (
             <ConflictAlertBanner
@@ -754,6 +858,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
           ) : (
             (ragResponse || planCheckResponse) && (
               <div
+                role="status"
                 style={{
                   background: SURFACE_SUBTLE_BG,
                   border: '1px solid rgba(16, 185, 129, 0.35)',
@@ -763,19 +868,19 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                   color: TEXT_PRIMARY_CONTRAST,
                 }}
               >
-                <strong>Verifica Enclave Silo 2 superata:</strong>{' '}
+                <strong>Verifica superata:</strong>{' '}
                 {ragResponse?.answer ??
-                  `Scheda validata contro ${formatNumericValue(planCheckResponse?.checkedRulesCount ?? 1, 0)} regole attive senza conflitti clinici.`}
+                  `Scheda validata rispetto a ${formatNumericValue(planCheckResponse?.checkedRulesCount ?? 1, 0)} regole attive senza conflitti clinici.`}
               </div>
             )
           )}
         </section>
 
-        {/* 4. Cross-Module Baseline Bridge (#15) & Club Vault Saver (#14) */}
+        {/* 4. Aggiornamento riferimenti stagionali e Archivio esercizi del club */}
         <section
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
             gap: '1rem',
           }}
         >
@@ -791,19 +896,21 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
             }}
           >
             <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-              3. Cross-Module Baseline Bridge (verso Programmazione #15)
+              3. Aggiornamento riferimenti stagionali per Programmazione
             </h4>
             <p style={{ margin: 0, fontSize: '0.78rem', color: TEXT_MUTED_SAFE }}>
-              Aggiornamento controllato della baseline stagionale separata dalla readiness acuta; filtro outlier MAD/IQR eseguito lato server.
+              Aggiorna in modo controllato i valori di riferimento stagionali separati dalla prontezza giornaliera, con filtraggio automatico dei valori anomali.
             </p>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
               <select
+                aria-label="Metrica di riferimento stagionale"
                 value={baselineMetricKey}
                 onChange={(e) => setBaselineMetricKey(e.target.value as SeasonalBaselineMetricKey)}
                 style={{
                   flex: '1 1 180px',
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0.45rem 0.7rem',
                   borderRadius: '8px',
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -820,12 +927,14 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
 
               <input
                 type="number"
+                aria-label="Valore di riferimento stagionale"
                 step="0.01"
                 value={baselineValue}
                 onChange={(e) => setBaselineValue(Number(e.target.value) || 0)}
                 style={{
                   width: '105px',
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  boxSizing: 'border-box',
                   padding: '0.45rem 0.7rem',
                   borderRadius: '8px',
                   border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -850,14 +959,13 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Sincronizza Baseline Stagionale
+              Aggiorna riferimento stagionale
             </button>
 
             {baselineResult && (
-              <div style={{ fontSize: '0.8rem', color: '#34d399' }}>
-                Baseline v{formatNumericValue(baselineResult.baselineVersion, 0)} sincronizzata ({baselineResult.outlierFilterMode}):{' '}
-                {formatNumericValue(baselineResult.acceptedValue, 3)} {baselineResult.unit} verso{' '}
-                {baselineResult.propagatedModules.join(', ')}.
+              <div role="status" style={{ fontSize: '0.8rem', color: '#34d399' }}>
+                Riferimento aggiornato alla versione {formatNumericValue(baselineResult.baselineVersion, 0)}:{' '}
+                {formatNumericValue(baselineResult.acceptedValue, 3)} {baselineResult.unit}.
               </div>
             )}
           </div>
@@ -874,16 +982,17 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
             }}
           >
             <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-              4. Esportazione Clip con Correzioni in Vault Club (#14)
+              4. Salvataggio clip con correzioni in Archivio esercizi del club
             </h4>
 
             <input
               type="text"
               value={vaultTitle}
               onChange={(e) => setVaultTitle(e.target.value)}
-              aria-label="Titolo esercizio per la Vault di club"
+              aria-label="Titolo esercizio per l'archivio esercizi del club"
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                boxSizing: 'border-box',
                 padding: '0.45rem 0.75rem',
                 borderRadius: '8px',
                 border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -899,6 +1008,7 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
               aria-label="Nota correttiva trascritta"
               style={{
                 minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                boxSizing: 'border-box',
                 padding: '0.45rem 0.75rem',
                 borderRadius: '8px',
                 border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -922,17 +1032,20 @@ export const RoleBasedRagProxyPanel: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Salva Clip nella Vault Club (FLOW-2C)
+              Salva clip nell&apos;Archivio esercizi del club
             </button>
 
             {vaultResult && (
-              <div style={{ fontSize: '0.8rem', color: ACCENT_CYAN }}>
-                Salvato in {vaultResult.catalogModule}: {vaultResult.vaultExerciseId} (Watermark:{' '}
-                {vaultResult.watermarkToken}).
+              <div role="status" style={{ fontSize: '0.8rem', color: ACCENT_CYAN }}>
+                Clip salvata nell&apos;Archivio esercizi del club.
               </div>
             )}
 
-            {bridgeError && <div style={{ fontSize: '0.8rem', color: '#fda4af' }}>{bridgeError}</div>}
+            {bridgeError && (
+              <div role="alert" style={{ fontSize: '0.8rem', color: '#fda4af' }}>
+                {bridgeError}
+              </div>
+            )}
           </div>
         </section>
       </div>

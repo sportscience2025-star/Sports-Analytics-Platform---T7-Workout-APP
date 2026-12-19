@@ -78,7 +78,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
   trimStartMs,
   trimEndMs,
   onTrimChange,
-  watermarkText = 'T7 PRO SILO1 - 1080p',
+  watermarkText = 'T7 Studio Video Pro - 1080p',
 }) => {
   const [playheadMs, setPlayheadMs] = useState<number>(0);
 
@@ -122,7 +122,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
             Editor Video &amp; Trimming Millimetrico
           </h3>
           <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
-            Timeline `VideoTimelineCanvas` (0.25x..2.0x via requestVideoFrameCallback) e taglio frame-accurate.
+            Timeline ad alta precisione (velocità 0.25x..2.0x) e taglio per singolo fotogramma.
           </p>
         </div>
         <span
@@ -186,7 +186,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
         }}
       >
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
-          <span>Inizio Trim `startMs` ({normalized.startMs} ms)</span>
+          <span>Inizio Taglio ({normalized.startMs} ms)</span>
           <input
             type="number"
             min={0}
@@ -195,7 +195,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
             value={normalized.startMs}
             onChange={(e) => updateStart(Number(e.target.value))}
             style={{
-              minHeight: '40px',
+              minHeight: '44px',
               background: '#080c16',
               color: '#f8fafc',
               border: '1px solid #334155',
@@ -207,7 +207,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
         </label>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
-          <span>Fine Trim `endMs` ({normalized.endMs} ms)</span>
+          <span>Fine Taglio ({normalized.endMs} ms)</span>
           <input
             type="number"
             min={Math.min(safeTotal, normalized.startMs + MIN_TRIM_SPAN_MS)}
@@ -216,7 +216,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
             value={normalized.endMs}
             onChange={(e) => updateEnd(Number(e.target.value))}
             style={{
-              minHeight: '40px',
+              minHeight: '44px',
               background: '#080c16',
               color: '#f8fafc',
               border: '1px solid #334155',
@@ -232,7 +232,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
             type="button"
             onClick={() => updateStart(playheadMs)}
             style={{
-              minHeight: '40px',
+              minHeight: '44px',
               padding: '0.4rem 0.7rem',
               background: '#1e293b',
               color: '#e2e8f0',
@@ -249,7 +249,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
             type="button"
             onClick={() => updateEnd(Math.max(normalized.startMs + MIN_TRIM_SPAN_MS, playheadMs))}
             style={{
-              minHeight: '40px',
+              minHeight: '44px',
               padding: '0.4rem 0.7rem',
               background: '#1e293b',
               color: '#e2e8f0',
@@ -266,7 +266,7 @@ export const VideoEditorTrimmer: React.FC<VideoEditorTrimmerProps> = ({
             type="button"
             onClick={handleResetTrim}
             style={{
-              minHeight: '40px',
+              minHeight: '44px',
               padding: '0.4rem 0.7rem',
               background: '#080c16',
               color: '#94a3b8',

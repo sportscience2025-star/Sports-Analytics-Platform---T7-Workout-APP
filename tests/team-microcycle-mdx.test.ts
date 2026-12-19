@@ -525,7 +525,7 @@ async function main(): Promise<void> {
   assertCleanSsrHtml(tier3StyleHtml, 'TeamMicrocycleMDXView Tier 3 Coach Style');
   assert.ok(
     tier3StyleHtml.includes(
-      'Silo 2 Bunker KMS (coach_methodology_embeddings)'
+      'Preferenze di allenamento • Archivio Club Protetto'
     )
   );
 

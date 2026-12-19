@@ -468,8 +468,8 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
             }}
           >
             {renderMode === 'webgl'
-              ? 'WebGL 3D Attivo (360 deg)'
-              : 'Modalita 2D Anatomica (Fallback WebGL)'}
+              ? 'WebGL 3D Attivo (360°)'
+              : 'Modalità 2D Anatomica (Fallback WebGL)'}
           </span>
           <span
             style={{

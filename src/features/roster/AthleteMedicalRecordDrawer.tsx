@@ -35,6 +35,7 @@ import {
 } from '../../components/common/ui-state-utils';
 import { RtpStatusTrafficLight } from './RtpStatusTrafficLight';
 import { InjuryRegisterTable } from './InjuryRegisterTable';
+import { formatItalianDateTime, formatUserRoleLabel } from './role-labels';
 
 export const EMR_DRAWER_MAX_WIDTH_PX = 760;
 export const EMR_DRAWER_Z_INDEX = 1310;
@@ -64,10 +65,27 @@ interface ResolvedEmrAccess {
 const AthleteMedicalRecordDrawerInner: React.FC<
   AthleteMedicalRecordDrawerProps & { readonly access: ResolvedEmrAccess }
 > = ({ isOpen, athleteSummary, client, access, onClose }) => {
+  const isDialogActive = Boolean(isOpen && athleteSummary);
   const { dialogRef, titleId, descriptionId } = useModalDialog({
-    isOpen,
+    isOpen: isDialogActive,
     onClose,
   });
+
+  useEffect(() => {
+    if (!isDialogActive || typeof window === 'undefined') {
+      return;
+    }
+    const handleEscapeKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEscapeKey);
+    return () => {
+      window.removeEventListener('keydown', handleEscapeKey);
+    };
+  }, [isDialogActive, onClose]);
 
   const authorized = canAccessMedicalRecord(
     access.role,
@@ -122,7 +140,7 @@ const AthleteMedicalRecordDrawerInner: React.FC<
         });
         await loadRecord();
       } catch (error) {
-        setErrorMessage(extractSafeErrorMessage(error, 'Impossibile salvare l evento clinico.'));
+        setErrorMessage(extractSafeErrorMessage(error, 'Impossibile salvare l\'evento clinico.'));
       } finally {
         setIsSaving(false);
       }
@@ -178,7 +196,7 @@ const AthleteMedicalRecordDrawerInner: React.FC<
         >
           <div>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT_CYAN }}>
-              CARTELLA CLINICA EMR (GDPR ART. 9) | {athleteSummary.siloPartition}
+              CARTELLA CLINICA RISERVATA (GDPR ART. 9)
             </span>
             <h2 id={titleId} style={{ margin: '0.2rem 0 0', fontSize: '1.15rem' }}>
               {athleteSummary.fullName}
@@ -187,7 +205,7 @@ const AthleteMedicalRecordDrawerInner: React.FC<
               id={descriptionId}
               style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: TEXT_SECONDARY_CONTRAST }}
             >
-              Proiezione clinica isolata — Ruolo richiedente: {access.role}
+              Accesso sanitario protetto — Ruolo attivo: {formatUserRoleLabel(access.role)}
             </p>
           </div>
 
@@ -284,7 +302,7 @@ const AthleteMedicalRecordDrawerInner: React.FC<
             </div>
 
             <div style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-              Ultima revisione: {medicalRecord.lastClinicalReviewUtc} | Responsabile:{' '}
+              Ultima revisione: {formatItalianDateTime(medicalRecord.lastClinicalReviewUtc)} | Responsabile:{' '}
               {medicalRecord.authorizingClinicianLabel}
             </div>
 

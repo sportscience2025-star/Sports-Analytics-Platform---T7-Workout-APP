@@ -46,17 +46,17 @@ export type EliteSuiteSection = 'player_fea' | 'telestrator' | 'workgroups' | 'b
 
 const ELITE_SUITE_MIN_TOUCH_PX = MIN_TOUCH_TARGET_PX;
 const DEFAULT_ELITE_EXERCISE_ID = 'cli_01';
-const DEFAULT_ELITE_EXERCISE_NAME = 'Squat Biomeccanico Secret Vault 4K';
+const DEFAULT_ELITE_EXERCISE_NAME = 'Squat Biomeccanico 4K';
 const BUNKER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
 
 const ELITE_SUITE_SECTIONS: ReadonlyArray<{
   readonly id: EliteSuiteSection;
   readonly label: string;
 }> = Object.freeze([
-  { id: 'player_fea', label: 'Multi-Camera 4K, FEA & Vault' },
-  { id: 'telestrator', label: 'Vector Telestrator Overlay' },
-  { id: 'workgroups', label: 'Club Workgroups' },
-  { id: 'batch', label: 'Batch Multi-Upload (30)' },
+  { id: 'player_fea', label: 'Multi-Camera 4K, FEA & Archivio' },
+  { id: 'telestrator', label: 'Annotazioni video' },
+  { id: 'workgroups', label: 'Gruppi di lavoro' },
+  { id: 'batch', label: 'Caricamento video multi-atleta' },
 ]);
 
 export const DEFAULT_ELITE_STREAMS: readonly CameraStreamDescriptor[] = Object.freeze([
@@ -157,7 +157,7 @@ export const EliteVideoFeaSuiteView: React.FC<EliteVideoFeaSuiteViewProps> = ({
           setFeaErrorMessage(
             isApiGatewayError(err)
               ? err.message
-              : 'Impossibile aggiornare la mappa stress FEA dal server Silo 2.'
+              : 'Impossibile aggiornare la mappa delle tensioni muscolari dal server.'
           );
         }
       });
@@ -171,17 +171,17 @@ export const EliteVideoFeaSuiteView: React.FC<EliteVideoFeaSuiteViewProps> = ({
     () => auth?.claims?.sub ?? `session_${role}_account`,
     [auth?.claims?.sub, role]
   );
-  const currentSignerName = auth?.claims?.displayName ?? 'Responsabile Staff Bunker';
+  const currentSignerName = auth?.claims?.displayName ?? 'Responsabile Staff Club';
 
   return (
     <FeatureGate
       requiredTier={TIER_LEVEL_ELITE}
       blockedRoles={BUNKER_BLOCKED_ROLES}
-      title="Suite Multi-Camera 4K & FEA Muscle Stress"
-      description="Sincronizzazione multi-camera 4K HLS-DRM, mappe tensioni FEA server-side e Secret Vault a doppia firma FIDO2 sono riservati allo staff autorizzato del piano Tier 3 Elite Club Bunker."
+      title="Suite Multi-Camera 4K & Analisi Biomeccanica"
+      description="Sincronizzazione multi-camera 4K, mappe di tensione muscolare FEA e archivio di salvataggio a doppia firma sono riservati allo staff autorizzato del piano Elite."
     >
       <div
-        aria-label="Suite Elite Multi-Camera 4K e Viewer FEA Silo 2"
+        aria-label="Suite Elite Multi-Camera 4K e Analisi FEA"
         style={{
           maxWidth: '1200px',
           margin: '0 auto',
@@ -216,7 +216,7 @@ export const EliteVideoFeaSuiteView: React.FC<EliteVideoFeaSuiteViewProps> = ({
                   border: '1px solid rgba(168, 85, 247, 0.35)',
                 }}
               >
-                FLOW-2C #14 | TIER 3 ELITE BUNKER ({dataSilo})
+                SUITE VIDEO 4K &amp; ANALISI BIOMECCANICA
               </span>
             </div>
             <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
