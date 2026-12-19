@@ -1,12 +1,12 @@
 /**
  * T7 Workout - Service Worker
- * Versione: t7-workout-v141
+ * Versione: t7-workout-v142
  * Strategia: Network-first per HTML/navigazione, Cache-first resiliente per asset statici,
  * precache automatico tramite self.__WB_MANIFEST (vite-plugin-pwa injectManifest),
  * bypass completo su localhost in sviluppo e attivazione controllata via messaggio SKIP_WAITING.
  */
 
-const CACHE_NAME = 't7-workout-v141';
+const CACHE_NAME = 't7-workout-v142';
 const OFFLINE_URL = './offline.html';
 const SKIP_WAITING_MESSAGE_TYPE = 'SKIP_WAITING';
 const HTTP_SERVICE_UNAVAILABLE = 503;
