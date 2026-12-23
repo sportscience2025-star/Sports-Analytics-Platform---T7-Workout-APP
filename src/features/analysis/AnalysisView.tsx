@@ -1,14 +1,14 @@
 /**
  * src/features/analysis/AnalysisView.tsx
- * Cruscotto Data Analisi VBT & Profilo F-V e Suite PAP & MDC.
- * Integrato con `useTier()` (FeatureGate Tier 2+ su VBT F-V / Encoder / PAP),
- * `useAthleteContext()`, `useBle()` (telemetria live BLE) e `ViewStateContainer`.
+ * Scopo: Cruscotto Data Analisi VBT & Profilo F-V e Suite PAP & MDC con caricamento lazy delle schede secondarie.
+ * Usato da: `AppShell.tsx`, `src/features/analysis/index.ts`, `tests/goniometer-task024.test.ts`, `tests/live-camera-t7-ble-task025.test.ts`.
+ * Dipende da: `useVbtAnalysis`, `useAthleteContext`, `useTier`, `ViewStateContainer`, `FeatureGate`, `LoadingSkeleton`, sotto-viste analisi.
  *
  * Conforme ad ADR-01 (Thin Client), Regola 01 (zero emoji, zero nested <main>, strict TS),
  * Regola 02 (costanti in MAIUSCOLO) e Regola 03 (unita SI).
  */
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useVbtAnalysis } from './useVbtAnalysis';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
@@ -16,13 +16,39 @@ import { ManualInputForm } from './ManualInputForm';
 import { ForceVelocityProfiler } from './ForceVelocityProfiler';
 import { BryanMannZonesTable } from './BryanMannZonesTable';
 import { DeterministGoniometerView } from './DeterministGoniometerView';
-import { LiveCameraCorrectionView } from './LiveCameraCorrectionView';
-import { TeamLoadFusionView } from './TeamLoadFusionView';
-import { RoleBasedRagProxyPanel } from './RoleBasedRagProxyPanel';
-import { SprintGaitCockpitView } from './video-biomechanics';
-import { PAPAnalysisView } from '../../components/pap/PAPAnalysisView';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
 import { FeatureGate } from '../../components/common/FeatureGate';
+import { LoadingSkeleton } from '../../components/common/LoadingSkeleton';
+
+const LazyLiveCameraCorrectionView = React.lazy(() =>
+  import('./LiveCameraCorrectionView').then((mod) => ({
+    default: mod.LiveCameraCorrectionView,
+  }))
+);
+
+const LazySprintGaitCockpitView = React.lazy(() =>
+  import('./video-biomechanics').then((mod) => ({
+    default: mod.SprintGaitCockpitView,
+  }))
+);
+
+const LazyTeamLoadFusionView = React.lazy(() =>
+  import('./TeamLoadFusionView').then((mod) => ({
+    default: mod.TeamLoadFusionView,
+  }))
+);
+
+const LazyRoleBasedRagProxyPanel = React.lazy(() =>
+  import('./RoleBasedRagProxyPanel').then((mod) => ({
+    default: mod.RoleBasedRagProxyPanel,
+  }))
+);
+
+const LazyPAPAnalysisView = React.lazy(() =>
+  import('../../components/pap/PAPAnalysisView').then((mod) => ({
+    default: mod.PAPAnalysisView,
+  }))
+);
 
 type AnalysisSubTab =
   | 'goniometer'
@@ -34,6 +60,7 @@ type AnalysisSubTab =
   | 'pap';
 
 const DEFAULT_ATHLETE_DISPLAY_NAME = 'Atleta Attivo';
+const LAZY_FALLBACK_SKELETON_ROWS = 4;
 
 /**
  * Contenuto isolato del sotto-tab Profilo Forza-Velocità (VBT).
@@ -707,18 +734,22 @@ export const AnalysisView: React.FC = () => {
         >
           {activeSubTab === 'goniometer' ? (
             <DeterministGoniometerView />
-          ) : activeSubTab === 'live_camera' ? (
-            <LiveCameraCorrectionView />
-          ) : activeSubTab === 'kinepose' ? (
-            <SprintGaitCockpitView />
-          ) : activeSubTab === 'team_fusion' ? (
-            <TeamLoadFusionView />
-          ) : activeSubTab === 'rag_enclave' ? (
-            <RoleBasedRagProxyPanel />
-          ) : activeSubTab === 'pap' ? (
-            <PAPAnalysisView />
-          ) : (
+          ) : activeSubTab === 'vbt' ? (
             <VbtAnalysisPanel />
+          ) : (
+            <Suspense fallback={<LoadingSkeleton rows={LAZY_FALLBACK_SKELETON_ROWS} />}>
+              {activeSubTab === 'live_camera' ? (
+                <LazyLiveCameraCorrectionView />
+              ) : activeSubTab === 'kinepose' ? (
+                <LazySprintGaitCockpitView />
+              ) : activeSubTab === 'team_fusion' ? (
+                <LazyTeamLoadFusionView />
+              ) : activeSubTab === 'rag_enclave' ? (
+                <LazyRoleBasedRagProxyPanel />
+              ) : (
+                <LazyPAPAnalysisView />
+              )}
+            </Suspense>
           )}
         </FeatureGate>
       </div>
