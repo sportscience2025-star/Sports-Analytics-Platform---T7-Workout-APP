@@ -52,7 +52,7 @@ const SUCCESS_SURFACE_BG = 'rgba(16, 185, 129, 0.14)';
 const SUCCESS_BORDER_COLOR = 'rgba(16, 185, 129, 0.38)';
 const SILO2_BADGE_BG = 'rgba(56, 189, 248, 0.14)';
 const SILO2_BADGE_BORDER = 'rgba(56, 189, 248, 0.42)';
-const DEFAULT_CLUB_ID = 'T7-CLUB-BUNKER';
+const DEFAULT_CLUB_ID = 'CLUB-RISERVATO';
 const DEFAULT_COACH_NAME = 'Mister Andrea Conti';
 const DEFAULT_LEXICON_RAW = 'Riaggressione 5s, Ampiezza, Transizione Positiva, Densità Centrale';
 const DEFAULT_PRINCIPLES_RAW =
@@ -373,7 +373,7 @@ export const CoachStyleCloningCard: React.FC<CoachStyleCloningCardProps> = ({
             type="text"
             value={lexiconInput}
             onChange={(e) => setLexiconInput(e.target.value)}
-            placeholder="Es. Riaggressione 5s, Ampiezza, Densita Centrale"
+            placeholder="Es. Riaggressione 5s, Ampiezza, Densità Centrale"
             style={{
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0.5rem 0.75rem',

@@ -15,7 +15,7 @@ import { ProgramRationaleSection } from './ProgramRationaleSection';
 import { ProgramPrintDossier } from './ProgramPrintDossier';
 import { WizardEvidenceSummaryBox } from './WizardEvidenceSummaryBox';
 import { WizardSessionCard } from './WizardSessionCard';
-import { getRiskBadgeColor, type SwapTargetState } from './wizardConstants';
+import { formatRiskLevelLabel, getRiskBadgeColor, type SwapTargetState } from './wizardConstants';
 
 export interface WizardProgramViewProps {
   /** Programma generato da visualizzare. */
@@ -113,7 +113,7 @@ export const WizardProgramView: React.FC<WizardProgramViewProps> = ({
             <div style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
               Metodo: <strong style={{ color: '#38bdf8' }}>{program.periodizationMethod}</strong> | Durata:{' '}
               <strong>{program.durationWeeks} Settimane</strong> | Rischio:{' '}
-              <strong style={{ color: riskBadge.text }}>{program.riskProfile.level.toUpperCase()}</strong>
+              <strong style={{ color: riskBadge.text }}>{formatRiskLevelLabel(program.riskProfile.level)}</strong>
             </div>
           </div>
 

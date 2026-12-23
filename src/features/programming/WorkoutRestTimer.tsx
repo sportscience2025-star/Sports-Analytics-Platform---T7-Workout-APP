@@ -435,7 +435,7 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
               color: ACCENT_CYAN,
             }}
           >
-            Recupero Inter-Serie (Epoch Safe)
+            Recupero Inter-Serie
           </span>
           <div
             role="timer"

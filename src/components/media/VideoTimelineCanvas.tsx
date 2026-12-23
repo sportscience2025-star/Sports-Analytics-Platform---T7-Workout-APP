@@ -344,11 +344,12 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
         {splitMode ? (
           <>
             <span style={{ ...SPLIT_BADGE_BASE_STYLE, left: 12 }}>VIDEO</span>
-            <span style={{ ...SPLIT_BADGE_BASE_STYLE, right: 12 }}>STICKMAN</span>
+            {' '}
+            <span style={{ ...SPLIT_BADGE_BASE_STYLE, right: 12 }}>SCHELETRO</span>
             <div
               role="slider"
               tabIndex={0}
-              aria-label="VIDEO STICKMAN split handle"
+              aria-label="Maniglia divisione video e modello scheletrico"
               aria-valuemin={MIN_SPLIT_PCT}
               aria-valuemax={MAX_SPLIT_PCT}
               aria-valuenow={Math.round(splitPct)}
@@ -395,7 +396,7 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
                 fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums'
               }}
             >
-              {`ANGLE ${formatAngleReadout(effectiveGoniometerDisplayDeg)}`}
+              {`ANGOLO ${formatAngleReadout(effectiveGoniometerDisplayDeg)}`}
             </span>
           ) : null}
         </div>

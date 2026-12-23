@@ -460,7 +460,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
                         );
                       }}
                       style={{
-                        minHeight: '36px',
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                         padding: '0.25rem 0.45rem',
                         borderRadius: '6px',
                         backgroundColor: SURFACE_SUBTLE_BG,
@@ -477,7 +477,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
                   </td>
                   <td style={{ padding: '0.55rem 0.6rem' }}>{member.squadGroup}</td>
                   <td style={{ padding: '0.55rem 0.6rem' }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <label style={{ minHeight: `${MIN_TOUCH_TARGET_PX}px`, display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
                         checked={member.optInResearchWarehouse}
@@ -492,7 +492,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
                           );
                         }}
                       />
-                      <span>{member.optInResearchWarehouse ? 'OPT-IN' : 'ESCLUSO'}</span>
+                      <span>{member.optInResearchWarehouse ? 'Consenso attivo' : 'Escluso'}</span>
                     </label>
                   </td>
                   <td style={{ padding: '0.55rem 0.6rem' }}>
@@ -500,7 +500,8 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
                       type="button"
                       onClick={() => onMembersChange(members.filter((m) => m.id !== member.id))}
                       style={{
-                        minHeight: '36px',
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        minWidth: `${MIN_TOUCH_TARGET_PX}px`,
                         padding: '0 0.6rem',
                         borderRadius: '6px',
                         border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
@@ -535,7 +536,7 @@ export const RosterCensusImportTable: React.FC<RosterCensusImportTableProps> = (
                 cursor: 'pointer',
               }}
             >
-              Torna a KYB & SAML
+              Torna a Verifica Aziendale &amp; Accesso
             </button>
           )}
           {onContinue && (

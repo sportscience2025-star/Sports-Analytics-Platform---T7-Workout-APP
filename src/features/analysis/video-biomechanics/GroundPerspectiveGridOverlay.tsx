@@ -356,7 +356,7 @@ export const GroundPerspectiveGridOverlay: React.FC<GroundPerspectiveGridOverlay
             whiteSpace: 'nowrap',
           }}
         >
-          Calibrazione Omografica 4-Punti: clicca/trascina i 4 riferimenti a terra
+          Calibrazione prospettica 4 punti: clicca o trascina i 4 riferimenti a terra
         </div>
       ) : null}
     </div>

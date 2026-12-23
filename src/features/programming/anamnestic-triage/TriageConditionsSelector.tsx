@@ -21,6 +21,7 @@ import {
   TEXT_SECONDARY_CONTRAST,
   getCommonFocusStyle,
 } from '../../../components/common/ui-state-utils';
+import { formatRiskLevelLabel } from '../../../components/wizard/wizardConstants';
 import { CATEGORY_DISPLAY_LABELS, WIZARD_RADIUS_PX } from './triageConstants';
 
 export interface TriageConditionsSelectorProps {
@@ -204,7 +205,7 @@ export const TriageConditionsSelector: React.FC<TriageConditionsSelectorProps> =
               <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{cond.name}</span>
               <span style={{ fontSize: '0.68rem', color: TEXT_MUTED_SAFE }}>
                 {CATEGORY_DISPLAY_LABELS[cond.category] ?? cond.category} • Rischio{' '}
-                {cond.riskLevel.toUpperCase()}
+                {formatRiskLevelLabel(cond.riskLevel)}
               </span>
             </button>
           );

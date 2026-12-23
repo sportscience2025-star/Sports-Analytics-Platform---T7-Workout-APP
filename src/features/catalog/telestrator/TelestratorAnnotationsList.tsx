@@ -22,6 +22,7 @@ import type { TelestratorAnnotationItem } from '../../../services/api/elite-club
 import {
   ANGLE_FORMAT_DECIMALS,
   MIN_TELESTRATOR_TOUCH_PX,
+  formatTelestratorToolLabel,
   formatTimestampSec,
 } from './telestrator-config';
 
@@ -58,7 +59,7 @@ export const TelestratorAnnotationsList: React.FC<TelestratorAnnotationsListProp
       </strong>
       {annotations.length === 0 ? (
         <span style={{ fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-          Nessuna annotazione registrata. Attiva "Disegno su Frame" o importa un JSON vettoriale.
+          Nessuna annotazione registrata. Attiva &quot;Disegno su fotogramma&quot; o importa un file JSON vettoriale.
         </span>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
@@ -88,14 +89,14 @@ export const TelestratorAnnotationsList: React.FC<TelestratorAnnotationsListProp
                   }}
                 />
                 <strong style={{ fontSize: '0.78rem', color: TEXT_PRIMARY_CONTRAST }}>
-                  {ann.tool.toUpperCase()}
+                  {formatTelestratorToolLabel(ann.tool)}
                 </strong>
                 <span style={{ fontSize: '0.76rem', fontFamily: 'monospace', color: WARNING_TEXT_SAFE }}>
                   @ {formatTimestampSec(ann.timestampSec)}
                 </span>
                 {ann.measuredAngleDeg !== undefined && (
                   <span style={{ fontSize: '0.76rem', color: INFO_TEXT_SAFE }}>
-                    {ann.measuredAngleDeg.toFixed(ANGLE_FORMAT_DECIMALS)} deg
+                    {ann.measuredAngleDeg.toFixed(ANGLE_FORMAT_DECIMALS)}°
                   </span>
                 )}
                 {ann.label && (
@@ -118,7 +119,7 @@ export const TelestratorAnnotationsList: React.FC<TelestratorAnnotationsListProp
                   cursor: 'pointer',
                 }}
               >
-                Vai al Timestamp
+                Vai al punto
               </button>
             </div>
           ))}

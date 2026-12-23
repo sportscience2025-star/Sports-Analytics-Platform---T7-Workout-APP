@@ -73,7 +73,7 @@ const MOCK_REP_DURATION_MS = 620;
 export const DEFAULT_SIMULATED_DEVICES: readonly BleDeviceInfo[] = Object.freeze([
   {
     id: 'sim_vitruve_01',
-    name: 'Vitruve Encoder (Simulated)',
+    name: 'Vitruve Encoder (Simulato)',
     type: 'vbt_encoder',
     connectionStatus: 'disconnected',
     vendorId: 'VITRUVE',
@@ -85,7 +85,7 @@ export const DEFAULT_SIMULATED_DEVICES: readonly BleDeviceInfo[] = Object.freeze
   },
   {
     id: 'sim_polar_01',
-    name: 'Polar H10 (Simulated)',
+    name: 'Polar H10 (Simulato)',
     type: 'heart_rate_strap',
     connectionStatus: 'disconnected',
     vendorId: 'POLAR',

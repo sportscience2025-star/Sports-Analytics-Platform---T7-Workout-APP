@@ -28,7 +28,7 @@ const PENDING_MARKER_SIZE_PX = 12;
 
 /**
  * Overlay di cattura puntatore per il disegno vettoriale frame-accurate non distruttivo.
- * Renderizza `null` quando la modalita di disegno non e attiva.
+ * Renderizza `null` quando la modalità di disegno non è attiva.
  *
  * @param props - Ref contenitore, stato di disegno, colore attivo, punti pendenti e handler puntatore
  * @returns Layer `role="application"` sovrapposto al video oppure `null`

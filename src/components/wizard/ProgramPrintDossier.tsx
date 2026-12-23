@@ -1,6 +1,6 @@
 /**
  * src/components/wizard/ProgramPrintDossier.tsx
- * Componente dedicato al rendering del Dossier Completo di Stampa A4 ad alta densita (Fasi 1..N).
+ * Componente dedicato al rendering del Dossier Completo di Stampa A4 ad alta densità (Fasi 1..N).
  * Risiede nel DOM ma viene visualizzato ESCLUSIVAMENTE in fase di stampa (@media print).
  *
  * Conforme a:
@@ -14,6 +14,7 @@
 import React from 'react';
 import type { WorkoutProgram } from '../../types/program';
 import { cleanCitationList } from '../../logic/citation-cleaner';
+import { formatExerciseCategoryLabel, formatRiskLevelLabel } from './wizardConstants';
 
 interface ProgramPrintDossierProps {
   program: WorkoutProgram;
@@ -29,7 +30,7 @@ const DEFAULT_MACROCYCLE_WEEKS = 12;
 const DEFAULT_DAYS_PER_WEEK = 3;
 
 /**
- * Componente per il rendering del dossier cartaceo/PDF ad alta densita per la stampa A4.
+ * Componente per il rendering del dossier cartaceo/PDF ad alta densità per la stampa A4.
  *
  * @param props - Oggetto con programma e dettagli opzionali di periodizzazione
  * @returns Elemento JSX del dossier A4 completo di tutte le fasi
@@ -82,7 +83,7 @@ export const ProgramPrintDossier: React.FC<ProgramPrintDossierProps> = ({
         <div className="passport-item"><strong>Durata:</strong> {durationWeeks} Settimane ({program.phases.length} Fasi)</div>
         <div className="passport-item"><strong>Frequenza:</strong> {daysPerWeek} Sedute / Settimana</div>
         <div className="passport-item">
-          <strong>Rischio Clinico:</strong> {(program.riskProfile?.level || 'low').toUpperCase()} ({program.riskProfile?.score ?? 0} pt)
+          <strong>Rischio Clinico:</strong> {formatRiskLevelLabel(program.riskProfile?.level || 'low')} ({program.riskProfile?.score ?? 0} pt)
         </div>
         <div className="passport-item">
           <strong>Condizioni:</strong> {program.riskProfile?.activePathologyCount ?? 0} attive
@@ -118,7 +119,7 @@ export const ProgramPrintDossier: React.FC<ProgramPrintDossierProps> = ({
                 {phase.kneeRomLimitDeg && (
                   <>
                     <br />
-                    <small style={{ color: '#059669' }}>ROM Ginocchio: {phase.kneeRomLimitDeg} deg</small>
+                    <small style={{ color: '#059669' }}>ROM Ginocchio: {phase.kneeRomLimitDeg}°</small>
                   </>
                 )}
               </td>
@@ -187,7 +188,7 @@ export const ProgramPrintDossier: React.FC<ProgramPrintDossierProps> = ({
             <h2>FASE {phase.phaseIndex}: {(phase.name || '').toUpperCase()} ({weekLabel} &bull; {phase.durationWeeks} sett.)</h2>
             <div className="phase-meta">
               Intensità: {phase.intensityPctRange[0]}% - {phase.intensityPctRange[1]}% 1RM &bull; Cap RPE: {phase.rpeCap}
-              {phase.kneeRomLimitDeg ? ` \u2022 ROM: ${phase.kneeRomLimitDeg} deg` : ''}
+              {phase.kneeRomLimitDeg ? ` \u2022 ROM: ${phase.kneeRomLimitDeg}°` : ''}
             </div>
           </div>
 
@@ -228,7 +229,7 @@ export const ProgramPrintDossier: React.FC<ProgramPrintDossierProps> = ({
                         <strong>{ex.name}</strong>
                         {ex.notes && <div className="ex-note">{ex.notes}</div>}
                       </td>
-                      <td><span className="badge-cat">{ex.category}</span></td>
+                      <td><span className="badge-cat">{formatExerciseCategoryLabel(ex.category)}</span></td>
                       <td className="text-center"><strong>{ex.sets}</strong></td>
                       <td className="text-center">{ex.reps}</td>
                       <td className="text-center">{ex.loadPct1RM ? `${ex.loadPct1RM}%` : (ex.loadKg ? `${ex.loadKg}kg` : '-')}</td>

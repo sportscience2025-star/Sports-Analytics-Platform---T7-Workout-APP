@@ -182,10 +182,10 @@ export const TelestratorToolbar: React.FC<TelestratorToolbarProps> = ({
           }}
         >
           {canDrawOnCanvas && activeTool
-            ? `Disegno Attivo (${pendingPointsCount}/${getRequiredPointsForTool(activeTool)} pt)`
+            ? `Disegno attivo (${pendingPointsCount}/${getRequiredPointsForTool(activeTool)} pt)`
             : activeTool === null
-            ? 'Seleziona uno Strumento'
-            : 'Attiva Disegno su Frame'}
+            ? 'Seleziona uno strumento'
+            : 'Attiva disegno su fotogramma'}
         </button>
 
         <button
@@ -204,7 +204,7 @@ export const TelestratorToolbar: React.FC<TelestratorToolbarProps> = ({
             cursor: 'pointer',
           }}
         >
-          Undo
+          Annulla
         </button>
 
         <button
@@ -223,7 +223,7 @@ export const TelestratorToolbar: React.FC<TelestratorToolbarProps> = ({
             cursor: 'pointer',
           }}
         >
-          Clear
+          Svuota
         </button>
       </div>
 
@@ -271,8 +271,8 @@ export const TelestratorToolbar: React.FC<TelestratorToolbarProps> = ({
           }}
         >
           {goniometerLiveAngle !== null
-            ? `Salva Angolo Goniometro (${goniometerLiveAngle.toFixed(ANGLE_FORMAT_DECIMALS)} deg)`
-            : 'Cattura Goniometro 3-Pt'}
+            ? `Salva angolo goniometro (${goniometerLiveAngle.toFixed(ANGLE_FORMAT_DECIMALS)}°)`
+            : 'Cattura goniometro (3 punti)'}
         </button>
 
         <label
@@ -292,7 +292,7 @@ export const TelestratorToolbar: React.FC<TelestratorToolbarProps> = ({
             onChange={(e) => onFilterByTimestampChange(e.target.checked)}
             style={{ width: 18, height: 18 }}
           />
-          <span>Mostra solo annotazioni vicine al frame attivo</span>
+          <span>Mostra solo annotazioni vicine al fotogramma attivo</span>
         </label>
       </div>
     </>

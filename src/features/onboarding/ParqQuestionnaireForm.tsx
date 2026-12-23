@@ -43,7 +43,7 @@ function buildParqCautionAlertPayload(): ClinicalRedFlagPayload {
     severity: 'caution',
     rtpColor: 'yellow',
     operationalSummary:
-      'Modalita protetta MEDICAL_CAUTION attiva: puoi completare l account e allenarti con Low-Impact Shield (esclusione automatica esercizi AXIAL_HIGH_LOAD). E consigliato un consulto medico preventivo.',
+      "Modalità protetta MEDICAL_CAUTION attiva: puoi completare l'account e allenarti con Low-Impact Shield (esclusione automatica esercizi AXIAL_HIGH_LOAD). È consigliato un consulto medico preventivo.",
     motorLimitations: [
       'Esclusione automatica categoria AXIAL_HIGH_LOAD (Low-Impact Shield)',
       'Nessun blocco account: proseguimento consentito verso firma manleva',

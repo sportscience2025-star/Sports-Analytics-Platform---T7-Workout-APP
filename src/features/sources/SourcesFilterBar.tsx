@@ -62,6 +62,55 @@ export interface SourcesFilterBarProps {
   readonly onReset: () => void;
 }
 
+export interface DeduplicatedFilterOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+const PATHOLOGY_LABELS_IT: Readonly<Record<string, string>> = Object.freeze({
+  achilles_tendinopathy: 'Tendinopatia Achillea',
+  achilles_tendonitis: 'Tendinite Achillea',
+  adductor_tendinopathy: 'Tendinopatia Adduttori',
+  ankle_instability: 'Instabilità Caviglia',
+  ankle_sprain: 'Distorsione Caviglia',
+  back_pain: 'Lombalgia',
+  groin_pain: 'Dolore Inguinale',
+  hamstring_strain: 'Lesione Ischiocrurali',
+  hernia_disk: 'Ernia Discale',
+  knee_generic: 'Ginocchio (generico)',
+  knee_sprain: 'Distorsione Ginocchio',
+  lca: 'Lesione LCA',
+  lesione_lca: 'Lesione LCA',
+  lesione_muscolare: 'Lesione Muscolare',
+  low_back_pain: 'Lombalgia',
+  lumbar_pain: 'Dolore Lombare',
+  muscle_strain: 'Lesione Muscolare',
+  patellar_tendinopathy: 'Tendinopatia Rotulea',
+  patellar_tendonitis: 'Tendinite Rotulea',
+  patellofemoral: 'Sindrome Femoro-Rotulea',
+  post_op_lca: 'Post-operatorio LCA',
+  pubalgia: 'Pubalgia',
+  rotator_cuff: 'Cuffia dei Rotatori',
+  scapular_dyskinesis: 'Discinesia Scapolare',
+  sensitive_back: 'Schiena Sensibile',
+  shoulder_impingement: 'Conflitto Sub-acromiale',
+  shoulder_instability: 'Instabilità Spalla',
+  spinal_stenosis: 'Stenosi Spinale',
+  spine_generic: 'Colonna (generico)',
+  spondylolysis: 'Spondilolisi',
+  tendinopathy: 'Tendinopatia',
+  tendinopatia: 'Tendinopatia',
+  tendinopatia_rotulea: 'Tendinopatia Rotulea',
+  tendon_generic: 'Tendine (generico)',
+  thigh_strain: 'Lesione Coscia',
+});
+
+const SPORT_LABELS_IT: Readonly<Record<string, string>> = Object.freeze({
+  basketball: 'Pallacanestro',
+  endurance: 'Resistenza',
+  generic: 'Generico',
+});
+
 /**
  * Converte identificatori in `snake_case` o `kebab-case` (es. `hamstring_strain`)
  * in etichette leggibili Title Case per i menu a discesa dei filtri.
@@ -82,6 +131,67 @@ export function formatTaxonomyLabel(raw: string): string {
     .split(/\s+/)
     .map((part) => (part.length > 0 ? `${part.charAt(0).toUpperCase()}${part.slice(1)}` : ''))
     .join(' ');
+}
+
+/**
+ * Risolve l'etichetta italiana canonica per una voce di filtro, usando una mappa dedicata
+ * con fallback sicuro su `formatTaxonomyLabel`.
+ *
+ * @param raw Chiave grezza proveniente dai dati sorgente
+ * @param labelMap Mappa chiave minuscola -> etichetta italiana canonica
+ * @returns Etichetta localizzata leggibile
+ */
+export function resolveCanonicalTaxonomyLabel(
+  raw: string,
+  labelMap: Readonly<Record<string, string>>
+): string {
+  const key = raw.trim().toLowerCase();
+  return labelMap[key] ?? formatTaxonomyLabel(raw);
+}
+
+/**
+ * Deduplica le opzioni di un menu a discesa in base all'etichetta italiana visibile,
+ * mantenendo il valore canonico selezionato ordinato alfabeticamente in italiano.
+ *
+ * @param values Elenco dei valori grezzi estratti dal catalogo
+ * @param labelMap Mappa di localizzazione italiana
+ * @returns Opzioni deduplicate `{ value, label }` pronte per `<select>`
+ */
+export function buildDeduplicatedFilterOptions(
+  values: readonly string[],
+  labelMap: Readonly<Record<string, string>>
+): DeduplicatedFilterOption[] {
+  const seenLabels = new Map<string, DeduplicatedFilterOption>();
+  for (const raw of values) {
+    const label = resolveCanonicalTaxonomyLabel(raw, labelMap);
+    const labelKey = label.toLowerCase();
+    if (!seenLabels.has(labelKey)) {
+      seenLabels.set(labelKey, { value: raw, label });
+    }
+  }
+  return Array.from(seenLabels.values()).sort((a, b) => a.label.localeCompare(b.label, 'it'));
+}
+
+/**
+ * Verifica se un tag grezzo corrisponde al filtro selezionato considerando eventuali alias
+ * che condividono la stessa etichetta italiana canonica (es. `Basketball` e `Pallacanestro`).
+ *
+ * @param tag Valore del tag sul singolo record scientifico
+ * @param selectedVal Valore selezionato nel filtro
+ * @param labelMap Mappa di localizzazione italiana
+ * @returns `true` se il tag coincide direttamente o tramite etichetta canonica condivisa
+ */
+function matchesCanonicalTaxonomy(
+  tag: string,
+  selectedVal: string,
+  labelMap: Readonly<Record<string, string>>
+): boolean {
+  if (tag === selectedVal) {
+    return true;
+  }
+  const tagLabel = resolveCanonicalTaxonomyLabel(tag, labelMap).toLowerCase();
+  const selectedLabel = resolveCanonicalTaxonomyLabel(selectedVal, labelMap).toLowerCase();
+  return tagLabel === selectedLabel;
 }
 
 /**
@@ -178,10 +288,10 @@ export function filterScientificSources(
     if (hasMuscleFilter && !(src.muscleTargets?.includes(state.muscleTarget))) {
       continue;
     }
-    if (hasPathologyFilter && !(src.rules?.injuries?.includes(state.pathology))) {
+    if (hasPathologyFilter && !(src.rules?.injuries?.some((inj) => matchesCanonicalTaxonomy(inj, state.pathology, PATHOLOGY_LABELS_IT)))) {
       continue;
     }
-    if (hasSportFilter && !(src.rules?.sports?.includes(state.sport))) {
+    if (hasSportFilter && !(src.rules?.sports?.some((sp) => matchesCanonicalTaxonomy(sp, state.sport, SPORT_LABELS_IT)))) {
       continue;
     }
 
@@ -199,11 +309,18 @@ export function filterScientificSources(
         : false;
       const inInjuries = src.rules?.injuries
         ? src.rules.injuries.some(
-            (inj) => inj.toLowerCase().includes(q) || formatTaxonomyLabel(inj).toLowerCase().includes(q)
+            (inj) =>
+              inj.toLowerCase().includes(q) ||
+              formatTaxonomyLabel(inj).toLowerCase().includes(q) ||
+              resolveCanonicalTaxonomyLabel(inj, PATHOLOGY_LABELS_IT).toLowerCase().includes(q)
           )
         : false;
       const inSports = src.rules?.sports
-        ? src.rules.sports.some((sp) => sp.toLowerCase().includes(q))
+        ? src.rules.sports.some(
+            (sp) =>
+              sp.toLowerCase().includes(q) ||
+              resolveCanonicalTaxonomyLabel(sp, SPORT_LABELS_IT).toLowerCase().includes(q)
+          )
         : false;
 
       if (
@@ -262,6 +379,8 @@ export const SourcesFilterBar: React.FC<SourcesFilterBarProps> = ({
   onReset,
 }) => {
   const activeCount = countActiveSourceFilters(filterState);
+  const pathologyOptions = buildDeduplicatedFilterOptions(options.pathologies, PATHOLOGY_LABELS_IT);
+  const sportOptions = buildDeduplicatedFilterOptions(options.sports, SPORT_LABELS_IT);
 
   const updateField = <K extends keyof SourcesFilterState>(
     field: K,
@@ -390,9 +509,9 @@ export const SourcesFilterBar: React.FC<SourcesFilterBarProps> = ({
             }}
           >
             <option value={ALL_FEM_FILTER_OPTION}>{ALL_FEM_FILTER_OPTION}</option>
-            {options.pathologies.map((p) => (
-              <option key={p} value={p}>
-                {formatTaxonomyLabel(p)}
+            {pathologyOptions.map((opt) => (
+              <option key={opt.label} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -465,9 +584,9 @@ export const SourcesFilterBar: React.FC<SourcesFilterBarProps> = ({
             }}
           >
             <option value={ALL_FILTER_OPTION}>{ALL_FILTER_OPTION}</option>
-            {options.sports.map((sp) => (
-              <option key={sp} value={sp}>
-                {formatTaxonomyLabel(sp)}
+            {sportOptions.map((opt) => (
+              <option key={opt.label} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>

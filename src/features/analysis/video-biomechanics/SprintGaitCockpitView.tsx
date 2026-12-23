@@ -51,7 +51,7 @@ export const SprintGaitCockpitView: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [videoObjectUrl, setVideoObjectUrl] = useState<string>('');
-  const [clipLabel, setClipLabel] = useState<string>('Sprint 10m — Campione Server 60fps');
+  const [clipLabel, setClipLabel] = useState<string>('Sprint 10 m — Campione server 60 fps');
   const [fps, setFps] = useState<number>(DEFAULT_GAIT_FPS);
   const [playbackRate, setPlaybackRate] = useState<number>(0.5);
 
@@ -279,7 +279,7 @@ export const SprintGaitCockpitView: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              Carica Clip 60/120fps
+              Carica clip 60/120 fps
             </button>
 
             <select
@@ -297,8 +297,8 @@ export const SprintGaitCockpitView: React.FC = () => {
                 fontWeight: 700,
               }}
             >
-              <option value={60}>60 FPS</option>
-              <option value={120}>120 FPS (Slow-Mo)</option>
+              <option value={60}>60 fps</option>
+              <option value={120}>120 fps (rallentatore)</option>
             </select>
 
             {!isCalibrated ? (
@@ -317,7 +317,7 @@ export const SprintGaitCockpitView: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                Applica Calibrazione 4-Punti
+                Applica calibrazione 4 punti
               </button>
             ) : (
               <button
@@ -338,7 +338,7 @@ export const SprintGaitCockpitView: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                Reset Calibrazione
+                Azzera calibrazione
               </button>
             )}
           </div>

@@ -54,7 +54,7 @@ export const SUB_TABS: ReadonlyArray<{
 }> = Object.freeze([
   { id: 'mdx', label: 'Microciclo MD-X' },
   { id: 'season_52', label: `Stagione ${MAX_SEASON_WEEKS} Settimane` },
-  { id: 'coach_style', label: 'Coach Style Cloning' },
+  { id: 'coach_style', label: 'Stile & Metodologia' },
   { id: 'rtp_6_phases', label: `Protocolli RTP (${RTP_TOTAL_PHASES} Fasi)` },
 ]);
 
@@ -108,7 +108,7 @@ export function resolveDefaultMinutesForAthlete(athlete: Athlete, index: number)
  * Formatta un valore numerico antropometrico evitando `NaN` o `undefined`.
  *
  * @param value - Valore numerico opzionale
- * @param unit - Unita SI da appendere
+ * @param unit - Unità SI da appendere
  * @returns Stringa sicura per UI
  */
 export function formatSafeMetric(value: number | undefined, unit: string): string {

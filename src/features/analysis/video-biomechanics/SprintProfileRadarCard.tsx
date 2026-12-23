@@ -17,6 +17,40 @@ ChartJS.register(...registerables);
 const RADAR_AXIS_MAX = 100;
 const RADAR_AXIS_STEP = 25;
 
+const SPRINT_ARCHETYPE_LABELS: Readonly<Record<SprintProfileSummary['archetype'], string>> =
+  Object.freeze({
+    DRIVER: 'DRIVER (spinta)',
+    BOUNCER: 'BOUNCER (reattivo)',
+    BALANCED: 'BILANCIATO',
+  });
+
+/**
+ * Converte etichette di intensità sprint in italiano leggibile preservando eventuali valori già tradotti.
+ * @param raw Etichetta grezza dal client biomeccanico
+ * @returns Etichetta localizzata in italiano
+ */
+function formatSprintIntensityLabel(raw: string): string {
+  const normalized = raw.trim().toUpperCase();
+  if (normalized === 'RED: STRONG (> 8.0)') {
+    return 'Forte (> 8,0)';
+  }
+  return raw.replace(/^RED:\s*/i, '').replace(/STRONG/i, 'Forte').replace(/\./g, ',');
+}
+
+/**
+ * Converte la nota media di contatto a terra in italiano leggibile.
+ * @param raw Nota grezza dal client biomeccanico
+ * @returns Etichetta localizzata in italiano
+ */
+function formatAvgGroundNote(raw: string): string {
+  if (/AVG\s+\d+%\s+GROUND\s*·\s*LENGTH\s+VS\s+FREQUENCY/i.test(raw)) {
+    const pctMatch = /(\d+%)/.exec(raw);
+    const pct = pctMatch ? pctMatch[1] : '5%';
+    return `MEDIA ${pct} A TERRA · LUNGHEZZA VS FREQUENZA`;
+  }
+  return raw;
+}
+
 export interface SprintProfileRadarCardProps {
   readonly profile: SprintProfileSummary | null;
 }
@@ -124,26 +158,29 @@ export const SprintProfileRadarCard: React.FC<SprintProfileRadarCardProps> = ({ 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
         <div>
           <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.07em', color: '#94a3b8' }}>
-            {profile ? profile.avgGroundNote : 'PROFILO SPRINT · LUNGHEZZA VS FREQUENZA'}
+            {profile ? formatAvgGroundNote(profile.avgGroundNote) : 'PROFILO SPRINT · LUNGHEZZA VS FREQUENZA'}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
             <strong style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc' }}>
-              {profile ? profile.archetype : '--'}
+              {profile ? SPRINT_ARCHETYPE_LABELS[profile.archetype] : '--'}
             </strong>
             {profile ? (
-              <span
-                style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  padding: '0.18rem 0.5rem',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(244, 63, 94, 0.16)',
-                  color: '#fda4af',
-                  border: '1px solid rgba(244, 63, 94, 0.35)',
-                }}
-              >
-                {profile.intensityLabel}
-              </span>
+              <>
+                {' '}
+                <span
+                  style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    padding: '0.18rem 0.5rem',
+                    borderRadius: '999px',
+                    backgroundColor: 'rgba(244, 63, 94, 0.16)',
+                    color: '#fda4af',
+                    border: '1px solid rgba(244, 63, 94, 0.35)',
+                  }}
+                >
+                  {formatSprintIntensityLabel(profile.intensityLabel)}
+                </span>
+              </>
             ) : null}
           </div>
         </div>

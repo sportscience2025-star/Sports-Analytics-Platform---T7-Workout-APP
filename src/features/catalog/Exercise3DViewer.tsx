@@ -93,7 +93,7 @@ export function normalizeOrbitYaw(deg: number): number {
 /**
  * Determina la proiezione anatomica 2D corrispondente all'angolo di yaw corrente.
  * @param yawDeg - Angolo di rotazione orizzontale in gradi
- * @returns Vista anatomica piu coerente ('anteriore', 'laterale', 'posteriore')
+ * @returns Vista anatomica più coerente ('anteriore', 'laterale', 'posteriore')
  */
 export function resolve2DFallbackProjection(yawDeg: number): ViewerPresetKey {
   const norm = normalizeOrbitYaw(yawDeg);
@@ -251,7 +251,7 @@ function disposeWebGlPipeline(handle: WebGlPipelineHandle | null): void {
 
 export interface Exercise3DViewerProps {
   readonly exercise: Exercise;
-  /** Forza la modalita SVG 2D di fallback (utile per dispositivi low-power o test). */
+  /** Forza la modalità SVG 2D di fallback (utile per dispositivi a bassa potenza o test). */
   readonly force2DFallback?: boolean;
 }
 
@@ -482,12 +482,12 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
               border: '1px solid #1e293b',
             }}
           >
-            Draco: {modelAsset.dracoDecoderPath} | Cache: Runtime LRU
+            Draco: {modelAsset.dracoDecoderPath}
           </span>
         </div>
 
         <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontFamily: 'monospace' }}>
-          Yaw {Math.round(yawDeg)} deg / Pitch {Math.round(pitchDeg)} deg
+          Orizzontale {Math.round(yawDeg)}° / Verticale {Math.round(pitchDeg)}°
         </div>
       </div>
 
@@ -628,7 +628,7 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
                 aria-pressed={isActive}
                 onClick={() => handleSelectPreset(key)}
                 style={{
-                  minHeight: '36px',
+                  minHeight: '44px',
                   padding: '0.35rem 0.7rem',
                   borderRadius: '0.375rem',
                   border: isActive ? '1px solid #38bdf8' : '1px solid #334155',
@@ -649,7 +649,7 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
           type="button"
           onClick={handleResetView}
           style={{
-            minHeight: '36px',
+            minHeight: '44px',
             padding: '0.35rem 0.75rem',
             borderRadius: '0.375rem',
             border: '1px solid #334155',
@@ -665,7 +665,7 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
       </div>
 
       <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-        Asset GLB: <code style={{ color: '#94a3b8' }}>{modelAsset.glbUrl}</code> (caricamento on-demand senza precache SW, limite iOS {MAX_WEBGL_CONTEXTS_IOS} contesti WebGL).
+        Modello 3D caricato su richiesta (fino a {MAX_WEBGL_CONTEXTS_IOS} viste 3D attive contemporaneamente).
       </div>
     </section>
   );

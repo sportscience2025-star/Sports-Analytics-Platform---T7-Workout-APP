@@ -11,6 +11,34 @@
 import React, { useState, useEffect } from 'react';
 import { usePAPAnalysis } from '../../hooks/usePAPAnalysis';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
+import type { NeuromuscularProfileResult, PotentiationClassification } from '../../types/pap';
+
+const NEUROMUSCULAR_CLASSIFICATION_LABELS: Readonly<
+  Record<NeuromuscularProfileResult['classification'], string>
+> = Object.freeze({
+  ELASTICO_DIPENDENTE: 'Elastico-dipendente',
+  FORZA_DIPENDENTE: 'Forza-dipendente',
+  MISTO_BILANCIATO: 'Misto bilanciato',
+  NON_DETERMINATO: 'Non determinato',
+});
+
+const ARMS_TRANSFER_QUALITY_LABELS: Readonly<
+  Record<NeuromuscularProfileResult['armsTransferQuality'], string>
+> = Object.freeze({
+  ECCELLENTE_COORDINATIVO: 'Eccellente (coordinativo)',
+  BUONO: 'Buono',
+  RIDOTTO_LIMITATO: 'Ridotto / limitato',
+  INVARIATO: 'Invariato',
+  NON_DETERMINATO: 'Non determinato',
+});
+
+const POTENTIATION_CLASSIFICATION_LABELS: Readonly<
+  Record<PotentiationClassification, string>
+> = Object.freeze({
+  Responder: 'Rispondente',
+  'Non-Responder': 'Non rispondente',
+  'Negative Responder': 'Rispondente negativo',
+});
 
 export const PAPAnalysisView: React.FC = () => {
   const { selectedAthlete, athleteFullName } = useAthleteContext();
@@ -137,7 +165,7 @@ export const PAPAnalysisView: React.FC = () => {
             boxSizing: 'border-box'
           }}
         >
-          Carica Esempio: Atleta Responder (+7.8%)
+          Carica Esempio: Atleta Rispondente (+7,8%)
         </button>
         <button
           type="button"
@@ -155,7 +183,7 @@ export const PAPAnalysisView: React.FC = () => {
             boxSizing: 'border-box'
           }}
         >
-          Carica Esempio: Atleta Affaticato (-8.2%)
+          Carica Esempio: Atleta Affaticato (-8,2%)
         </button>
       </div>
 
@@ -348,13 +376,13 @@ export const PAPAnalysisView: React.FC = () => {
                 +{neuromuscularProfile.armsContributionCm.toFixed(1)} cm
               </div>
               <span style={{ fontSize: '0.65rem', color: '#cbd5e1' }}>
-                {neuromuscularProfile.armsTransferQuality}
+                {ARMS_TRANSFER_QUALITY_LABELS[neuromuscularProfile.armsTransferQuality]}
               </span>
             </div>
           </div>
 
           <div style={{ fontSize: '0.8rem', color: '#cbd5e1', background: '#090d16', padding: '0.65rem', borderRadius: '0.375rem' }}>
-            Classificazione: <strong>{neuromuscularProfile.classification}</strong>
+            Classificazione: <strong>{NEUROMUSCULAR_CLASSIFICATION_LABELS[neuromuscularProfile.classification]}</strong>
             {neuromuscularProfile.hasConcentricDeficit && (
               <span style={{ display: 'block', color: '#f87171', marginTop: '0.2rem' }}>
                 Rilevato deficit concentrico di base (SJ &lt; 38cm).
@@ -603,7 +631,7 @@ export const PAPAnalysisView: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: statusBadge.text, textTransform: 'uppercase' }}>
-                Esito: {potentiationResult.classification}
+                Esito: {POTENTIATION_CLASSIFICATION_LABELS[potentiationResult.classification]}
               </span>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f8fafc' }}>
                 {potentiationResult.deltaPercent >= 0 ? '+' : ''}

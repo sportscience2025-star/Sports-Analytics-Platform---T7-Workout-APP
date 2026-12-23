@@ -66,7 +66,7 @@ export const DEFAULT_ELITE_STREAMS: readonly CameraStreamDescriptor[] = Object.f
     hlsManifestUrl: '/streams/elite/cam1_4k.m3u8',
     proxy1080pUrl: '/streams/elite/cam1_1080p.mp4',
     offsetMs: 0,
-    forensicDrmWatermarkToken: 'DRM-CAM1-SILO2',
+    forensicDrmWatermarkToken: 'CAM1-PROT',
   },
   {
     id: 'cam_lat_4k',
@@ -74,7 +74,7 @@ export const DEFAULT_ELITE_STREAMS: readonly CameraStreamDescriptor[] = Object.f
     hlsManifestUrl: '/streams/elite/cam2_4k.m3u8',
     proxy1080pUrl: '/streams/elite/cam2_1080p.mp4',
     offsetMs: -32,
-    forensicDrmWatermarkToken: 'DRM-CAM2-SILO2',
+    forensicDrmWatermarkToken: 'CAM2-PROT',
   },
   {
     id: 'cam_rear_4k',
@@ -82,7 +82,7 @@ export const DEFAULT_ELITE_STREAMS: readonly CameraStreamDescriptor[] = Object.f
     hlsManifestUrl: '/streams/elite/cam3_4k.m3u8',
     proxy1080pUrl: '/streams/elite/cam3_1080p.mp4',
     offsetMs: 16,
-    forensicDrmWatermarkToken: 'DRM-CAM3-SILO2',
+    forensicDrmWatermarkToken: 'CAM3-PROT',
   },
 ]);
 
@@ -166,7 +166,7 @@ export const EliteVideoFeaSuiteView: React.FC<EliteVideoFeaSuiteViewProps> = ({
     };
   }, [resolvedExerciseId, isTier3, tier, dataSilo]);
 
-  const clubId = selectedTeam?.clubCode ?? 'T7-CLUB-BUNKER';
+  const clubId = selectedTeam?.clubCode ?? 'CLUB-ELITE';
   const currentUserId = useMemo(
     () => auth?.claims?.sub ?? `session_${role}_account`,
     [auth?.claims?.sub, role]

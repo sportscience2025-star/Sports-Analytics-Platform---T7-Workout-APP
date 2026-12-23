@@ -186,9 +186,10 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       }}
     >
       {/* Sezione Sinistra: Brand & Tier Badge */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
+      <div className="t7-header-brand-group" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
         <button
           type="button"
+          className="t7-header-brand-btn"
           onClick={handleBrandClick}
           onFocus={handleBrandFocus}
           onBlur={handleBrandBlur}
@@ -247,16 +248,18 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
         </button>
 
         {/* Switcher Livello Tier */}
-        <TierBadgeSwitcher />
+        <div className="t7-header-tier-slot" style={{ minWidth: 0, maxWidth: '100%' }}>
+          <TierBadgeSwitcher />
+        </div>
       </div>
 
       {/* Sezione Centrale: Selettore Permanente Atleta/Squadra a 2 Click */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>
+      <div className="t7-header-context-group" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>
         <ContextSelectorDropdown />
       </div>
 
       {/* Sezione Destra: Stato Hardware BLE e Azioni Profilo */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: 'auto' }}>
+      <div className="t7-header-actions-group" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: 'auto' }}>
         <BleStatusPill />
 
         {/* Pulsante Menu Profilo / Sessione Utente (>= 44x44px) */}

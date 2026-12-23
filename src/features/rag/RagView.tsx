@@ -297,8 +297,8 @@ export const RagView: React.FC = () => {
                 aria-label="Chiudi avviso caricamento file"
                 onClick={clearUploadFeedback}
                 style={{
-                  minWidth: '32px',
-                  minHeight: '32px',
+                  minWidth: '44px',
+                  minHeight: '44px',
                   background: 'transparent',
                   border: 'none',
                   color: 'inherit',
@@ -355,7 +355,7 @@ export const RagView: React.FC = () => {
               </span>
               <input
                 type="text"
-                placeholder="Cerca nel documento o chiedi un protocollo (es. ipertrofia pettorali, VBT squat)..."
+                placeholder="Chiedi un protocollo o cerca nei documenti..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
@@ -437,6 +437,8 @@ export const RagView: React.FC = () => {
                     fontWeight: 600,
                     cursor: 'pointer',
                     textDecoration: 'underline',
+                    minHeight: '44px',
+                    padding: '0 0.5rem',
                   }}
                 >
                   Nuova Ricerca

@@ -137,7 +137,7 @@ export const SourcesView: React.FC = () => {
               }}
             >
               <strong style={{ color: 'var(--text-primary, #f1f5f9)' }}>{tierScopedSources.length}</strong>{' '}
-              {isTier1 ? `fonti Open Access (su ${scientificSources.length} totali)` : 'paper indicizzati'}
+              {isTier1 ? `fonti Open Access (su ${scientificSources.length} totali)` : 'studi indicizzati'}
             </span>
           </div>
           <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>

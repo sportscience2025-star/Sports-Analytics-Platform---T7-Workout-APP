@@ -83,6 +83,42 @@ export function formatClinicalCategoryLabel(category: string): string {
   return category.replace(/_/g, ' ');
 }
 
+export const RISK_LEVEL_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  high: 'Alto',
+  medium: 'Medio',
+  low: 'Basso',
+});
+
+export const EXERCISE_CATEGORY_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  Main: 'Principale',
+  Primary: 'Principale',
+  Accessory: 'Accessorio',
+  Clinical: 'Clinico',
+  Core: 'Core',
+  Warmup: 'Riscaldamento',
+  Cooldown: 'Defaticamento',
+});
+
+/**
+ * Converte il codice del livello di rischio clinico (`low`, `medium`, `high`) in italiano.
+ *
+ * @param level - Codice livello di rischio clinico
+ * @returns Etichetta italiana (`Basso`, `Medio`, `Alto`)
+ */
+export function formatRiskLevelLabel(level: string): string {
+  return RISK_LEVEL_LABELS[level.trim().toLowerCase()] ?? 'Basso';
+}
+
+/**
+ * Converte il codice categoria dell'esercizio (`Primary`, `Accessory`, `Main`, ecc.) in italiano.
+ *
+ * @param category - Codice categoria dell'esercizio
+ * @returns Etichetta italiana leggibile
+ */
+export function formatExerciseCategoryLabel(category: string): string {
+  return EXERCISE_CATEGORY_LABELS[category.trim()] ?? category;
+}
+
 /**
  * Restituisce i colori di sfondo, bordo e testo per il badge del livello di rischio clinico.
  *

@@ -9,7 +9,7 @@ import React from 'react';
 import type { RiskAnalysisProfile } from '../../types/clinical';
 import type { PeriodizationMethod } from '../../types/program';
 import type { AthleteFormData, PeriodizationDetailInfo } from '../../features/programming/useProgramming';
-import { getRiskBadgeColor } from './wizardConstants';
+import { formatRiskLevelLabel, getRiskBadgeColor } from './wizardConstants';
 
 export interface WizardSetupFormProps {
   /** Dati correnti del modulo profilo atleta e parametri allenamento. */
@@ -102,6 +102,7 @@ export const WizardSetupForm: React.FC<WizardSetupFormProps> = ({
               background: '#1e293b',
               color: '#94a3b8',
               border: '1px solid #334155',
+              minHeight: '44px',
               padding: '0.4rem 0.8rem',
               borderRadius: '0.25rem',
               fontSize: '0.8rem',
@@ -404,7 +405,7 @@ export const WizardSetupForm: React.FC<WizardSetupFormProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: riskBadge.text, textTransform: 'uppercase' }}>
-                Livello Rischio Clinico: {riskProfile.level.toUpperCase()}
+                Livello Rischio Clinico: {formatRiskLevelLabel(riskProfile.level)}
               </span>
               <span
                 style={{
@@ -471,6 +472,7 @@ export const WizardSetupForm: React.FC<WizardSetupFormProps> = ({
             disabled={isGenerating}
             style={{
               marginTop: 'auto',
+              minHeight: '44px',
               padding: '0.75rem 1.25rem',
               background: '#6366f1',
               color: '#ffffff',

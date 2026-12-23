@@ -245,7 +245,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
                 fontWeight: 600,
               }}
             >
-              Tutela clinica attiva: {normalizedExcludedSet.size} esercizi classificati EXCLUDED dal triage sono stati esclusi dalle alternative.
+              Tutela clinica attiva: {normalizedExcludedSet.size} esercizi esclusi dal triage sono stati omessi dalle alternative.
             </div>
           )}
         </div>

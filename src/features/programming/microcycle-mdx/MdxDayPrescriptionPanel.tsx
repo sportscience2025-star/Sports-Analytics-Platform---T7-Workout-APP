@@ -6,6 +6,8 @@
  */
 
 import React from 'react';
+import type { AthleticAvailabilityStatus } from '../../../types/athlete';
+import { formatAvailabilityStatusLabel } from '../../../utils/domain-labels';
 import {
   MINUTES_STARTER_THRESHOLD,
   type MdxDayPrescription,
@@ -169,7 +171,7 @@ export const MdxDayPrescriptionPanel: React.FC<MdxDayPrescriptionPanelProps> = (
             }}
           >
             <span style={{ fontSize: '0.8rem', fontWeight: 700, flex: '1 1 220px' }}>
-              Avvio seduta standard nel Workout Player bloccato: {activeAthleteSafeName} risulta in stato clinico {activeAthleteStatus.toUpperCase()}. Eseguire il percorso riabilitativo controllato nel modulo RTP 6 Fasi.
+              Avvio seduta standard nel Workout Player bloccato: {activeAthleteSafeName} risulta in stato clinico {formatAvailabilityStatusLabel(activeAthleteStatus as AthleticAvailabilityStatus)}. Eseguire il percorso riabilitativo controllato nel modulo RTP 6 Fasi.
             </span>
             <button
               type="button"

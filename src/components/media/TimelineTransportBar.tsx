@@ -199,7 +199,7 @@ export function TimelineTransportBar(props: TimelineTransportBarProps): React.Re
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <button
           type="button"
-          aria-label="Step backward 1 frame"
+          aria-label="Indietro di 1 fotogramma"
           onClick={onStepBackward}
           style={BUTTON_BASE_STYLE}
         >
@@ -209,7 +209,7 @@ export function TimelineTransportBar(props: TimelineTransportBarProps): React.Re
 
         <button
           type="button"
-          aria-label={isPlaying ? 'Pause video' : 'Play video'}
+          aria-label={isPlaying ? 'Metti in pausa' : 'Riproduci video'}
           onClick={onTogglePlay}
           style={{
             ...BUTTON_BASE_STYLE,
@@ -223,7 +223,7 @@ export function TimelineTransportBar(props: TimelineTransportBarProps): React.Re
 
         <button
           type="button"
-          aria-label="Step forward 1 frame"
+          aria-label="Avanti di 1 fotogramma"
           onClick={onStepForward}
           style={BUTTON_BASE_STYLE}
         >
@@ -251,7 +251,7 @@ export function TimelineTransportBar(props: TimelineTransportBarProps): React.Re
             color: COLOR_TEXT_SECONDARY
           }}
         >
-          {`FRAME ${currentFrame} / ${formatSecondsReadout(currentTimeSec)} s`}
+          {`FOTOGRAMMA ${currentFrame} / ${formatSecondsReadout(currentTimeSec)} s`}
         </span>
         <span
           style={{
@@ -278,10 +278,10 @@ export function TimelineTransportBar(props: TimelineTransportBarProps): React.Re
             }}
           >
             <SplitModeIcon />
-            <span>SPLIT</span>
+            <span>Dividi</span>
           </button>
         ) : null}
-
+        {' '}
         {showGoniometerToggle ? (
           <button
             type="button"
@@ -294,18 +294,18 @@ export function TimelineTransportBar(props: TimelineTransportBarProps): React.Re
             }}
           >
             <AngleIcon />
-            <span>ANGLE</span>
+            <span>Angolo</span>
           </button>
         ) : null}
-
+        {' '}
         {goniometerActive && hasGoniometerPoints ? (
           <button
             type="button"
-            aria-label="Reset goniometer points"
+            aria-label="Azzera punti goniometro"
             onClick={onResetGoniometer}
             style={BUTTON_BASE_STYLE}
           >
-            RESET
+            Azzera
           </button>
         ) : null}
 
@@ -319,10 +319,10 @@ export function TimelineTransportBar(props: TimelineTransportBarProps): React.Re
               clip: 'rect(0, 0, 0, 0)'
             }}
           >
-            Playback speed
+            Velocità di riproduzione
           </span>
           <select
-            aria-label="Playback speed"
+            aria-label="Velocità di riproduzione"
             value={playbackRate}
             onChange={handleSelectChange}
             style={{

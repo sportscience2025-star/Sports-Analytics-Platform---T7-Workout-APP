@@ -108,7 +108,7 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
             Multi-Camera 4K &amp; Offset Sync (HLS-DRM)
           </h3>
           <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: TEXT_SECONDARY_CONTRAST }}>
-            Sincronizzazione sub-frame via requestVideoFrameCallback; downgrade automatico 1080p su mobile/tablet.
+            Sincronizzazione fotogramma per fotogramma; riduzione automatica a 1080p su mobile e tablet.
           </p>
         </div>
 
@@ -178,7 +178,7 @@ export const MultiCamera4KPlayer: React.FC<MultiCamera4KPlayerProps> = ({
                   {stream.label} ({policy.resolutionLabel})
                 </strong>
                 <span style={{ fontSize: '0.74rem', fontFamily: 'monospace', color: INFO_TEXT_SAFE }}>
-                  Sync T: {(syncedTimeMs / MS_PER_SECOND).toFixed(3)} s ({offsetMs >= 0 ? `+${offsetMs}` : offsetMs} ms)
+                  Tempo sync: {(syncedTimeMs / MS_PER_SECOND).toFixed(3)} s ({offsetMs >= 0 ? `+${offsetMs}` : offsetMs} ms)
                 </span>
               </div>
 

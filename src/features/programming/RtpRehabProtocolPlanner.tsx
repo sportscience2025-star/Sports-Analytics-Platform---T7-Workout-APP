@@ -49,6 +49,7 @@ import {
 } from '../../components/common/ui-state-utils';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { RtpStatusTrafficLight } from '../roster/RtpStatusTrafficLight';
+import { formatUserRoleLabel } from '../../utils/domain-labels';
 import { athleteScopedStorage } from '../../services/storage/athlete-scoped-storage';
 import {
   RTP_TOTAL_PHASES,
@@ -69,7 +70,7 @@ const SUCCESS_SURFACE_BG = 'rgba(16, 185, 129, 0.14)';
 const SUCCESS_BORDER_COLOR = 'rgba(16, 185, 129, 0.38)';
 const DEFAULT_ATHLETE_ID = 'ath_03';
 const DEFAULT_ATHLETE_NAME = 'Alessandro Esposito';
-const DEFAULT_CLUB_ID = 'T7-CLUB-BUNKER';
+const DEFAULT_CLUB_ID = 'CLUB-RISERVATO';
 const STORAGE_KEY_RTP_PROTOCOL = 't7_rtp_protocol_v1';
 const STORAGE_KEY_RTP_COACH_SIGNOFF = 't7_rtp_coach_signoff_v1';
 
@@ -100,7 +101,7 @@ export interface RtpRehabProtocolPlannerProps {
   readonly athleteId: string;
   /** Nominativo completo atleta selezionato. */
   readonly athleteName: string;
-  /** Stato di disponibilita atletica dell'atleta per il semaforo RTP. */
+  /** Stato di disponibilità atletica dell'atleta per il semaforo RTP. */
   readonly availabilityStatus?: AthleticAvailabilityStatus;
   /** Fase RTP canonica letta da `selectedAthlete?.currentRtpPhase`. */
   readonly currentRtpPhase?: RtpPhase;
@@ -121,7 +122,7 @@ export interface RtpRehabProtocolPlannerProps {
 /**
  * Determina il colore semaforo di `ClinicalRedFlagAlert` a partire dallo stato atletico.
  *
- * @param status - Stato di disponibilita atletica
+ * @param status - Stato di disponibilità atletica
  * @returns Colore semaforo (`green` | `yellow` | `red`)
  */
 function resolveAlertColorFromStatus(
@@ -254,19 +255,19 @@ export const RtpRehabProtocolPlanner: React.FC<RtpRehabProtocolPlannerProps> = (
       severity: canSignoffClinical ? 'caution' : 'hard_stop',
       rtpColor: resolveAlertColorFromStatus(availabilityStatus),
       operationalSummary: canSignoffClinical
-        ? `Accesso clinico verificato (${role}). Avanzamento RTP consentito al completamento dei criteri della Fase ${protocol.currentStage} su ${RTP_TOTAL_PHASES}.`
-        : 'Art. 348 c.p.: il ruolo o la licenza corrente non consentono la validazione e l avanzamento clinico delle fasi RTP. Solo Medico Sociale, Medico dello Sport o Fisioterapista con licenza attiva possono firmare il passaggio di fase.',
+        ? `Accesso clinico verificato (${formatUserRoleLabel(role)}). Avanzamento RTP consentito al completamento dei criteri della Fase ${protocol.currentStage} su ${RTP_TOTAL_PHASES}.`
+        : "Art. 348 c.p.: il ruolo o la licenza corrente non consentono la validazione e l'avanzamento clinico delle fasi RTP. Solo Medico Sociale, Medico dello Sport o Fisioterapista con licenza attiva possono firmare il passaggio di fase.",
       motorLimitations: [
         `Fase RTP attiva: ${protocol.currentStage}/${RTP_TOTAL_PHASES} (${currentStagePhase.title})`,
         availabilityStatus === 'injured'
           ? 'Atleta non idoneo a sedute di gruppo: solo protocollo riabilitativo protetto.'
-          : 'Attenersi rigorosamente ai criteri funzionali prima di incrementare l impatto.',
+          : "Attenersi rigorosamente ai criteri funzionali prima di incrementare l'impatto.",
       ],
       authorizingClinicianLabel: canSignoffClinical
-        ? `Staff Sanitario Abilitato (${role})`
+        ? `Staff Sanitario Abilitato (${formatUserRoleLabel(role)})`
         : 'Richiesta firma Medico Sociale / Fisioterapista',
       restrictedClinicalDetail:
-        'Valutazione EMR Silo 2: monitoraggio edema, stabilita legamentosa e simmetria isocinetica registrati nella cartella clinica protetta.',
+        'Valutazione cartella clinica riservata: monitoraggio edema, stabilità legamentosa e simmetria isocinetica registrati nella scheda protetta.',
       requiresDualSign: true,
       isDoctorSigned: Boolean(currentStagePhase.approvedByRole),
       isCoachSigned: Boolean(coachSignedStages[protocol.currentStage]),
@@ -360,7 +361,7 @@ export const RtpRehabProtocolPlanner: React.FC<RtpRehabProtocolPlannerProps> = (
         protocol,
         role,
         hasClinicalLicense,
-        approverName: approverName ?? `Clinico (${role})`,
+        approverName: approverName ?? `Clinico (${formatUserRoleLabel(role)})`,
         tier,
         siloPartition,
         clubId,
@@ -602,7 +603,7 @@ export const RtpRehabProtocolPlanner: React.FC<RtpRehabProtocolPlannerProps> = (
               fontWeight: 600,
             }}
           >
-            Fase approvata da {activePhase.approvedByName} ({activePhase.approvedByRole})
+            Fase approvata da {activePhase.approvedByName} ({activePhase.approvedByRole ? formatUserRoleLabel(activePhase.approvedByRole) : 'Staff sanitario'})
           </div>
         )}
 

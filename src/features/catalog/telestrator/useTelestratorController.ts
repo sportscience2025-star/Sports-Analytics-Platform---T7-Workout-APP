@@ -38,6 +38,7 @@ import {
   MAX_NORM,
   MIN_NORM,
   REQUIRED_POINTS_ANGLE,
+  formatTelestratorToolLabel,
   formatTimestampSec,
   getRequiredPointsForTool,
 } from './telestrator-config';
@@ -66,7 +67,7 @@ export function useTelestratorController({
   const { selectedTeam } = useAthleteContext();
 
   const resolvedClubId = clubId ?? selectedTeam?.clubCode ?? DEFAULT_TELESTRATOR_CLUB_ID;
-  const resolvedUserId = auth?.claims?.sub ?? `session_${role}_account`;
+  const resolvedUserId = auth?.claims?.sub ?? `staff_${role}`;
 
   const drawPadRef = useRef<HTMLDivElement | null>(null);
   const isFirstDocMountRef = useRef<boolean>(true);
@@ -169,7 +170,7 @@ export function useTelestratorController({
       annotations.map((ann, idx) => ({
         id: `m_${ann.id}`,
         timeSec: ann.timestampSec,
-        label: ann.label ?? `${ann.tool.toUpperCase()} #${idx + 1}`,
+        label: ann.label ?? `${formatTelestratorToolLabel(ann.tool)} #${idx + 1}`,
         side: 'N',
       })),
     [annotations]
@@ -210,8 +211,8 @@ export function useTelestratorController({
       onTelestratorStrokeAdd?.(newItem);
       setStatusMessage(
         measuredAngleDeg !== undefined
-          ? `Annotazione ANGLE (${measuredAngleDeg.toFixed(ANGLE_FORMAT_DECIMALS)} deg) ancorata a ${formatTimestampSec(targetTime)}.`
-          : `Annotazione ${tool.toUpperCase()} ancorata a ${formatTimestampSec(targetTime)}.`
+          ? `Annotazione Angolo (${measuredAngleDeg.toFixed(ANGLE_FORMAT_DECIMALS)}°) ancorata a ${formatTimestampSec(targetTime)}.`
+          : `Annotazione ${formatTelestratorToolLabel(tool)} ancorata a ${formatTimestampSec(targetTime)}.`
       );
     },
     [currentTimeSec, annotations.length, activeColor, annotationLabel, role, onTelestratorStrokeAdd]
@@ -245,7 +246,7 @@ export function useTelestratorController({
   /** Cattura i 3 punti correnti del goniometro live come annotazione angolare salvabile. */
   const handleCaptureGoniometerAngle = (): void => {
     if (goniometerLivePoints.length < REQUIRED_POINTS_ANGLE) {
-      setErrorMessage('Posizionare prima 3 punti con lo strumento ANGLE sul player.');
+      setErrorMessage('Posizionare prima 3 punti con lo strumento Angolo sul video.');
       return;
     }
     setErrorMessage(null);
@@ -259,14 +260,14 @@ export function useTelestratorController({
       return;
     }
     setAnnotations((prev) => prev.slice(0, -1));
-    setStatusMessage('Ultima annotazione vettoriale rimossa (Undo).');
+    setStatusMessage('Ultima annotazione vettoriale rimossa.');
   };
 
   /** Svuota il livello vettoriale lasciando intatti i fotogrammi video. */
   const handleClear = (): void => {
     setPendingPoints([]);
     setAnnotations([]);
-    setStatusMessage('Layer vettoriale svuotato; fotogrammi video intatti.');
+    setStatusMessage('Livello annotazioni svuotato; fotogrammi video intatti.');
   };
 
   /** Ancora la riproduzione e il filtro temporale al timestamp selezionato. */
@@ -337,7 +338,7 @@ export function useTelestratorController({
       setErrorMessage(
         isApiGatewayError(err)
           ? err.message
-          : 'JSON telestrator non valido o coordinate fuori [0..1].'
+          : 'Dati JSON annotazioni non validi o coordinate fuori intervallo [0..1].'
       );
     }
   };

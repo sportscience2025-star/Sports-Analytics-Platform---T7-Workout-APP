@@ -15,8 +15,8 @@ export const MIN_TELESTRATOR_TOUCH_PX = MIN_TOUCH_TARGET_PX;
 export const DEFAULT_TELESTRATOR_STREAM_SRC = '/streams/elite/cam1_1080p.mp4';
 export const DEFAULT_TELESTRATOR_STREAM_ID = 'cam_front_4k';
 export const DEFAULT_TELESTRATOR_EXERCISE_ID = 'cli_01';
-export const DEFAULT_TELESTRATOR_EXERCISE_NAME = 'Squat Biomeccanico Secret Vault 4K';
-export const DEFAULT_TELESTRATOR_CLUB_ID = 'T7-CLUB-BUNKER';
+export const DEFAULT_TELESTRATOR_EXERCISE_NAME = 'Squat Biomeccanico 4K';
+export const DEFAULT_TELESTRATOR_CLUB_ID = 'CLUB-RISERVATO';
 export const DEFAULT_STROKE_WIDTH_PX = 3;
 
 export const REQUIRED_POINTS_TWO = 2;
@@ -45,17 +45,34 @@ export interface HudColorSwatch {
 export const TELESTRATOR_TOOL_OPTIONS: readonly TelestratorToolOption[] = Object.freeze([
   { tool: 'line', label: 'Linea', requiredPoints: REQUIRED_POINTS_TWO },
   { tool: 'arrow', label: 'Freccia', requiredPoints: REQUIRED_POINTS_TWO },
-  { tool: 'angle', label: 'Angolo (3 pt)', requiredPoints: REQUIRED_POINTS_ANGLE },
-  { tool: 'focus_zone', label: 'Focus Zone', requiredPoints: REQUIRED_POINTS_TWO },
+  { tool: 'angle', label: 'Angolo (3 punti)', requiredPoints: REQUIRED_POINTS_ANGLE },
+  { tool: 'focus_zone', label: 'Area focus', requiredPoints: REQUIRED_POINTS_TWO },
 ]);
+
+export const TELESTRATOR_TOOL_LABELS: Readonly<Record<TelestratorToolType, string>> = Object.freeze({
+  line: 'Linea',
+  arrow: 'Freccia',
+  angle: 'Angolo',
+  focus_zone: 'Area focus',
+});
 
 export const HUD_COLOR_SWATCHES: readonly HudColorSwatch[] = Object.freeze([
   { hex: '#F0B429', label: 'Ambra HUD' },
-  { hex: '#38BDF8', label: 'Ciano Biomec' },
+  { hex: '#38BDF8', label: 'Ciano Biomeccanico' },
   { hex: '#34D399', label: 'Verde Valido' },
   { hex: '#FCA5A5', label: 'Rosso Rischio' },
   { hex: '#F3F5F7', label: 'Bianco Neutro' },
 ]);
+
+/**
+ * Converte il codice tecnico dello strumento telestrator in etichetta italiana leggibile.
+ *
+ * @param tool - Codice strumento (`line`, `arrow`, `angle`, `focus_zone`)
+ * @returns Etichetta italiana per la UI
+ */
+export function formatTelestratorToolLabel(tool: TelestratorToolType): string {
+  return TELESTRATOR_TOOL_LABELS[tool] ?? 'Annotazione';
+}
 
 /**
  * Restituisce il numero di vertici richiesti dallo strumento telestrator selezionato.

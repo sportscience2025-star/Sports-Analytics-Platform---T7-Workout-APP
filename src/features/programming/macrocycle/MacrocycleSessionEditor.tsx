@@ -30,6 +30,7 @@ import {
   WARNING_TEXT_SAFE,
   getCommonFocusStyle,
 } from '../../../components/common/ui-state-utils';
+import { formatExerciseCategoryLabel } from '../../../components/wizard/wizardConstants';
 import {
   DELOAD_BADGE_BG,
   MACROCYCLE_VIEW_RADIUS_PX,
@@ -177,7 +178,7 @@ export const MacrocycleSessionEditor: React.FC<MacrocycleSessionEditorProps> = (
           Intensità: {activePhase.intensityPctRange[0]}-{activePhase.intensityPctRange[1]}% 1RM
           | Volume: {activePhase.volumeTier} | RPE Cap: {activePhase.rpeCap}
           {typeof activePhase.kneeRomLimitDeg === 'number'
-            ? ` | Vincolo ROM Ginocchio: ${activePhase.kneeRomLimitDeg} deg`
+            ? ` | Vincolo ROM Ginocchio: ${activePhase.kneeRomLimitDeg}°`
             : ''}
         </div>
         <div style={{ fontSize: '0.8rem', color: TEXT_MUTED_SAFE }}>
@@ -292,7 +293,7 @@ export const MacrocycleSessionEditor: React.FC<MacrocycleSessionEditorProps> = (
                         color: TEXT_SECONDARY_CONTRAST,
                       }}
                     >
-                      {ex.category} | RPE {ex.rpe} | Rec {ex.restSec}s | Tempo {ex.tempo}
+                      {formatExerciseCategoryLabel(ex.category)} | RPE {ex.rpe} | Rec {ex.restSec}s | Tempo {ex.tempo}
                     </span>
                   </div>
 

@@ -221,7 +221,7 @@ export function classifyExerciseMuscleGroups(exercise: Exercise): MuscleGroupCla
     }
   }
 
-  // Fallback anatomico per esercizi multiarticolari o di stabilita senza stabilizzatori espliciti
+  // Fallback anatomico per esercizi multiarticolari o di stabilità senza stabilizzatori espliciti
   if (
     stabilizerLabels.length === 0 &&
     (exercise.type === 'Multiarticolare' || exercise.quality === 'Stabilità')
@@ -350,7 +350,7 @@ export const MuscularHeatmapHUD: React.FC<MuscularHeatmapHUDProps> = ({
                 aria-pressed={isActive}
                 onClick={() => handleSelectView(mode)}
                 style={{
-                  minHeight: '36px',
+                  minHeight: '44px',
                   padding: '0.35rem 0.75rem',
                   borderRadius: '0.375rem',
                   border: isActive ? '1px solid #6366f1' : '1px solid #334155',
