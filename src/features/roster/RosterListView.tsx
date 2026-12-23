@@ -16,11 +16,13 @@ import {
   MAX_ATHLETES_TIER2,
   SILO1_PRO,
   SILO2_CLUB_BUNKER,
+  TIER_LEVEL_ELITE,
   TIER_LEVEL_PRO,
   type UserRole,
 } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
+import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { FeatureGate } from '../../components/common/FeatureGate';
 import { ViewStateContainer, type ViewStateStatus } from '../../components/common/ViewStateContainer';
 import {
@@ -32,6 +34,8 @@ import {
 import {
   ACCENT_CYAN,
   ACCENT_INDIGO,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
   MIN_TOUCH_TARGET_PX,
   SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
@@ -44,6 +48,7 @@ import {
   WARNING_BORDER_COLOR,
   WARNING_SURFACE_BG,
   WARNING_TEXT_SAFE,
+  getCommonFocusStyle,
 } from '../../components/common/ui-state-utils';
 import { RtpStatusTrafficLight } from './RtpStatusTrafficLight';
 import { AthleteMedicalRecordDrawer } from './AthleteMedicalRecordDrawer';
@@ -60,6 +65,20 @@ export const ROSTER_VIEW_PADDING_CSS = '1.25rem';
 
 const ALL_FILTER_VALUE = 'ALL' as const;
 const ROSTER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
+
+interface RosterQuickJumpTarget {
+  readonly id: 'programming' | 'analysis' | 'calendar' | 'readiness';
+  readonly label: string;
+  readonly hash: string;
+  readonly tier3Only?: boolean;
+}
+
+const ROSTER_QUICK_JUMP_TARGETS: readonly RosterQuickJumpTarget[] = Object.freeze([
+  { id: 'programming', label: 'Programmazione', hash: '#programmazione' },
+  { id: 'analysis', label: 'Analisi', hash: '#analisi' },
+  { id: 'calendar', label: 'Calendario', hash: '#calendario' },
+  { id: 'readiness', label: 'Readiness', hash: '#readiness', tier3Only: true },
+]);
 
 /**
  * Estrae l'eventuale parametro `?emr=<athleteId>` dall'hash URL corrente.
@@ -121,8 +140,47 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
   const [roleFilter, setRoleFilter] = useState<string>(ALL_FILTER_VALUE);
   const [statusFilter, setStatusFilter] = useState<string>(ALL_FILTER_VALUE);
   const [emrTargetAthlete, setEmrTargetAthlete] = useState<AthletePublicRosterSummary | null>(null);
+  const [focusedQuickJumpId, setFocusedQuickJumpId] = useState<string | null>(null);
 
   const canOpenEmr = canAccessMedicalRecord(role, hasClinicalLicense);
+  const canShowQuickJumps = role !== 'athlete' && role !== 'researcher';
+
+  const quickJumpTargets = useMemo(
+    () =>
+      ROSTER_QUICK_JUMP_TARGETS.filter(
+        (target) => !target.tier3Only || tier === TIER_LEVEL_ELITE
+      ),
+    [tier]
+  );
+
+  /**
+   * Sincronizza l'atleta nel contesto globale e naviga verso il modulo scelto.
+   *
+   * @param athleteId - Identificativo dell'atleta selezionato
+   * @param targetHash - Hash del modulo di destinazione
+   */
+  const handleQuickJump = useCallback(
+    (athleteId: string, targetHash: string): void => {
+      selectAthleteAndMode(athleteId);
+      if (typeof window !== 'undefined') {
+        window.location.hash = targetHash;
+      }
+    },
+    [selectAthleteAndMode]
+  );
+
+  const handleQuickJumpFocus = useCallback(
+    (controlId: string, event: React.FocusEvent<HTMLButtonElement>): void => {
+      if (isKeyboardFocusTarget(event.currentTarget)) {
+        setFocusedQuickJumpId(controlId);
+      }
+    },
+    []
+  );
+
+  const handleQuickJumpBlur = useCallback((): void => {
+    setFocusedQuickJumpId(null);
+  }, []);
 
   useEffect(() => {
     const syncEmrFromHash = (): void => {
@@ -473,6 +531,47 @@ export const RosterListView: React.FC<RosterListViewProps> = ({
                       </span>
                     )}
                   </div>
+
+                  {isSelected && canShowQuickJumps && (
+                    <div
+                      role="group"
+                      aria-label={`Azioni rapide per ${athlete.fullName}`}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '0.45rem',
+                        paddingTop: '0.55rem',
+                        borderTop: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                      }}
+                    >
+                      {quickJumpTargets.map((target) => {
+                        const focusKey = `roster-jump-${athlete.athleteId}-${target.id}`;
+                        return (
+                          <button
+                            key={target.id}
+                            type="button"
+                            onClick={() => handleQuickJump(athlete.athleteId, target.hash)}
+                            onFocus={(e) => handleQuickJumpFocus(focusKey, e)}
+                            onBlur={handleQuickJumpBlur}
+                            style={{
+                              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                              padding: '0.35rem 0.8rem',
+                              borderRadius: '999px',
+                              border: `1px solid ${INFO_BORDER_COLOR}`,
+                              backgroundColor: INFO_SURFACE_BG,
+                              color: ACCENT_CYAN,
+                              fontSize: '0.76rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              ...getCommonFocusStyle(focusedQuickJumpId === focusKey),
+                            }}
+                          >
+                            {target.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </article>
               );
             })}

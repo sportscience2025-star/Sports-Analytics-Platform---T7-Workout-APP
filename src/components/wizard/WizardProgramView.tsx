@@ -50,6 +50,14 @@ export interface WizardProgramViewProps {
     exerciseIndex: number,
     exercise: FormattedExercise
   ) => void;
+  /** Callback opzionale per avviare una seduta direttamente nel Workout Player. */
+  readonly onLaunchSessionInPlayer?: (
+    sessionTitle: string,
+    exercises: readonly FormattedExercise[],
+    sessionId: string
+  ) => void;
+  /** Callback opzionale per aprire la modale biomeccanica 3D di un esercizio. */
+  readonly onOpenExerciseModal?: (exercise: FormattedExercise) => void;
 }
 
 /**
@@ -70,6 +78,8 @@ export const WizardProgramView: React.FC<WizardProgramViewProps> = ({
   onEditExercise,
   onRequestSwap,
   onDeleteExercise,
+  onLaunchSessionInPlayer,
+  onOpenExerciseModal,
 }) => {
   const riskBadge = getRiskBadgeColor(program.riskProfile.level);
   const currentPhase =
@@ -200,6 +210,8 @@ export const WizardProgramView: React.FC<WizardProgramViewProps> = ({
                   onEditExercise={onEditExercise}
                   onRequestSwap={onRequestSwap}
                   onDeleteExercise={onDeleteExercise}
+                  onLaunchSessionInPlayer={onLaunchSessionInPlayer}
+                  onOpenExerciseModal={onOpenExerciseModal}
                 />
               ))}
             </div>

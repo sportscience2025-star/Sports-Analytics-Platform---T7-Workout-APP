@@ -11,7 +11,7 @@
  * - Regola R1: Strict TypeScript, zero any.
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { scientificSources } from '../../data/sources';
 import { useTier } from '../../hooks/useTier';
 import { FeatureGate } from '../../components/common/FeatureGate';
@@ -30,6 +30,38 @@ import {
 
 const PAGE_SIZE = 18;
 const MAX_CARD_MUSCLE_CHIPS = 2;
+const PAPER_QUERY_PARAM = 'paper';
+const SOURCES_BASE_HASH = '#fonti';
+const MISSING_PAPER_NOTICE =
+  "La pubblicazione richiesta non è disponibile nell'archivio attivo o nel piano corrente.";
+
+/**
+ * Estrae in modo sicuro il parametro query `paper` dall'hash URL (es. `#fonti?paper=id`).
+ * @param hash Stringa hash corrente del browser
+ * @returns Identificativo della fonte richiesto oppure `null` se assente
+ */
+function extractPaperIdFromHash(hash: string): string | null {
+  const queryIndex = hash.indexOf('?');
+  if (queryIndex < 0) {
+    return null;
+  }
+  const params = new URLSearchParams(hash.slice(queryIndex + 1));
+  const rawId = params.get(PAPER_QUERY_PARAM)?.trim() ?? '';
+  return rawId.length > 0 ? rawId : null;
+}
+
+/**
+ * Rimuove il parametro query `paper` dall'hash URL corrente senza ricaricare la pagina.
+ */
+function clearPaperQueryFromHash(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const baseHash = window.location.hash.split('?')[0].trim() || SOURCES_BASE_HASH;
+  if (window.location.hash !== baseHash) {
+    window.history.replaceState(null, '', baseHash);
+  }
+}
 
 const SOURCES_PRO_UPGRADE_TARGET: CanonicalModuleItem = {
   id: 'sources',
@@ -56,6 +88,7 @@ export const SourcesView: React.FC = () => {
   const [selectedSource, setSelectedSource] = useState<ScientificSourceRecord | null>(null);
   const [page, setPage] = useState<number>(1);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState<boolean>(false);
+  const [missingPaperNotice, setMissingPaperNotice] = useState<string | null>(null);
 
   // In Tier 1 espone esclusivamente le fonti Open Access verificate in sola lettura (NO AI, NO RAG)
   const tierScopedSources = useMemo<ScientificSourceRecord[]>(() => {
@@ -90,6 +123,48 @@ export const SourcesView: React.FC = () => {
   const handleResetFilters = useCallback((): void => {
     setFilterState(DEFAULT_SOURCES_FILTER_STATE);
     setPage(1);
+  }, []);
+
+  /**
+   * Risolve il deep-link `?paper=<id>` aprendo la modale sullo studio corrispondente
+   * oppure mostrando un avviso discreto senza esporre identificativi tecnici.
+   */
+  const syncPaperFromHash = useCallback((): void => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const requestedPaperId = extractPaperIdFromHash(window.location.hash);
+    if (!requestedPaperId) {
+      return;
+    }
+    const matchedSource = tierScopedSources.find((src) => src.id === requestedPaperId);
+    if (matchedSource) {
+      setMissingPaperNotice(null);
+      setSelectedSource(matchedSource);
+      return;
+    }
+    // Fonte assente o non accessibile nel piano corrente: chiude in sicurezza senza esporre l'ID
+    setSelectedSource(null);
+    setMissingPaperNotice(MISSING_PAPER_NOTICE);
+    clearPaperQueryFromHash();
+  }, [tierScopedSources]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    syncPaperFromHash();
+    window.addEventListener('hashchange', syncPaperFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncPaperFromHash);
+    };
+  }, [syncPaperFromHash]);
+
+  const handleClosePaperModal = useCallback((): void => {
+    setSelectedSource(null);
+    if (typeof window !== 'undefined' && extractPaperIdFromHash(window.location.hash) !== null) {
+      clearPaperQueryFromHash();
+    }
   }, []);
 
   const viewState = filteredSources.length === 0 ? 'empty' : 'populated';
@@ -219,6 +294,48 @@ export const SourcesView: React.FC = () => {
           </span>
         </section>
       </FeatureGate>
+
+      {/* Avviso discreto se un deep-link ?paper= punta a uno studio non disponibile */}
+      {missingPaperNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            background: 'rgba(240, 180, 41, 0.12)',
+            border: '1px solid rgba(240, 180, 41, 0.38)',
+            borderRadius: '0.6rem',
+            padding: '0.75rem 1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            color: '#F0B429',
+            fontSize: '0.84rem',
+          }}
+        >
+          <span>{missingPaperNotice}</span>
+          <button
+            type="button"
+            onClick={() => setMissingPaperNotice(null)}
+            aria-label="Chiudi avviso pubblicazione"
+            style={{
+              minHeight: '44px',
+              minWidth: '44px',
+              padding: '0.4rem 0.85rem',
+              borderRadius: '0.375rem',
+              border: '1px solid rgba(240, 180, 41, 0.45)',
+              background: 'transparent',
+              color: '#F0B429',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Chiudi
+          </button>
+        </div>
+      )}
 
       {/* Toolbar Ricerca & Filtri Avanzati Multi-Criterio */}
       <SourcesFilterBar
@@ -496,7 +613,7 @@ export const SourcesView: React.FC = () => {
         paper={selectedSource}
         isOpen={selectedSource !== null}
         isTier1={isTier1}
-        onClose={() => setSelectedSource(null)}
+        onClose={handleClosePaperModal}
       />
 
       {/* Modale Upgrade per Tier 1 */}

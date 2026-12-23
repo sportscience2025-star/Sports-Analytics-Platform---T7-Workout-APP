@@ -355,7 +355,7 @@ export const MdxDayPrescriptionPanel: React.FC<MdxDayPrescriptionPanelProps> = (
               ...getCommonFocusStyle(focusedId === 'link-catalog-4k'),
             }}
           >
-            Video 4K & Errori da Evitare (#catalog-elite-4k)
+            Video 4K e Errori da Evitare
           </a>
 
           <button

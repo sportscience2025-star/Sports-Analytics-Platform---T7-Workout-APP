@@ -34,6 +34,7 @@ import {
 
 export const HISTORY_CARD_RADIUS_PX = 16;
 export const HISTORY_EMPTY_MESSAGE = 'Nessuna Card Certificata T7 completata per il contesto attivo.';
+const DATA_ANALYSIS_ROUTE_HASH = '#analisi';
 
 export interface CertifiedT7CardsHistoryProps {
   /** Elenco Card Certificate T7 gia filtrate sul contesto attivo. */
@@ -97,6 +98,15 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
 
   const handleBlur = useCallback((): void => {
     setFocusedButtonId(null);
+  }, []);
+
+  /**
+   * Apre il modulo Data Analisi per approfondire la sessione selezionata.
+   */
+  const handleOpenDataAnalysis = useCallback((): void => {
+    if (typeof window !== 'undefined') {
+      window.location.hash = DATA_ANALYSIS_ROUTE_HASH;
+    }
   }, []);
 
   return (
@@ -167,23 +177,45 @@ export const CertifiedT7CardsHistory: React.FC<CertifiedT7CardsHistoryProps> = (
                 {sanitizeDisplayText(inspectedCard.sessionTitle, 'Sessione T7')}
               </h4>
             </div>
-            <button
-              type="button"
-              onClick={() => setInspectedCardId(null)}
-              style={{
-                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                padding: '0.35rem 0.75rem',
-                borderRadius: '8px',
-                border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
-                backgroundColor: SURFACE_SUBTLE_BG,
-                color: TEXT_PRIMARY_CONTRAST,
-                fontSize: '0.76rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              Chiudi dettaglio
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleOpenDataAnalysis}
+                onFocus={(e) => handleFocus('detail-open-analysis', e)}
+                onBlur={handleBlur}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.35rem 0.85rem',
+                  borderRadius: '8px',
+                  border: `1px solid ${INFO_BORDER_COLOR}`,
+                  backgroundColor: INFO_SURFACE_BG,
+                  color: ACCENT_CYAN,
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  ...getCommonFocusStyle(focusedButtonId === 'detail-open-analysis')
+                }}
+              >
+                Apri in Data Analisi
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectedCardId(null)}
+                style={{
+                  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '8px',
+                  border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+                  backgroundColor: SURFACE_SUBTLE_BG,
+                  color: TEXT_PRIMARY_CONTRAST,
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                Chiudi dettaglio
+              </button>
+            </div>
           </div>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums' }}>
             <span style={{ color: TEXT_PRIMARY_CONTRAST }}>

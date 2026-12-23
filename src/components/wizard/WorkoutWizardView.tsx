@@ -9,7 +9,10 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { useProgramming } from '../../features/programming/useProgramming';
 import { useTier } from '../../hooks/useTier';
 import { evaluateClinicalRoleGuard } from '../../services/api/anamnestic-periodization-client';
-import type { WorkoutProgram } from '../../types/program';
+import type { Exercise } from '../../types/exercise';
+import type { FormattedExercise, WorkoutProgram } from '../../types/program';
+import { getAllExercises, getExerciseById } from '../../data/exercises';
+import { ExerciseBiomechanicsModal } from '../../features/catalog/ExerciseBiomechanicsModal';
 import { ExerciseSwapModal } from '../exercises/ExerciseSwapModal';
 import { downloadProgramSpreadsheet } from '../../logic/excel-exporter';
 import { downloadBackupFile } from '../../logic/data-persistence';
@@ -23,12 +26,60 @@ import { WizardClinicalConditionsSelector } from './WizardClinicalConditionsSele
 import { WizardProgramView } from './WizardProgramView';
 import { WizardUndoToast } from './WizardUndoToast';
 
+export interface WorkoutWizardViewProps {
+  /** Callback opzionale per avviare una seduta pianificata direttamente nel Workout Player. */
+  readonly onLaunchSessionInPlayer?: (
+    sessionTitle: string,
+    exercises: readonly FormattedExercise[],
+    sessionId: string
+  ) => void;
+}
+
+/**
+ * Risolve l'oggetto completo `Exercise` del catalogo a partire da un `FormattedExercise` del Wizard.
+ * @param formatted Esercizio formattato dalla scheda generata
+ * @returns Oggetto `Exercise` compatibile con `ExerciseBiomechanicsModal` oppure `null` se non trovato
+ */
+function resolveCatalogExercise(formatted: FormattedExercise): Exercise | null {
+  const byId = formatted.id ? getExerciseById(formatted.id) : undefined;
+  if (byId) {
+    return byId;
+  }
+  if (formatted.exerciseRef) {
+    const refMatch = getExerciseById(formatted.exerciseRef.id);
+    return refMatch ?? formatted.exerciseRef;
+  }
+  const normalizedName = formatted.name.trim().toLowerCase();
+  if (!normalizedName) {
+    return null;
+  }
+  const catalog = getAllExercises();
+  const exactMatch = catalog.find(
+    (ex) =>
+      ex.name.trim().toLowerCase() === normalizedName ||
+      (ex.nameEn ? ex.nameEn.trim().toLowerCase() === normalizedName : false)
+  );
+  if (exactMatch) {
+    return exactMatch;
+  }
+  return (
+    catalog.find(
+      (ex) =>
+        ex.name.trim().toLowerCase().includes(normalizedName) ||
+        normalizedName.includes(ex.name.trim().toLowerCase())
+    ) ?? null
+  );
+}
+
 /**
  * Componente principale del Generatore Allenamenti & Periodizzazione AI.
  *
+ * @param props Callback opzionale per handoff seduta verso il Workout Player
  * @returns Vista orchestrata del wizard e della scheda generata
  */
-export const WorkoutWizardView: React.FC = () => {
+export const WorkoutWizardView: React.FC<WorkoutWizardViewProps> = ({
+  onLaunchSessionInPlayer,
+}) => {
   const {
     selectedAthlete,
     athleteFullName,
@@ -69,8 +120,20 @@ export const WorkoutWizardView: React.FC = () => {
   const [conditionSearchText, setConditionSearchText] = useState<string>('');
   const [isExcelUpgradeOpen, setIsExcelUpgradeOpen] = useState<boolean>(false);
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
+  const [selectedModalExercise, setSelectedModalExercise] = useState<Exercise | null>(null);
+  const [exerciseLookupNotice, setExerciseLookupNotice] = useState<string | null>(null);
 
   const actions = useWizardActions({ program, excludedExerciseIds, updateProgram });
+
+  const handleOpenExerciseModal = useCallback((formatted: FormattedExercise): void => {
+    const resolved = resolveCatalogExercise(formatted);
+    if (!resolved) {
+      setExerciseLookupNotice(`Scheda 3D non disponibile per "${formatted.name}".`);
+      return;
+    }
+    setExerciseLookupNotice(null);
+    setSelectedModalExercise(resolved);
+  }, []);
 
   const handleSafeExportExcel = useCallback(
     (targetProgram: WorkoutProgram): void => {
@@ -292,7 +355,25 @@ export const WorkoutWizardView: React.FC = () => {
             onEditExercise={actions.handleEditExercise}
             onRequestSwap={actions.handleRequestSwap}
             onDeleteExercise={actions.handleDeleteExercise}
+            onLaunchSessionInPlayer={onLaunchSessionInPlayer}
+            onOpenExerciseModal={handleOpenExerciseModal}
           />
+        )}
+
+        {exerciseLookupNotice && (
+          <div
+            role="status"
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '0.5rem',
+              background: 'rgba(30, 41, 59, 0.85)',
+              border: '1px solid #334155',
+              color: '#cbd5e1',
+              fontSize: '0.84rem',
+            }}
+          >
+            {exerciseLookupNotice}
+          </div>
         )}
 
         {actions.swapBlockedError && (
@@ -327,6 +408,13 @@ export const WorkoutWizardView: React.FC = () => {
           isOpen={isExcelUpgradeOpen}
           targetModule={EXCEL_UPGRADE_TARGET}
           onClose={() => setIsExcelUpgradeOpen(false)}
+        />
+
+        <ExerciseBiomechanicsModal
+          exercise={selectedModalExercise}
+          isOpen={selectedModalExercise !== null}
+          initialTab="viewer3d"
+          onClose={() => setSelectedModalExercise(null)}
         />
 
         <WizardUndoToast deletedItem={actions.deletedItem} onUndo={actions.handleUndoDelete} />

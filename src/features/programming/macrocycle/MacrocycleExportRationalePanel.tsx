@@ -10,6 +10,7 @@ import type { WorkoutProgram } from '../../../types/program';
 import type { MacrocycleTier2Response } from '../../../services/api/contracts';
 import { TIER2_AI_QUOTA_PCT } from '../../../services/api/anamnestic-periodization-client';
 import type { ExportFormat } from '../../../services/export/UnifiedExportService';
+import { scientificSources } from '../../../data/sources';
 import {
   ACCENT_CYAN,
   ERROR_BORDER_COLOR,
@@ -34,6 +35,24 @@ import {
   SUCCESS_SURFACE_BG,
   SUCCESS_TEXT_SAFE,
 } from './macrocycleConstants';
+
+const SOURCES_DEEP_LINK_PREFIX = '#fonti?paper=';
+const OPEN_IN_SOURCES_LABEL = 'Apri in Fonti';
+
+const LOCAL_SOURCE_ID_SET: ReadonlySet<string> = new Set(
+  scientificSources.map((source) => source.id)
+);
+
+/**
+ * Naviga al modulo Fonti aprendo direttamente la scheda dello studio selezionato.
+ * @param sourceId Identificativo della fonte scientifica nell'archivio locale
+ */
+function navigateToSourceInLibrary(sourceId: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  window.location.hash = `${SOURCES_DEEP_LINK_PREFIX}${encodeURIComponent(sourceId)}`;
+}
 
 export interface MacrocycleExportRationalePanelProps {
   /** Programma corrente per il razionale scientifico. */
@@ -318,24 +337,48 @@ export const MacrocycleExportRationalePanel: React.FC<MacrocycleExportRationaleP
                   {source.authors} — {source.journal} ({source.year})
                 </div>
                 <div style={{ fontSize: '0.72rem', color: ACCENT_CYAN }}>
-                  {source.doi ? `DOI: ${source.doi}` : source.pmid ? `PMID: ${source.pmid}` : `ID: ${source.id}`}
+                  {source.doi ? `DOI: ${source.doi}` : source.pmid ? `PMID: ${source.pmid}` : 'Fonte peer-reviewed'}
                   {source.cebmLevel ? ` | Oxford CEBM ${source.cebmLevel}` : ''}
                 </div>
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    fontSize: '0.74rem',
-                    color: ACCENT_CYAN,
-                    textDecoration: 'underline',
-                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  Apri Pubblicazione ({source.id})
-                </a>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      fontSize: '0.74rem',
+                      color: ACCENT_CYAN,
+                      textDecoration: 'underline',
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    Apri Pubblicazione
+                  </a>
+                  {LOCAL_SOURCE_ID_SET.has(source.id) && (
+                    <button
+                      type="button"
+                      onClick={() => navigateToSourceInLibrary(source.id)}
+                      onFocus={(e) => onControlFocus(`open-source-${source.id}`, e)}
+                      onBlur={onControlBlur}
+                      style={{
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        padding: '0.4rem 0.75rem',
+                        borderRadius: '8px',
+                        border: `1px solid ${DELOAD_BADGE_BORDER}`,
+                        backgroundColor: DELOAD_BADGE_BG,
+                        color: ACCENT_CYAN,
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        ...getCommonFocusStyle(focusedControlId === `open-source-${source.id}`),
+                      }}
+                    >
+                      {OPEN_IN_SOURCES_LABEL}
+                    </button>
+                  )}
+                </div>
               </article>
             ))}
           </div>

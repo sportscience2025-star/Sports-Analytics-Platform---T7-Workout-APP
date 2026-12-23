@@ -6,6 +6,8 @@
  */
 
 import React from 'react';
+import type { AppModuleId } from '../../types';
+import { resolvePlayerBackLabel } from '../../routing';
 import {
   ACCENT_INDIGO,
   MIN_TOUCH_TARGET_PX,
@@ -22,6 +24,7 @@ import {
   DEFAULT_FREE_WORKOUT_SETS,
   FREE_WORKOUT_DEFAULT_TITLE,
   FREE_WORKOUT_PROGRAM_ID,
+  FREE_WORKOUT_SESSION_KEY,
   MAX_EXERCISE_SEARCH_RESULTS,
   PlayerExerciseCard,
   PlayerFreeExerciseSearch,
@@ -31,40 +34,57 @@ import {
   buildInitialExercisesFromPreset,
   formatElapsedClock,
   useWorkoutPlayerSession,
-  type WorkoutPlayerViewProps,
+  type WorkoutPlayerViewProps as BaseWorkoutPlayerViewProps,
 } from './workout-player';
+
+export interface WorkoutPlayerViewProps extends BaseWorkoutPlayerViewProps {
+  /** Chiave di isolamento bozza derivata da `workoutId` quando presente, altrimenti `'free-workout'`. */
+  readonly sessionKey?: string;
+  /** Modulo di origine per adattare l'etichetta del pulsante Indietro. */
+  readonly returnModule?: AppModuleId;
+}
 
 export {
   DEFAULT_FREE_WORKOUT_SETS,
   FREE_WORKOUT_DEFAULT_TITLE,
   FREE_WORKOUT_PROGRAM_ID,
+  FREE_WORKOUT_SESSION_KEY,
   MAX_EXERCISE_SEARCH_RESULTS,
   SESSION_CLOCK_INTERVAL_MS,
   buildDefaultFreeWorkoutExercises,
   buildInitialExercisesFromPreset,
 };
-export type { WorkoutPlayerViewProps };
 
 /**
  * Workout Player offline-first per sessioni guidate o libere:
  * spunta serie, input kg/reps/isometria senza NaN, timer recuperi,
  * PR Live Tracking, salvataggio locale e Card Certificata T7.
  *
- * @param props - Scheda iniziale, titolo opzionale, flag Workout Libero e callback uscita/completamento
+ * @param props - Scheda iniziale, titolo opzionale, flag Workout Libero, chiave bozza, modulo di origine e callback uscita/completamento
  * @returns Interfaccia player da palestra ad alto contrasto
  */
 export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
   initialProgram = null,
   titleOverride,
   isFreeWorkout = initialProgram === null,
-  backButtonLabel = 'Torna al Catalogo',
+  sessionKey,
+  returnModule,
+  backButtonLabel,
   onExitPlayer,
   onCardCompleted,
 }) => {
+  const resolvedSessionKey =
+    sessionKey?.trim() ||
+    initialProgram?.id?.trim() ||
+    FREE_WORKOUT_SESSION_KEY;
+  const resolvedBackButtonLabel =
+    backButtonLabel ?? resolvePlayerBackLabel(returnModule);
+
   const s = useWorkoutPlayerSession({
     initialProgram,
     titleOverride,
     isFreeWorkout,
+    sessionKey: resolvedSessionKey,
     onCardCompleted,
   });
 
@@ -125,7 +145,7 @@ export const WorkoutPlayerView: React.FC<WorkoutPlayerViewProps> = ({
               ...getCommonFocusStyle(s.focusedId === 'exit-player'),
             }}
           >
-            {backButtonLabel}
+            {resolvedBackButtonLabel}
           </button>
 
           <button

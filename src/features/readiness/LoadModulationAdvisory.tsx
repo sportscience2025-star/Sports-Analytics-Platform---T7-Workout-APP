@@ -9,9 +9,10 @@
  * e Regola 11 (italiano corretto con accenti, zero termini interni, target >= 44px).
  */
 
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import type { InjuryAlertLevel, InjuryRiskEvaluation } from '../../types/readiness';
 import type { UserRole } from '../../types/tier';
+import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
   ClinicalRedFlagAlert,
   type ClinicalRedFlagPayload,
@@ -28,6 +29,7 @@ import {
   ERROR_TEXT_SAFE,
   INFO_BORDER_COLOR,
   INFO_SURFACE_BG,
+  MIN_TOUCH_TARGET_PX,
   SUCCESS_BORDER_COLOR,
   SUCCESS_SURFACE_BG,
   SUCCESS_TEXT_SAFE,
@@ -40,6 +42,7 @@ import {
   WARNING_BORDER_COLOR,
   WARNING_SURFACE_BG,
   WARNING_TEXT_SAFE,
+  getCommonFocusStyle,
 } from '../../components/common/ui-state-utils';
 
 // ============================================================================
@@ -47,6 +50,19 @@ import {
 // ============================================================================
 
 export const ADVISORY_CARD_RADIUS_PX = 16;
+const PROGRAMMING_ROUTE_HASH = '#programmazione';
+const ROSTER_ROUTE_HASH = '#roster';
+
+/**
+ * Naviga verso un modulo collegato aggiornando l'hash URL in modo SSR-safe.
+ *
+ * @param targetHash - Hash di destinazione (es. `#programmazione` o `#roster`)
+ */
+function navigateToModuleHash(targetHash: string): void {
+  if (typeof window !== 'undefined') {
+    window.location.hash = targetHash;
+  }
+}
 
 interface ActionBadgeToken {
   readonly label: string;
@@ -138,10 +154,27 @@ export const LoadModulationAdvisory: React.FC<LoadModulationAdvisoryProps> = ({
   hasClinicalLicenseOverride,
   onAcknowledgeRedFlag,
 }) => {
+  const [focusedActionId, setFocusedActionId] = useState<string | null>(null);
   const alertTitle = ALERT_LEVEL_LABELS[riskEvaluation.alertLevel];
   const isCritical =
     riskEvaluation.alertLevel === 'clinical_restriction' ||
     riskEvaluation.alertLevel === 'high_fatigue_overload';
+  const showClinicalRecordAction =
+    riskEvaluation.alertLevel === 'clinical_restriction' ||
+    riskEvaluation.medicalReviewRequired;
+
+  const handleActionFocus = useCallback(
+    (actionId: string, event: React.FocusEvent<HTMLButtonElement>): void => {
+      if (isKeyboardFocusTarget(event.currentTarget)) {
+        setFocusedActionId(actionId);
+      }
+    },
+    []
+  );
+
+  const handleActionBlur = useCallback((): void => {
+    setFocusedActionId(null);
+  }, []);
 
   return (
     <section
@@ -384,6 +417,62 @@ export const LoadModulationAdvisory: React.FC<LoadModulationAdvisoryProps> = ({
             );
           })}
         </div>
+      </div>
+
+      {/* Azioni rapide di raccordo con Programmazione e Cartella Clinica */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.6rem',
+          flexWrap: 'wrap',
+          paddingTop: '0.65rem',
+          borderTop: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => navigateToModuleHash(PROGRAMMING_ROUTE_HASH)}
+          onFocus={(e) => handleActionFocus('open-programming', e)}
+          onBlur={handleActionBlur}
+          style={{
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            padding: '0.45rem 0.95rem',
+            borderRadius: '10px',
+            border: `1px solid ${INFO_BORDER_COLOR}`,
+            backgroundColor: INFO_SURFACE_BG,
+            color: ACCENT_CYAN,
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            ...getCommonFocusStyle(focusedActionId === 'open-programming'),
+          }}
+        >
+          Adatta Scheda in Programmazione
+        </button>
+
+        {showClinicalRecordAction && (
+          <button
+            type="button"
+            onClick={() => navigateToModuleHash(ROSTER_ROUTE_HASH)}
+            onFocus={(e) => handleActionFocus('open-clinical-record', e)}
+            onBlur={handleActionBlur}
+            style={{
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              padding: '0.45rem 0.95rem',
+              borderRadius: '10px',
+              border: `1px solid ${ERROR_BORDER_COLOR}`,
+              backgroundColor: ERROR_SURFACE_BG,
+              color: ERROR_TEXT_SAFE,
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              ...getCommonFocusStyle(focusedActionId === 'open-clinical-record'),
+            }}
+          >
+            Apri Cartella Clinica
+          </button>
+        )}
       </div>
     </section>
   );

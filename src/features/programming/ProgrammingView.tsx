@@ -13,6 +13,13 @@ import React, { useState, useCallback, useEffect, useRef, lazy, Suspense } from 
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
+import {
+  PROGRAMMING_MODULE_ID,
+  buildWorkoutPlayerHash,
+  pushBrowserHash,
+  syncBrowserHash,
+} from '../../routing';
+import type { AppModuleId } from '../../types';
 import { LoadingSkeleton } from '../../components/common';
 import {
   ACCENT_CYAN,
@@ -32,7 +39,7 @@ import {
   type PrebuiltExercisePreset,
   type PrebuiltProgramPreset,
 } from './PrebuiltProgramsCatalog';
-import { WorkoutPlayerView } from './WorkoutPlayerView';
+import { FREE_WORKOUT_SESSION_KEY, WorkoutPlayerView } from './WorkoutPlayerView';
 
 const LAZY_SUBTAB_SKELETON_ROWS = 4;
 
@@ -69,18 +76,37 @@ export type ProgrammingWorkspaceMode =
   | 'readiness';
 
 const DEFAULT_ANAMNESTIC_DURATION_MIN = 50;
+const WORKOUT_ID_SANITIZE_REGEX = /[^a-z0-9]+/gi;
 
 /**
- * Converte una seduta generata dal Macrociclo Anamnestico Tier 2 in un `PrebuiltProgramPreset`
+ * Converte una stringa arbitraria (es. titolo o ID seduta) in uno slug sicuro per `workoutId`.
+ *
+ * @param raw Valore sorgente da normalizzare
+ * @param fallback Prefisso di ripiego se la stringa risulta vuota
+ * @returns Identificativo pulito utilizzabile in query string e chiavi bozza
+ */
+function buildCleanWorkoutId(raw: string, fallback: string): string {
+  const slug = raw
+    .trim()
+    .toLowerCase()
+    .replace(WORKOUT_ID_SANITIZE_REGEX, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug.length > 0 ? slug : fallback;
+}
+
+/**
+ * Converte una seduta generata dal Macrociclo Anamnestico Tier 2 o dal Wizard in un `PrebuiltProgramPreset`
  * compatibile con `WorkoutPlayerView` per esecuzione live offline/online.
  *
- * @param sessionTitle Titolo della seduta selezionata dal macrociclo
- * @param exercises Esercizi formattati e validati dal triage clinico
+ * @param sessionTitle Titolo della seduta selezionata
+ * @param exercises Esercizi formattati e validati
+ * @param explicitWorkoutId ID deterministico opzionale per isolare la bozza della sessione
  * @returns Oggetto `PrebuiltProgramPreset` pronto per il player
  */
 function convertAnamnesticSessionToPreset(
   sessionTitle: string,
-  exercises: readonly FormattedExercise[]
+  exercises: readonly FormattedExercise[],
+  explicitWorkoutId?: string
 ): PrebuiltProgramPreset {
   const mappedExercises: PrebuiltExercisePreset[] = exercises.map((ex) => {
     const defaultLoadKg = typeof ex.loadKg === 'number' && Number.isFinite(ex.loadKg) ? ex.loadKg : 0;
@@ -100,16 +126,20 @@ function convertAnamnesticSessionToPreset(
     };
   });
 
+  const resolvedId = explicitWorkoutId
+    ? buildCleanWorkoutId(explicitWorkoutId, `session-${Date.now()}`)
+    : buildCleanWorkoutId(sessionTitle, `anamnestic-session-${Date.now()}`);
+
   return {
-    id: `anamnestic_session_${Date.now()}`,
+    id: resolvedId,
     title: sessionTitle || 'Seduta Macrociclo Anamnestico',
     category: 'Sport',
     sport: 'Preparazione Atletica',
     levelLabel: 'Intermedio',
     frequencyPerWeek: 3,
     estimatedDurationMin: DEFAULT_ANAMNESTIC_DURATION_MIN,
-    summary: 'Seduta estratta dal macrociclo periodizzato e validata dal triage clinico 119.',
-    staticRationale: 'Protocollo validato dal classificatore ternario anti-esclusioni.',
+    summary: 'Seduta estratta dalla programmazione attiva e pronta per il tracciamento live.',
+    staticRationale: 'Protocollo validato dalla pianificazione strutturata.',
     exercises: mappedExercises,
   };
 }
@@ -117,10 +147,12 @@ function convertAnamnesticSessionToPreset(
 export interface ProgrammingViewProps {
   /** Modalità di ingresso iniziale (es. `player` quando lanciato da Dashboard o `#workout-player`). */
   readonly initialMode?: ProgrammingWorkspaceMode;
-  /** Identificativo opzionale della sessione giornaliera avviata dalla Dashboard. */
+  /** Identificativo opzionale della sessione giornaliera avviata dalla Dashboard o Calendario. */
   readonly initialWorkoutId?: string | null;
   /** Titolo esplicito opzionale passato da calendario o deep-link al Player. */
   readonly initialTitleOverride?: string;
+  /** Modulo di origine derivato dal parametro query `from` per il pulsante Indietro. */
+  readonly returnModule?: AppModuleId;
   /** Callback invocata quando l'utente esce dal player aperto in ingresso diretto. */
   readonly onExitDirectPlayer?: () => void;
 }
@@ -128,13 +160,14 @@ export interface ProgrammingViewProps {
 /**
  * Componente principale del modulo Programmazione & Workout Player.
  *
- * @param props Modalità iniziale, eventuale ID/titolo scheda e callback uscita player
+ * @param props Modalità iniziale, eventuale ID/titolo scheda, modulo di origine e callback uscita player
  * @returns Vista integrata (Catalogo/Player Base vs Scheda Rapida / Programmazione Clinica / Piano Squadra / Readiness)
  */
 export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   initialMode,
   initialWorkoutId,
   initialTitleOverride,
+  returnModule,
   onExitDirectPlayer,
 }) => {
   const { selectedAthlete } = useAthleteContext();
@@ -170,12 +203,26 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   const [isFreeWorkout, setIsFreeWorkout] = useState<boolean>(
     () => initialMode === 'player' && initialResolution.preset === null
   );
+  const [activeSessionKey, setActiveSessionKey] = useState<string>(() => {
+    const cleanId = initialWorkoutId?.trim();
+    if (cleanId) {
+      return cleanId;
+    }
+    if (initialResolution.preset?.id) {
+      return initialResolution.preset.id;
+    }
+    return FREE_WORKOUT_SESSION_KEY;
+  });
+  const [playerReturnModule, setPlayerReturnModule] = useState<AppModuleId | undefined>(
+    () => (initialMode === 'player' ? returnModule : undefined)
+  );
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
   const [savedAnamnesticMacrocycle, setSavedAnamnesticMacrocycle] =
     useState<MacrocycleTier2Response | null>(null);
   const [cardSavedNotice, setCardSavedNotice] = useState<string | null>(null);
   const prevInitialModeRef = useRef<ProgrammingWorkspaceMode | undefined>(initialMode);
   const returnModeAfterPlayerRef = useRef<ProgrammingWorkspaceMode>(isTier1 ? 'catalog' : 'wizard');
+  const launchedExternallyRef = useRef<boolean>(initialMode === 'player');
 
   // Azzera la notifica di salvataggio locale quando cambia l'atleta attivo
   useEffect(() => {
@@ -217,11 +264,15 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
       return;
     }
     const resolved = resolvePresetForDailyWorkout(initialWorkoutId);
+    const cleanWorkoutId = initialWorkoutId?.trim();
+    launchedExternallyRef.current = true;
     setSelectedPreset(resolved.preset);
     setPlayerTitleOverride(initialTitleOverride ?? resolved.titleOverride);
     setIsFreeWorkout(resolved.preset === null);
+    setActiveSessionKey(cleanWorkoutId || resolved.preset?.id || FREE_WORKOUT_SESSION_KEY);
+    setPlayerReturnModule(returnModule);
     setMode('player');
-  }, [initialMode, initialWorkoutId, initialTitleOverride, isTier1, isTier3]);
+  }, [initialMode, initialWorkoutId, initialTitleOverride, returnModule, isTier1, isTier3]);
 
   // Protegge il confine Tier 1 e Tier 2 impedendo le viste riservate ai piani superiori
   useEffect(() => {
@@ -237,46 +288,76 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     }
   }, [isTier1, isTier3, mode]);
 
-  const handleStartProgram = useCallback((preset: PrebuiltProgramPreset): void => {
-    if (mode !== 'player') {
-      returnModeAfterPlayerRef.current = mode;
-    }
-    setSelectedPreset(preset);
-    setPlayerTitleOverride(undefined);
-    setIsFreeWorkout(false);
-    setCardSavedNotice(null);
-    setMode('player');
-    if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
-      window.history.replaceState(null, '', '#workout-player');
-    }
-  }, [mode]);
+  const handleStartProgram = useCallback(
+    (preset: PrebuiltProgramPreset, originModule: AppModuleId = 'catalog'): void => {
+      if (mode !== 'player') {
+        returnModeAfterPlayerRef.current = mode;
+      }
+      const nextSessionKey = buildCleanWorkoutId(preset.id, FREE_WORKOUT_SESSION_KEY);
+      launchedExternallyRef.current = false;
+      setSelectedPreset(preset);
+      setPlayerTitleOverride(undefined);
+      setIsFreeWorkout(false);
+      setActiveSessionKey(nextSessionKey);
+      setPlayerReturnModule(originModule);
+      setCardSavedNotice(null);
+      setMode('player');
+      pushBrowserHash(
+        buildWorkoutPlayerHash({
+          workoutId: nextSessionKey,
+          title: preset.title,
+          from: originModule,
+        })
+      );
+    },
+    [mode]
+  );
 
-  const handleStartFreeWorkout = useCallback((): void => {
-    if (mode !== 'player') {
-      returnModeAfterPlayerRef.current = mode;
-    }
-    setSelectedPreset(null);
-    setPlayerTitleOverride(undefined);
-    setIsFreeWorkout(true);
-    setCardSavedNotice(null);
-    setMode('player');
-    if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
-      window.history.replaceState(null, '', '#workout-player');
-    }
-  }, [mode]);
+  const handleStartFreeWorkout = useCallback(
+    (originModule: AppModuleId = isTier1 ? 'catalog' : 'programming'): void => {
+      if (mode !== 'player') {
+        returnModeAfterPlayerRef.current = mode;
+      }
+      launchedExternallyRef.current = false;
+      setSelectedPreset(null);
+      setPlayerTitleOverride(undefined);
+      setIsFreeWorkout(true);
+      setActiveSessionKey(FREE_WORKOUT_SESSION_KEY);
+      setPlayerReturnModule(originModule);
+      setCardSavedNotice(null);
+      setMode('player');
+      pushBrowserHash(
+        buildWorkoutPlayerHash({
+          workoutId: FREE_WORKOUT_SESSION_KEY,
+          from: originModule,
+        })
+      );
+    },
+    [isTier1, mode]
+  );
 
   const handleExitPlayer = useCallback((): void => {
+    const effectiveOrigin = playerReturnModule ?? returnModule;
+    if (
+      effectiveOrigin &&
+      effectiveOrigin !== PROGRAMMING_MODULE_ID &&
+      (effectiveOrigin !== 'catalog' || launchedExternallyRef.current)
+    ) {
+      launchedExternallyRef.current = false;
+      onExitDirectPlayer?.();
+      return;
+    }
     const fallbackMode = isTier1
       ? 'catalog'
       : returnModeAfterPlayerRef.current === 'player'
       ? 'wizard'
       : returnModeAfterPlayerRef.current;
+    launchedExternallyRef.current = false;
+    setPlayerReturnModule(undefined);
     setMode(fallbackMode);
-    if (typeof window !== 'undefined' && window.location.hash.startsWith('#workout-player')) {
-      window.history.replaceState(null, '', '#programmazione');
-    }
+    syncBrowserHash(PROGRAMMING_MODULE_ID, true);
     onExitDirectPlayer?.();
-  }, [isTier1, onExitDirectPlayer]);
+  }, [isTier1, onExitDirectPlayer, playerReturnModule, returnModule]);
 
   /**
    * Aggiorna la conferma di salvataggio locale al completamento di una Card Certificata T7,
@@ -301,9 +382,9 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   );
 
   const handleLaunchAnamnesticSessionInPlayer = useCallback(
-    (sessionTitle: string, exercises: readonly FormattedExercise[]): void => {
-      const preset = convertAnamnesticSessionToPreset(sessionTitle, exercises);
-      handleStartProgram(preset);
+    (sessionTitle: string, exercises: readonly FormattedExercise[], sessionId?: string): void => {
+      const preset = convertAnamnesticSessionToPreset(sessionTitle, exercises, sessionId);
+      handleStartProgram(preset, 'programming');
     },
     [handleStartProgram]
   );
@@ -311,9 +392,10 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   const handleSelectTabMode = useCallback(
     (nextMode: ProgrammingWorkspaceMode): void => {
       if (nextMode === 'player') {
-        handleStartFreeWorkout();
+        handleStartFreeWorkout('programming');
         return;
       }
+      setPlayerReturnModule(undefined);
       setMode(nextMode);
       onExitDirectPlayer?.();
     },
@@ -490,6 +572,8 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
             <button
               type="button"
               aria-pressed={mode === 'player'}
+              aria-label="Avvia Workout Player (Workout Libero)"
+              title="Azione secondaria: avvia un Workout Libero separato dalle schede pianificate"
               onClick={() => handleSelectTabMode('player')}
               onFocus={(e) => handleFocus('tab-player', e)}
               onBlur={handleBlur}
@@ -500,16 +584,16 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
                 border:
                   mode === 'player'
                     ? '1px solid rgba(56, 189, 248, 0.55)'
-                    : '1px solid transparent',
-                backgroundColor: mode === 'player' ? 'rgba(56, 189, 248, 0.14)' : SURFACE_SUBTLE_BG,
+                    : `1px dashed ${SURFACE_BORDER_SUBTLE}`,
+                backgroundColor: mode === 'player' ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
                 color: mode === 'player' ? ACCENT_CYAN : TEXT_SECONDARY_CONTRAST,
-                fontSize: '0.82rem',
-                fontWeight: 700,
+                fontSize: '0.8rem',
+                fontWeight: 600,
                 cursor: 'pointer',
                 ...getCommonFocusStyle(focusedTab === 'tab-player'),
               }}
             >
-              Avvia Workout Player
+              Avvia Workout Player (Libero)
             </button>
           </div>
         </nav>
@@ -567,17 +651,19 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
 
       {mode === 'player' ? (
         <WorkoutPlayerView
-          key={`${selectedAthlete?.id ?? 'default'}::${selectedPreset?.id ?? 'free'}::${playerTitleOverride ?? 'default'}`}
+          key={`${selectedAthlete?.id ?? 'default'}::${activeSessionKey}::${playerTitleOverride ?? 'default'}`}
           initialProgram={selectedPreset}
           titleOverride={playerTitleOverride}
           isFreeWorkout={isFreeWorkout}
+          sessionKey={activeSessionKey}
+          returnModule={playerReturnModule ?? returnModule}
           onExitPlayer={handleExitPlayer}
           onCardCompleted={handleCardCompleted}
         />
       ) : mode === 'catalog' || isTier1 ? (
         <PrebuiltProgramsCatalog
-          onStartProgram={handleStartProgram}
-          onStartFreeWorkout={handleStartFreeWorkout}
+          onStartProgram={(preset) => handleStartProgram(preset, 'catalog')}
+          onStartFreeWorkout={() => handleStartFreeWorkout('catalog')}
           tier={tier}
           siloPartition={dataSilo}
         />
@@ -601,7 +687,11 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
         </Suspense>
       ) : (
         <Suspense fallback={<LoadingSkeleton rows={LAZY_SUBTAB_SKELETON_ROWS} />}>
-          <LazyWorkoutWizardView />
+          <LazyWorkoutWizardView
+            onLaunchSessionInPlayer={(sessionTitle, exercises, sessionId) =>
+              handleLaunchAnamnesticSessionInPlayer(sessionTitle, exercises, sessionId)
+            }
+          />
         </Suspense>
       )}
     </div>

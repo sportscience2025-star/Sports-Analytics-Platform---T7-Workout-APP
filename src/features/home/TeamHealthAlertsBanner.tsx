@@ -12,9 +12,12 @@ import { useOptionalAthleteContext } from '../../context/AthleteContext';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { AVAILABILITY_COLORS, AVAILABILITY_LABELS } from '../../components/layout/ContextSelectorDropdown';
 import {
+  ACCENT_CYAN,
   ERROR_BORDER_COLOR,
   ERROR_SURFACE_BG,
   ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
   MIN_TOUCH_TARGET_PX,
   SURFACE_BORDER_SUBTLE,
   SURFACE_DARK_BG,
@@ -33,6 +36,7 @@ import {
 } from './home-mock-data';
 
 export const TEAM_ALERTS_BANNER_RADIUS_PX = 16;
+const READINESS_ROUTE_HASH = '#readiness';
 
 export interface TeamHealthAlertsBannerProps {
   /** Alert prioritari filtrati sul roster attivo (privi di diagnosi EMR). */
@@ -73,6 +77,23 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
   const handleBlur = useCallback((): void => {
     setFocusedAlertId(null);
   }, []);
+
+  /**
+   * Sincronizza il contesto atleta (se disponibile) e apre il modulo Readiness.
+   *
+   * @param athleteId - Identificativo atleta associato all'alert
+   */
+  const handleOpenReadiness = useCallback(
+    (athleteId: string): void => {
+      if (athleteId && athleteContext) {
+        athleteContext.selectAthleteAndMode(athleteId);
+      }
+      if (typeof window !== 'undefined') {
+        window.location.hash = READINESS_ROUTE_HASH;
+      }
+    },
+    [athleteContext]
+  );
 
   // Guardia fail-closed RBAC + ADR-02 (Area Club protetta)
   if (!isAuthorizedForTeamAlerts(tier, role)) {
@@ -204,6 +225,28 @@ export const TeamHealthAlertsBanner: React.FC<TeamHealthAlertsBannerProps> = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => handleOpenReadiness(alert.athleteId)}
+                  onFocus={(e) => handleFocus(`readiness-${alert.id}`, e)}
+                  onBlur={handleBlur}
+                  style={{
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    padding: '0.45rem 0.85rem',
+                    borderRadius: '8px',
+                    border: `1px solid ${INFO_BORDER_COLOR}`,
+                    backgroundColor: INFO_SURFACE_BG,
+                    color: ACCENT_CYAN,
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    ...getCommonFocusStyle(focusedAlertId === `readiness-${alert.id}`)
+                  }}
+                >
+                  Apri Readiness
+                </button>
+
                 {athleteContext && (
                   <button
                     type="button"

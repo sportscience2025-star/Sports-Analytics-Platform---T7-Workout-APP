@@ -9,10 +9,16 @@
  * Conforme a ADR-01, ADR-02, Regola 01 (zero emoji, strict TS) e Regola 02.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { TIER_LEVEL_ELITE, TIER_LEVEL_PRO } from '../../types/tier';
+import type { AppModuleId } from '../../types';
 import { useTier } from '../../hooks/useTier';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
+import {
+  READINESS_HASH,
+  buildWorkoutPlayerHash,
+  pushBrowserHash,
+} from '../../routing';
 import { ViewStateContainer, type ViewStateStatus } from '../../components/common/ViewStateContainer';
 import {
   ACCENT_CYAN,
@@ -50,6 +56,27 @@ const WEEK_STEP_DAYS = 7;
 const MONTH_STEP_COUNT = 1;
 const MONTH_GRID_MIN_WIDTH_PX = 560;
 const MONTH_CELL_MAX_PREVIEW_EVENTS = 2;
+const ANALYSIS_HASH = '#analisi';
+const READINESS_TEST_KEYWORDS: readonly string[] = Object.freeze([
+  'readiness',
+  'wellness',
+  'pvt',
+  'sonno',
+  'hrv',
+  'fatica',
+  'questionario',
+  'recupero',
+]);
+
+/**
+ * Determina se un evento di categoria `test` afferisce al modulo Readiness rispetto a Data Analisi.
+ * @param ev Evento calendario di categoria `test`
+ * @returns `true` se il test riguarda readiness/wellness/PVT, `false` per test VBT/performance
+ */
+function isReadinessTestEvent(ev: SeasonCalendarEvent): boolean {
+  const haystack = `${ev.title} ${ev.notes ?? ''}`.toLowerCase();
+  return READINESS_TEST_KEYWORDS.some((keyword) => haystack.includes(keyword));
+}
 
 const ITALIAN_WEEKDAYS_SHORT: readonly string[] = Object.freeze([
   'Lun',
@@ -102,6 +129,12 @@ export interface SeasonCalendarViewProps {
   readonly viewStateOverride?: ViewStateStatus;
   /** Eventi iniziali opzionali per test/preview. */
   readonly initialEventsOverride?: readonly SeasonCalendarEvent[];
+  /** Data iniziale opzionale (`YYYY-MM-DD`) passata da deep-link `#calendario?date=...`. */
+  readonly initialDateIso?: string;
+  /** Callback opzionale per avviare una seduta nel Workout Player mantenendo `from=calendar`. */
+  readonly onLaunchWorkout?: (workoutId: string, title: string) => void;
+  /** Callback opzionale per navigare verso moduli collegati (`readiness` / `analysis`). */
+  readonly onNavigateModule?: (moduleId: AppModuleId) => void;
 }
 
 /**
@@ -110,9 +143,12 @@ export interface SeasonCalendarViewProps {
 export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
   viewStateOverride,
   initialEventsOverride,
+  initialDateIso,
+  onLaunchWorkout,
+  onNavigateModule,
 }) => {
   const { tier, role, dataSilo } = useTier();
-  const { selectedAthleteId, selectedTeamId } = useAthleteContext();
+  const { selectedAthleteId, selectedTeamId, selectAthlete } = useAthleteContext();
 
   const schedule = useSeasonSchedule({
     tier,
@@ -120,12 +156,32 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
     siloPartition: dataSilo,
     activeAthleteId: selectedAthleteId,
     activeTeamId: selectedTeamId,
+    initialDateIso,
     initialEvents: initialEventsOverride,
   });
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingEvent, setEditingEvent] = useState<SeasonCalendarEvent | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [selectedDateFilterIso, setSelectedDateFilterIso] = useState<string | null>(
+    initialDateIso ?? null
+  );
+
+  // Sincronizza data ancora e filtro agenda quando cambia il deep-link `?date=YYYY-MM-DD`
+  useEffect(() => {
+    if (!initialDateIso) {
+      return;
+    }
+    schedule.setAnchorDateIso(initialDateIso);
+    setSelectedDateFilterIso(initialDateIso);
+  }, [initialDateIso, schedule.setAnchorDateIso]);
+
+  const displayedEvents = useMemo(() => {
+    if (!selectedDateFilterIso) {
+      return schedule.visibleEvents;
+    }
+    return schedule.visibleEvents.filter((ev) => ev.dateIso === selectedDateFilterIso);
+  }, [schedule.visibleEvents, selectedDateFilterIso]);
 
   const privacySummary = useMemo(() => {
     if (tier === TIER_LEVEL_ELITE) {
@@ -140,7 +196,57 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
   }, [role, tier]);
 
   const resolvedState: ViewStateStatus =
-    viewStateOverride ?? (schedule.visibleEvents.length === 0 ? 'empty' : 'populated');
+    viewStateOverride ?? (displayedEvents.length === 0 ? 'empty' : 'populated');
+
+  /**
+   * Sincronizza il contesto atleta attivo se l'evento di calendario appartiene a uno specifico atleta.
+   * @param ev Evento selezionato
+   */
+  const syncEventAthleteContext = (ev: SeasonCalendarEvent): void => {
+    if (ev.athleteId && ev.athleteId.trim().length > 0 && ev.athleteId !== selectedAthleteId) {
+      selectAthlete(ev.athleteId);
+    }
+  };
+
+  /**
+   * Avvia una seduta di allenamento o recupero nel Workout Player con origin `calendar`.
+   * @param ev Evento training/recovery selezionato
+   */
+  const handleLaunchEventInPlayer = (ev: SeasonCalendarEvent): void => {
+    syncEventAthleteContext(ev);
+    const workoutId = ev.syncedSessionId ?? ev.id;
+    if (onLaunchWorkout) {
+      onLaunchWorkout(workoutId, ev.title);
+      return;
+    }
+    const targetHash = buildWorkoutPlayerHash({
+      workoutId,
+      title: ev.title,
+      from: 'calendar',
+    });
+    pushBrowserHash(targetHash);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new Event('hashchange'));
+    }
+  };
+
+  /**
+   * Instrada un evento `test` verso Readiness (wellness/PVT) oppure Data Analisi (VBT/performance).
+   * @param ev Evento test selezionato
+   */
+  const handleLaunchTestEvent = (ev: SeasonCalendarEvent): void => {
+    syncEventAthleteContext(ev);
+    const targetModule: AppModuleId = isReadinessTestEvent(ev) ? 'readiness' : 'analysis';
+    if (onNavigateModule) {
+      onNavigateModule(targetModule);
+      return;
+    }
+    const targetHash = targetModule === 'readiness' ? READINESS_HASH : ANALYSIS_HASH;
+    pushBrowserHash(targetHash);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new Event('hashchange'));
+    }
+  };
 
   const handleOpenCreate = (): void => {
     schedule.clearError();
@@ -316,12 +422,17 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
             type="button"
             onClick={() => handleStepNavigation(-1)}
             style={{
+              height: `${MIN_TOUCH_TARGET_PX}px`,
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0 0.75rem',
               borderRadius: '8px',
               border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               backgroundColor: SURFACE_SUBTLE_BG,
               color: TEXT_PRIMARY_CONTRAST,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxSizing: 'border-box',
               cursor: 'pointer',
             }}
           >
@@ -334,12 +445,17 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
             type="button"
             onClick={() => handleStepNavigation(1)}
             style={{
+              height: `${MIN_TOUCH_TARGET_PX}px`,
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0 0.75rem',
               borderRadius: '8px',
               border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               backgroundColor: SURFACE_SUBTLE_BG,
               color: TEXT_PRIMARY_CONTRAST,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxSizing: 'border-box',
               cursor: 'pointer',
             }}
           >
@@ -351,13 +467,18 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
             aria-label="Seleziona fuso orario calendario"
             onChange={(event) => schedule.setTimezone(event.target.value as CalendarTimezone)}
             style={{
+              height: `${MIN_TOUCH_TARGET_PX}px`,
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              lineHeight: `${MIN_TOUCH_TARGET_PX - 2}px`,
               padding: '0 0.75rem',
+              margin: 0,
               borderRadius: '8px',
               backgroundColor: SURFACE_DARK_BG,
               border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
               color: TEXT_PRIMARY_CONTRAST,
               fontSize: '0.8rem',
+              boxSizing: 'border-box',
+              verticalAlign: 'middle',
             }}
           >
             {SUPPORTED_CALENDAR_TIMEZONES.map((tz) => (
@@ -427,7 +548,7 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
             ))}
             {monthGridDays.map((cell) => {
               const dayEvents = eventsByDate.get(cell.dateIso) ?? [];
-              const isSelected = cell.dateIso === schedule.anchorDateIso;
+              const isSelected = cell.dateIso === (selectedDateFilterIso ?? schedule.anchorDateIso);
               const overflowCount = Math.max(0, dayEvents.length - MONTH_CELL_MAX_PREVIEW_EVENTS);
 
               return (
@@ -436,7 +557,10 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
                   type="button"
                   aria-pressed={isSelected}
                   aria-label={`${cell.dateIso}: ${dayEvents.length} eventi`}
-                  onClick={() => schedule.setAnchorDateIso(cell.dateIso)}
+                  onClick={() => {
+                    schedule.setAnchorDateIso(cell.dateIso);
+                    setSelectedDateFilterIso(cell.dateIso);
+                  }}
                   style={{
                     minHeight: '72px',
                     padding: '0.4rem',
@@ -490,13 +614,57 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
         </section>
       )}
 
+      {/* Chip filtro data attiva sopra l'agenda */}
+      {selectedDateFilterIso && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.6rem',
+            padding: '0.6rem 0.9rem',
+            borderRadius: '12px',
+            backgroundColor: 'rgba(56, 189, 248, 0.1)',
+            border: `1px solid rgba(56, 189, 248, 0.35)`,
+            color: TEXT_PRIMARY_CONTRAST,
+            fontSize: '0.82rem',
+          }}
+        >
+          <span>
+            Agenda filtrata per data: <strong style={{ color: ACCENT_CYAN }}>{selectedDateFilterIso}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedDateFilterIso(null)}
+            style={{
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              padding: '0 0.85rem',
+              borderRadius: '8px',
+              border: `1px solid ${ACCENT_CYAN}`,
+              backgroundColor: SURFACE_CARD_BG,
+              color: ACCENT_CYAN,
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Mostra tutti
+          </button>
+        </div>
+      )}
+
       {/* Elenco Eventi nella Finestra Attiva */}
       <ViewStateContainer
         state={resolvedState}
         emptyProps={{
-          title: 'Nessun evento pianificato in questa finestra',
-          description:
-            'Usa Pianifica Sessione per inserire allenamenti, Match Day, test atletici o slot 1:1.',
+          title: selectedDateFilterIso
+            ? `Nessun evento il ${selectedDateFilterIso}`
+            : 'Nessun evento pianificato in questa finestra',
+          description: selectedDateFilterIso
+            ? 'Reimposta il filtro data per rivedere tutti gli eventi della finestra oppure pianifica una nuova seduta.'
+            : 'Usa Pianifica Sessione per inserire allenamenti, Match Day, test atletici o slot 1:1.',
         }}
       >
         <div
@@ -506,7 +674,7 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
             gap: '0.85rem',
           }}
         >
-          {schedule.visibleEvents.map((ev) => (
+          {displayedEvents.map((ev) => (
             <article
               key={ev.id}
               style={{
@@ -542,14 +710,10 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
 
               {!ev.isMaskedPrivacySlot && (
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', flexWrap: 'wrap' }}>
-                  {ev.category !== 'match' && (
+                  {(ev.category === 'training' || ev.category === 'recovery') && (
                     <button
                       type="button"
-                      onClick={() => {
-                        if (typeof window !== 'undefined') {
-                          window.location.hash = `#workout-player?title=${encodeURIComponent(ev.title)}`;
-                        }
-                      }}
+                      onClick={() => handleLaunchEventInPlayer(ev)}
                       style={{
                         flex: '1 1 130px',
                         minHeight: `${MIN_TOUCH_TARGET_PX}px`,
@@ -564,6 +728,26 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
                       }}
                     >
                       Avvia nel Player
+                    </button>
+                  )}
+                  {ev.category === 'test' && (
+                    <button
+                      type="button"
+                      onClick={() => handleLaunchTestEvent(ev)}
+                      style={{
+                        flex: '1 1 130px',
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        padding: '0 0.75rem',
+                        borderRadius: '8px',
+                        border: `1px solid ${ACCENT_CYAN}`,
+                        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                        color: TEXT_PRIMARY_CONTRAST,
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isReadinessTestEvent(ev) ? 'Apri Readiness' : 'Apri Data Analisi'}
                     </button>
                   )}
                   <button

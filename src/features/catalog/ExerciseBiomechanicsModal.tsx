@@ -9,8 +9,10 @@
  */
 
 import React, { useState, useEffect, useContext } from 'react';
+import type { Athlete } from '../../types/athlete';
 import type { Exercise } from '../../types/exercise';
 import { TierContext } from '../../context/TierContext';
+import { useOptionalAthleteContext } from '../../context/AthleteContext';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import {
   ACCENT_CYAN,
@@ -29,7 +31,11 @@ import {
   TEXT_MUTED_SAFE,
   TEXT_PRIMARY_CONTRAST,
   TEXT_SECONDARY_CONTRAST,
+  WARNING_BORDER_COLOR,
+  WARNING_SURFACE_BG,
+  WARNING_TEXT_SAFE,
 } from '../../components/common/ui-state-utils';
+import type { ExerciseCautionIndicator } from './ExerciseCard';
 import { Exercise3DViewer } from './Exercise3DViewer';
 import { MuscularHeatmapHUD } from './MuscularHeatmapHUD';
 import { WhyAndFixSection } from './WhyAndFixSection';
@@ -48,10 +54,92 @@ export interface ExerciseBiomechanicsModalProps {
   initialTab?: BiomechanicsModalTab;
   canOpenProVideo?: boolean;
   canOpenEliteSuite?: boolean;
+  /** Eventuale indicazione clinica RTP già calcolata dal chiamante. */
+  caution?: ExerciseCautionIndicator;
 }
 
 const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
 const MODAL_Z_INDEX = 9999;
+const PROGRAMMING_HASH = '#programmazione';
+const GO_TO_PROGRAMMING_LABEL = 'Vai a Programmazione';
+const RTP_CAUTION_BADGE_LABEL = 'Attenzione RTP';
+
+const HIGH_STRESS_KEYWORDS: readonly string[] = Object.freeze([
+  'pliometr',
+  'plyo',
+  'jump',
+  'salto',
+  'balz',
+  'snatch',
+  'strappo',
+  'clean',
+  'slancio',
+  'massimal',
+  'sprint',
+  'profond',
+  'squat',
+  'stacco',
+  'deadlift',
+]);
+
+/**
+ * Valuta in modo puro la cautela clinica RTP di un esercizio rispetto allo stato reale dell'atleta attivo.
+ * Non genera falsi avvisi se l'atleta è assente o completamente idoneo.
+ * @param exercise Esercizio da esaminare
+ * @param athlete Atleta attivo dal contesto clinico/sportivo oppure `null`
+ * @returns Indicatore di cautela clinica coerente con `ExerciseCard`
+ */
+export function assessExerciseRtpCaution(
+  exercise: Exercise,
+  athlete: Athlete | null
+): ExerciseCautionIndicator {
+  if (!athlete || athlete.availabilityStatus === 'fit') {
+    return { flagged: false, severity: 'moderate', reason: '' };
+  }
+
+  const text = `${exercise.name} ${exercise.description} ${(exercise.tags ?? []).join(' ')}`.toLowerCase();
+  const hasHighImpactKeyword = HIGH_STRESS_KEYWORDS.some((kw) => text.includes(kw));
+  const isHighIntensityProfile =
+    exercise.quality === 'Potenza' ||
+    exercise.quality === 'Forza' ||
+    exercise.level === 'Avanzato' ||
+    exercise.level === 'Elite/Pro';
+
+  if (athlete.availabilityStatus === 'injured') {
+    if (exercise.type === 'Multiarticolare' || hasHighImpactKeyword || isHighIntensityProfile) {
+      return {
+        flagged: true,
+        severity: 'high',
+        reason:
+          'Attenzione RTP: controindicato in fase acuta, preferire esercizi isometrici o controllati.',
+      };
+    }
+  }
+
+  if (athlete.availabilityStatus === 'rehab') {
+    if (hasHighImpactKeyword || exercise.quality === 'Potenza' || exercise.level === 'Elite/Pro') {
+      return {
+        flagged: true,
+        severity: 'high',
+        reason:
+          'Attenzione RTP: carico balistico o assiale elevato non raccomandato durante la riabilitazione.',
+      };
+    }
+  }
+
+  if (athlete.availabilityStatus === 'caution') {
+    if (exercise.level === 'Elite/Pro' || (exercise.quality === 'Potenza' && hasHighImpactKeyword)) {
+      return {
+        flagged: true,
+        severity: 'moderate',
+        reason:
+          'Attenzione RTP: monitorare RPE e dolore articolare per profilo neuromuscolare impegnativo.',
+      };
+    }
+  }
+
+  return { flagged: false, severity: 'moderate', reason: '' };
+}
 
 const BIOMECHANICS_TABS: ReadonlyArray<{ readonly id: BiomechanicsModalTab; readonly label: string }> =
   Object.freeze([
@@ -90,8 +178,10 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
   initialTab = 'overview',
   canOpenProVideo,
   canOpenEliteSuite,
+  caution,
 }) => {
   const tierContext = useContext(TierContext);
+  const athleteContext = useOptionalAthleteContext();
   const [activeTab, setActiveTab] = useState<BiomechanicsModalTab>(initialTab);
   const [viewerMediaMode, setViewerMediaMode] = useState<ViewerMediaMode>(
     exercise?.customVideo ? 'real-video' : 'model-3d'
@@ -151,6 +241,20 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
     }
     onClose();
   };
+
+  /**
+   * Porta l'utente al modulo Programmazione chiudendo in modo pulito la modale.
+   */
+  const handleGoToProgramming = (): void => {
+    if (typeof window !== 'undefined') {
+      window.location.hash = PROGRAMMING_HASH;
+    }
+    onClose();
+  };
+
+  const activeCaution =
+    caution ?? assessExerciseRtpCaution(exercise, athleteContext?.selectedAthlete ?? null);
+  const isCautionHigh = activeCaution.severity === 'high';
 
   const linkedBaseExercise =
     (exercise.baseExerciseId
@@ -255,6 +359,23 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               >
                 {exercise.type}
               </span>
+              {activeCaution.flagged && (
+                <span
+                  role="status"
+                  title={activeCaution.reason}
+                  style={{
+                    fontSize: '0.75rem',
+                    padding: '0.2rem 0.55rem',
+                    borderRadius: '4px',
+                    background: isCautionHigh ? ERROR_SURFACE_BG : WARNING_SURFACE_BG,
+                    color: isCautionHigh ? ERROR_TEXT_SAFE : WARNING_TEXT_SAFE,
+                    border: `1px solid ${isCautionHigh ? ERROR_BORDER_COLOR : WARNING_BORDER_COLOR}`,
+                    fontWeight: 700,
+                  }}
+                >
+                  {RTP_CAUTION_BADGE_LABEL}
+                </span>
+              )}
             </div>
             <h2
               id={titleId}
@@ -436,6 +557,23 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
             gap: '1.25rem',
           }}
         >
+          {activeCaution.flagged && (
+            <div
+              role="note"
+              style={{
+                padding: '0.7rem 0.9rem',
+                borderRadius: '0.5rem',
+                background: isCautionHigh ? ERROR_SURFACE_BG : WARNING_SURFACE_BG,
+                border: `1px solid ${isCautionHigh ? ERROR_BORDER_COLOR : WARNING_BORDER_COLOR}`,
+                color: isCautionHigh ? ERROR_TEXT_SAFE : WARNING_TEXT_SAFE,
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                lineHeight: 1.45,
+              }}
+            >
+              {activeCaution.reason}
+            </div>
+          )}
           {activeTab === 'viewer3d' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               {exercise.customVideo && (
@@ -608,6 +746,55 @@ export const ExerciseBiomechanicsModal: React.FC<ExerciseBiomechanicsModalProps>
               )}
             </>
           )}
+        </div>
+
+        {/* Footer CTA cross-modulo */}
+        <div
+          style={{
+            padding: '0.75rem 1.25rem',
+            borderTop: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+            background: SURFACE_DARK_BG,
+            display: 'flex',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: '0.65rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleGoToProgramming}
+            style={{
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              padding: '0.5rem 1rem',
+              borderRadius: '0.375rem',
+              border: `1px solid ${ACCENT_INDIGO}`,
+              background: ACCENT_INDIGO,
+              color: TEXT_PRIMARY_CONTRAST,
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+            }}
+          >
+            <span>{GO_TO_PROGRAMMING_LABEL}</span>
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>

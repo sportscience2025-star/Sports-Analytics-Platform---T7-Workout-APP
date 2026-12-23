@@ -33,6 +33,28 @@ export const CALENDAR_HASH = '#calendario';
 export const READINESS_HASH = '#readiness';
 export const WORKOUT_PLAYER_HASH = '#workout-player';
 export const DASHBOARD_LEGACY_HASH = '#cockpit';
+export const DEFAULT_PLAYER_BACK_LABEL = 'Torna al Catalogo';
+
+const ISO_DATE_PARAM_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const RETURN_ORIGIN_MODULE_MAP: Readonly<Record<string, AppModuleId>> = Object.freeze({
+  calendar: CALENDAR_MODULE_ID,
+  calendario: CALENDAR_MODULE_ID,
+  cockpit: 'cockpit',
+  dashboard: 'cockpit',
+  home: 'cockpit',
+  programming: PROGRAMMING_MODULE_ID,
+  programmazione: PROGRAMMING_MODULE_ID,
+  wizard: PROGRAMMING_MODULE_ID,
+  catalog: CATALOG_MODULE_ID,
+  catalogo: CATALOG_MODULE_ID,
+  analysis: 'analysis',
+  analisi: 'analysis',
+  sources: 'sources',
+  fonti: 'sources',
+  readiness: READINESS_MODULE_ID,
+  roster: ROSTER_MODULE_ID
+});
 
 export const SUSPENSE_SKELETON_ROWS = 4;
 export const BUNKER_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
@@ -111,7 +133,11 @@ export interface HashRouteFlags {
   readonly isAnamnesticProgrammingDirect: boolean;
   readonly isTeamMicrocycleDirect: boolean;
   readonly selectedCatalogExerciseId: string | undefined;
+  readonly selectedWorkoutId: string | undefined;
   readonly selectedWorkoutTitle: string | undefined;
+  readonly returnModule: AppModuleId | undefined;
+  readonly selectedPaperId: string | undefined;
+  readonly selectedDateIso: string | undefined;
 }
 
 /**
@@ -132,18 +158,37 @@ export function getCurrentWindowHash(): string {
 }
 
 /**
- * Estrae l'eventuale parametro `exercise` da un hash URL (es. `#catalog-elite-4k?exercise=cli_03`).
- * @param hash Hash URL corrente
- * @returns ID esercizio sanitizzato oppure `undefined`
+ * Estrae in modo sicuro un parametro query opzionale da un hash URL tramite `URLSearchParams`.
+ * @param hash Hash URL corrente (es. `#calendario?date=2026-12-23`)
+ * @param key Nome del parametro query da leggere
+ * @returns Valore sanitizzato oppure `undefined` se assente o vuoto
  */
-export function extractExerciseIdFromHash(hash: string): string | undefined {
+export function extractHashQueryParam(hash: string, key: string): string | undefined {
   const queryIndex = hash.indexOf('?');
   if (queryIndex < 0) {
     return undefined;
   }
   const params = new URLSearchParams(hash.slice(queryIndex + 1));
-  const rawId = params.get('exercise')?.trim();
-  return rawId && rawId.length > 0 ? rawId : undefined;
+  const rawValue = params.get(key)?.trim();
+  return rawValue && rawValue.length > 0 ? rawValue : undefined;
+}
+
+/**
+ * Estrae l'eventuale parametro `exercise` da un hash URL (es. `#catalog-elite-4k?exercise=cli_03`).
+ * @param hash Hash URL corrente
+ * @returns ID esercizio sanitizzato oppure `undefined`
+ */
+export function extractExerciseIdFromHash(hash: string): string | undefined {
+  return extractHashQueryParam(hash, 'exercise');
+}
+
+/**
+ * Estrae l'eventuale parametro `workoutId` da un hash URL del player.
+ * @param hash Hash URL corrente
+ * @returns ID sessione sanitizzato oppure `undefined`
+ */
+export function extractWorkoutIdFromHash(hash: string): string | undefined {
+  return extractHashQueryParam(hash, 'workoutId');
 }
 
 /**
@@ -152,13 +197,111 @@ export function extractExerciseIdFromHash(hash: string): string | undefined {
  * @returns Titolo sessione sanitizzato oppure `undefined`
  */
 export function extractWorkoutTitleFromHash(hash: string): string | undefined {
-  const queryIndex = hash.indexOf('?');
-  if (queryIndex < 0) {
+  return extractHashQueryParam(hash, 'title');
+}
+
+/**
+ * Estrae l'eventuale parametro `from` da un hash URL per risalire al modulo di origine.
+ * @param hash Hash URL corrente
+ * @returns Valore di origine normalizzato in minuscolo oppure `undefined`
+ */
+export function extractReturnOriginFromHash(hash: string): string | undefined {
+  const raw = extractHashQueryParam(hash, 'from');
+  return raw ? raw.toLowerCase() : undefined;
+}
+
+/**
+ * Estrae l'eventuale parametro `paper` da un hash URL del modulo Fonti scientifiche.
+ * @param hash Hash URL corrente
+ * @returns Identificativo paper sanitizzato oppure `undefined`
+ */
+export function extractPaperParamFromHash(hash: string): string | undefined {
+  return extractHashQueryParam(hash, 'paper');
+}
+
+/**
+ * Estrae e valida l'eventuale parametro `date` (`YYYY-MM-DD`) da un hash URL del Calendario.
+ * @param hash Hash URL corrente
+ * @returns Data ISO `YYYY-MM-DD` valida oppure `undefined`
+ */
+export function extractDateParamFromHash(hash: string): string | undefined {
+  const raw = extractHashQueryParam(hash, 'date');
+  return raw && ISO_DATE_PARAM_REGEX.test(raw) ? raw : undefined;
+}
+
+/**
+ * Risolve il modulo applicativo di ritorno a partire dal parametro query `from`.
+ * @param origin Valore del parametro `from` (es. `calendar`, `cockpit`, `programming`, `catalog`)
+ * @returns `AppModuleId` corrispondente oppure `undefined`
+ */
+export function resolveReturnModuleFromOrigin(origin: string | undefined): AppModuleId | undefined {
+  if (!origin) {
     return undefined;
   }
-  const params = new URLSearchParams(hash.slice(queryIndex + 1));
-  const rawTitle = params.get('title')?.trim();
-  return rawTitle && rawTitle.length > 0 ? rawTitle : undefined;
+  return RETURN_ORIGIN_MODULE_MAP[origin.trim().toLowerCase()];
+}
+
+/**
+ * Restituisce l'etichetta contestuale del pulsante Indietro del Workout Player.
+ * @param returnModule Modulo di origine derivato da `from`
+ * @returns Etichetta in italiano per il pulsante di uscita
+ */
+export function resolvePlayerBackLabel(returnModule: AppModuleId | undefined): string {
+  switch (returnModule) {
+    case CALENDAR_MODULE_ID:
+      return 'Torna al Calendario';
+    case 'cockpit':
+      return 'Torna alla Dashboard';
+    case PROGRAMMING_MODULE_ID:
+      return 'Torna a Programmazione';
+    case 'analysis':
+      return 'Torna a Data Analisi';
+    case CATALOG_MODULE_ID:
+    default:
+      return DEFAULT_PLAYER_BACK_LABEL;
+  }
+}
+
+/**
+ * Costruisce un hash URL con query string pulita tramite `URLSearchParams`, ignorando valori vuoti.
+ * @param baseHash Hash base del modulo (es. `#workout-player` o `calendario`)
+ * @param params Dizionario chiave-valore dei parametri query opzionali
+ * @returns Hash completo normalizzato con prefisso `#`
+ */
+export function buildHashUrl(
+  baseHash: string,
+  params?: Readonly<Record<string, string | undefined | null>>
+): string {
+  const normalizedBase = baseHash.trim().startsWith('#') ? baseHash.trim() : `#${baseHash.trim()}`;
+  if (!params) {
+    return normalizedBase;
+  }
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    const trimmed = typeof value === 'string' ? value.trim() : '';
+    if (trimmed.length > 0) {
+      search.set(key, trimmed);
+    }
+  }
+  const queryString = search.toString();
+  return queryString.length > 0 ? `${normalizedBase}?${queryString}` : normalizedBase;
+}
+
+/**
+ * Costruisce in modo deterministico il deep-link hash per il Workout Player.
+ * @param params Parametri opzionali `workoutId`, `title` e modulo di origine `from`
+ * @returns Hash URL `#workout-player` completo di query string
+ */
+export function buildWorkoutPlayerHash(params: {
+  readonly workoutId?: string | null;
+  readonly title?: string | null;
+  readonly from?: string | null;
+}): string {
+  return buildHashUrl(WORKOUT_PLAYER_HASH, {
+    workoutId: params.workoutId,
+    title: params.title,
+    from: params.from
+  });
 }
 
 /**
@@ -340,7 +483,11 @@ export function parseHashRouteFlags(hash: string): HashRouteFlags {
       isAnamnesticProgrammingDirect: false,
       isTeamMicrocycleDirect: false,
       selectedCatalogExerciseId: undefined,
-      selectedWorkoutTitle: undefined
+      selectedWorkoutId: undefined,
+      selectedWorkoutTitle: undefined,
+      returnModule: undefined,
+      selectedPaperId: undefined,
+      selectedDateIso: undefined
     };
   }
   return {
@@ -354,7 +501,11 @@ export function parseHashRouteFlags(hash: string): HashRouteFlags {
     isAnamnesticProgrammingDirect: isAnamnesticProgrammingHash(hash),
     isTeamMicrocycleDirect: isTeamMicrocycleHash(hash),
     selectedCatalogExerciseId: extractExerciseIdFromHash(hash),
-    selectedWorkoutTitle: extractWorkoutTitleFromHash(hash)
+    selectedWorkoutId: extractWorkoutIdFromHash(hash),
+    selectedWorkoutTitle: extractWorkoutTitleFromHash(hash),
+    returnModule: resolveReturnModuleFromOrigin(extractReturnOriginFromHash(hash)),
+    selectedPaperId: extractPaperParamFromHash(hash),
+    selectedDateIso: extractDateParamFromHash(hash)
   };
 }
 

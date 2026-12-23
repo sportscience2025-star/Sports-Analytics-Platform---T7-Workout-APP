@@ -22,6 +22,63 @@ import {
 import { MicrocycleDaySlot } from './home-mock-data';
 
 export const MICROCYCLE_CARD_RADIUS_PX = 16;
+const CALENDAR_ROUTE_HASH = '#calendario';
+const WORKOUT_PLAYER_COCKPIT_HASH = '#workout-player?from=cockpit';
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTH_DAY_PATTERN = /^(\d{2})-(\d{2})$/;
+const DAY_SHORT_MONTH_PATTERN = /^(\d{1,2})\s+([a-zA-Z]{3})/;
+const ITALIAN_MONTH_MAP: Readonly<Record<string, string>> = Object.freeze({
+  gen: '01',
+  feb: '02',
+  mar: '03',
+  apr: '04',
+  mag: '05',
+  giu: '06',
+  lug: '07',
+  ago: '08',
+  set: '09',
+  ott: '10',
+  nov: '11',
+  dic: '12'
+});
+
+/**
+ * Converte l'etichetta data di uno slot microciclo in stringa ISO `YYYY-MM-DD`.
+ *
+ * @param dateLabel - Etichetta data grezza (es. `2026-11-28`, `11-28` o `28 Nov`)
+ * @returns Data normalizzata `YYYY-MM-DD` oppure `null` se non interpretabile
+ */
+function resolveSlotDateIso(dateLabel: string): string | null {
+  const trimmed = dateLabel.trim();
+  if (ISO_DATE_PATTERN.test(trimmed)) {
+    return trimmed;
+  }
+  const currentYear = new Date().getFullYear();
+  const monthDayMatch = MONTH_DAY_PATTERN.exec(trimmed);
+  if (monthDayMatch) {
+    return `${currentYear}-${monthDayMatch[1]}-${monthDayMatch[2]}`;
+  }
+  const shortMonthMatch = DAY_SHORT_MONTH_PATTERN.exec(trimmed);
+  if (shortMonthMatch) {
+    const monthNumber = ITALIAN_MONTH_MAP[shortMonthMatch[2].toLowerCase()];
+    if (monthNumber) {
+      const dayPadded = shortMonthMatch[1].padStart(2, '0');
+      return `${currentYear}-${monthNumber}-${dayPadded}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Naviga verso un hash URL del browser in modo sicuro anche in SSR.
+ *
+ * @param targetHash - Hash di destinazione (es. `#calendario?date=2026-11-28`)
+ */
+function navigateToHash(targetHash: string): void {
+  if (typeof window !== 'undefined') {
+    window.location.hash = targetHash;
+  }
+}
 
 export interface MicrocycleCalendarWidgetProps {
   /** Giorni del microciclo stagionale corrente (MD-4..MD). */
@@ -42,10 +99,10 @@ export const MicrocycleCalendarWidget: React.FC<MicrocycleCalendarWidgetProps> =
   onOpenProgramming,
   onOpenCalendar
 }) => {
-  const [focusedBtn, setFocusedBtn] = useState<'prog' | 'cal' | null>(null);
+  const [focusedBtn, setFocusedBtn] = useState<string | null>(null);
 
   const handleFocus = useCallback(
-    (btn: 'prog' | 'cal', event: React.FocusEvent<HTMLButtonElement>): void => {
+    (btn: string, event: React.FocusEvent<HTMLButtonElement>): void => {
       if (isKeyboardFocusTarget(event.currentTarget)) {
         setFocusedBtn(btn);
       }
@@ -55,6 +112,26 @@ export const MicrocycleCalendarWidget: React.FC<MicrocycleCalendarWidgetProps> =
 
   const handleBlur = useCallback((): void => {
     setFocusedBtn(null);
+  }, []);
+
+  /**
+   * Apre la vista Calendario Stagionale posizionandosi sulla data dello slot cliccato.
+   *
+   * @param slot - Slot giornaliero del microciclo selezionato
+   */
+  const handleSlotClick = useCallback((slot: MicrocycleDaySlot): void => {
+    const isoDate = resolveSlotDateIso(slot.dateLabel);
+    const targetHash = isoDate
+      ? `${CALENDAR_ROUTE_HASH}?date=${encodeURIComponent(isoDate)}`
+      : CALENDAR_ROUTE_HASH;
+    navigateToHash(targetHash);
+  }, []);
+
+  /**
+   * Apre il Workout Player partendo dalla seduta odierna evidenziata nel microciclo.
+   */
+  const handleOpenTodayWorkout = useCallback((): void => {
+    navigateToHash(WORKOUT_PLAYER_COCKPIT_HASH);
   }, []);
 
   return (
@@ -157,41 +234,93 @@ export const MicrocycleCalendarWidget: React.FC<MicrocycleCalendarWidgetProps> =
               : slot.isMatchOrTest
               ? 'rgba(245, 158, 11, 0.5)'
               : SURFACE_BORDER_SUBTLE;
+            const slotFocusKey = `slot-${slot.id}`;
+            const todayCtaFocusKey = `today-cta-${slot.id}`;
+            const safeDayTag = sanitizeDisplayText(slot.dayTag, 'MD');
+            const safeDateText = `${sanitizeDisplayText(slot.dayLabel, '')} ${sanitizeDisplayText(slot.dateLabel, '')}`.trim();
 
             return (
               <div
                 key={slot.id}
                 style={{
-                  padding: '0.75rem',
                   borderRadius: '12px',
                   backgroundColor: slot.isToday ? 'rgba(56, 189, 248, 0.12)' : SURFACE_SUBTLE_BG,
                   border: `1px solid ${borderColor}`,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.3rem'
+                  overflow: 'hidden'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.76rem', fontWeight: 800, color: slot.isMatchOrTest ? WARNING_TEXT_SAFE : ACCENT_CYAN, fontVariantNumeric: 'tabular-nums' }}>
-                    {sanitizeDisplayText(slot.dayTag, 'MD')}
-                  </span>
-                  <span style={{ fontSize: '0.7rem', color: TEXT_SECONDARY_CONTRAST }}>
-                    {sanitizeDisplayText(slot.dayLabel, '')} {sanitizeDisplayText(slot.dateLabel, '')}
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSlotClick(slot)}
+                  onFocus={(e) => handleFocus(slotFocusKey, e)}
+                  onBlur={handleBlur}
+                  aria-label={`Apri calendario per ${safeDayTag}${safeDateText ? ` ${safeDateText}` : ''}: ${slot.sessionType}`}
+                  style={{
+                    width: '100%',
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    padding: '0.75rem',
+                    border: 'none',
+                    borderRadius: slot.isToday ? '11px 11px 0 0' : '11px',
+                    backgroundColor: 'transparent',
+                    textAlign: 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.3rem',
+                    cursor: 'pointer',
+                    flex: 1,
+                    ...getCommonFocusStyle(focusedBtn === slotFocusKey)
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', width: '100%' }}>
+                    <span style={{ fontSize: '0.76rem', fontWeight: 800, color: slot.isMatchOrTest ? WARNING_TEXT_SAFE : ACCENT_CYAN, fontVariantNumeric: 'tabular-nums' }}>
+                      {safeDayTag}
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: TEXT_SECONDARY_CONTRAST }}>
+                      {safeDateText}
+                    </span>
+                  </div>
 
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-                  {slot.sessionType}
-                </div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
+                    {slot.sessionType}
+                  </div>
 
-                <div style={{ fontSize: '0.74rem', color: TEXT_SECONDARY_CONTRAST, lineHeight: 1.35 }}>
-                  {sanitizeDisplayText(slot.eventNote, 'Seduta ordinaria')}
-                </div>
+                  <div style={{ fontSize: '0.74rem', color: TEXT_SECONDARY_CONTRAST, lineHeight: 1.35 }}>
+                    {sanitizeDisplayText(slot.eventNote, 'Seduta ordinaria')}
+                  </div>
+
+                  {slot.isToday && (
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: ACCENT_CYAN }}>
+                      Oggi
+                    </span>
+                  )}
+                </button>
 
                 {slot.isToday && (
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: ACCENT_CYAN }}>
-                    Oggi
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleOpenTodayWorkout}
+                    onFocus={(e) => handleFocus(todayCtaFocusKey, e)}
+                    onBlur={handleBlur}
+                    style={{
+                      width: '100%',
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.45rem 0.75rem',
+                      border: 'none',
+                      borderTop: '1px solid rgba(56, 189, 248, 0.35)',
+                      borderRadius: '0 0 11px 11px',
+                      backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                      color: ACCENT_CYAN,
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                      ...getCommonFocusStyle(focusedBtn === todayCtaFocusKey)
+                    }}
+                  >
+                    Avvia seduta di oggi
+                  </button>
                 )}
               </div>
             );

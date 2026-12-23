@@ -8,10 +8,12 @@
  * Conforme a Regola 01 (strict TS, zero any, zero emoji) e Regola 02 (costanti MAIUSCOLE, JSDoc).
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import type { UserRole } from '../../types/tier';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { TIER_LEVEL_ELITE, type UserRole } from '../../types/tier';
 import { useTier } from '../../hooks/useTier';
+import { useOptionalAthleteContext } from '../../context/AthleteContext';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import {
   canAccessMedicalRecord,
   type AthletePublicRosterSummary,
@@ -24,6 +26,8 @@ import {
   ERROR_BORDER_COLOR,
   ERROR_SURFACE_BG,
   ERROR_TEXT_SAFE,
+  INFO_BORDER_COLOR,
+  INFO_SURFACE_BG,
   MIN_TOUCH_TARGET_PX,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
@@ -32,6 +36,7 @@ import {
   TEXT_PRIMARY_CONTRAST,
   TEXT_SECONDARY_CONTRAST,
   extractSafeErrorMessage,
+  getCommonFocusStyle,
 } from '../../components/common/ui-state-utils';
 import { RtpStatusTrafficLight } from './RtpStatusTrafficLight';
 import { InjuryRegisterTable } from './InjuryRegisterTable';
@@ -42,6 +47,20 @@ export const EMR_DRAWER_Z_INDEX = 1310;
 export const EMR_DRAWER_BACKDROP_BG = 'rgba(5, 7, 10, 0.85)';
 export const EMR_GDPR_DENIED_MESSAGE =
   'Accesso Cartella Clinica EMR bloccato (GDPR Art. 9 / Art. 348 c.p.): i referti diagnostici, le lesioni e le terapie sono riservati esclusivamente a Medici (FNOMCEO), Fisioterapisti (FNOFI) e Nutrizionisti/Dietisti abilitati.';
+
+interface DrawerQuickJumpTarget {
+  readonly id: 'programming' | 'analysis' | 'calendar' | 'readiness';
+  readonly label: string;
+  readonly hash: string;
+  readonly tier3Only?: boolean;
+}
+
+const DRAWER_QUICK_JUMP_TARGETS: readonly DrawerQuickJumpTarget[] = Object.freeze([
+  { id: 'programming', label: 'Programmazione', hash: '#programmazione' },
+  { id: 'analysis', label: 'Analisi', hash: '#analisi' },
+  { id: 'calendar', label: 'Calendario', hash: '#calendario' },
+  { id: 'readiness', label: 'Readiness', hash: '#readiness', tier3Only: true },
+]);
 
 export interface AthleteMedicalRecordDrawerProps {
   readonly isOpen: boolean;
@@ -66,10 +85,52 @@ const AthleteMedicalRecordDrawerInner: React.FC<
   AthleteMedicalRecordDrawerProps & { readonly access: ResolvedEmrAccess }
 > = ({ isOpen, athleteSummary, client, access, onClose }) => {
   const isDialogActive = Boolean(isOpen && athleteSummary);
+  const athleteContext = useOptionalAthleteContext();
   const { dialogRef, titleId, descriptionId } = useModalDialog({
     isOpen: isDialogActive,
     onClose,
   });
+  const [focusedJumpId, setFocusedJumpId] = useState<string | null>(null);
+
+  const canShowQuickJumps = access.role !== 'athlete' && access.role !== 'researcher';
+  const quickJumpTargets = useMemo(
+    () =>
+      DRAWER_QUICK_JUMP_TARGETS.filter(
+        (target) => !target.tier3Only || access.tier === TIER_LEVEL_ELITE
+      ),
+    [access.tier]
+  );
+
+  /**
+   * Sincronizza il contesto atleta, chiude il drawer e naviga al modulo richiesto.
+   *
+   * @param targetHash - Hash URL del modulo di destinazione
+   */
+  const handleQuickJump = useCallback(
+    (targetHash: string): void => {
+      if (athleteSummary && athleteContext) {
+        athleteContext.selectAthleteAndMode(athleteSummary.athleteId);
+      }
+      onClose();
+      if (typeof window !== 'undefined') {
+        window.location.hash = targetHash;
+      }
+    },
+    [athleteContext, athleteSummary, onClose]
+  );
+
+  const handleJumpFocus = useCallback(
+    (controlId: string, event: React.FocusEvent<HTMLButtonElement>): void => {
+      if (isKeyboardFocusTarget(event.currentTarget)) {
+        setFocusedJumpId(controlId);
+      }
+    },
+    []
+  );
+
+  const handleJumpBlur = useCallback((): void => {
+    setFocusedJumpId(null);
+  }, []);
 
   useEffect(() => {
     if (!isDialogActive || typeof window === 'undefined') {
@@ -226,6 +287,44 @@ const AthleteMedicalRecordDrawerInner: React.FC<
             Chiudi EMR
           </button>
         </header>
+
+        {canShowQuickJumps && (
+          <nav
+            aria-label="Collegamenti rapidi per l'atleta"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '0.45rem',
+            }}
+          >
+            {quickJumpTargets.map((target) => {
+              const focusKey = `emr-jump-${target.id}`;
+              return (
+                <button
+                  key={target.id}
+                  type="button"
+                  onClick={() => handleQuickJump(target.hash)}
+                  onFocus={(e) => handleJumpFocus(focusKey, e)}
+                  onBlur={handleJumpBlur}
+                  style={{
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    padding: '0.35rem 0.85rem',
+                    borderRadius: '999px',
+                    border: `1px solid ${INFO_BORDER_COLOR}`,
+                    backgroundColor: INFO_SURFACE_BG,
+                    color: ACCENT_CYAN,
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    ...getCommonFocusStyle(focusedJumpId === focusKey),
+                  }}
+                >
+                  {target.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         <RtpStatusTrafficLight status={athleteSummary.availabilityStatus} />
 

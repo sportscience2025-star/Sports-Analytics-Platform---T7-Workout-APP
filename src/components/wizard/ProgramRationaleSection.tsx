@@ -12,6 +12,7 @@
 import React from 'react';
 import type { ScientificRationale } from '../../types/program';
 import { cleanCitationList } from '../../logic/citation-cleaner';
+import { scientificSources } from '../../data/sources';
 
 interface ProgramRationaleSectionProps {
   rationale: ScientificRationale;
@@ -24,12 +25,72 @@ interface ProgramRationaleSectionProps {
   clinicalNotes?: string[];
 }
 
+const SOURCES_DEEP_LINK_PREFIX = '#fonti?paper=';
+const OPEN_IN_SOURCES_LABEL = 'Apri in Fonti';
+const MIN_TOUCH_TARGET_PX = 44;
+const MIN_SURNAME_MATCH_LENGTH = 3;
+const YEAR_PATTERN = /\b(19|20)\d{2}\b/;
+
+const LOCAL_SOURCE_ID_SET: ReadonlySet<string> = new Set(
+  scientificSources.map((source) => source.id)
+);
+
 const CARD_BOX_STYLE: React.CSSProperties = {
   background: '#1e293b',
   padding: '0.85rem',
   borderRadius: '0.375rem',
   border: '1px solid #334155'
 };
+
+const OPEN_IN_SOURCES_BUTTON_STYLE: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '0.35rem',
+  minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+  padding: '0.4rem 0.75rem',
+  borderRadius: '0.375rem',
+  border: '1px solid rgba(99, 102, 241, 0.45)',
+  background: 'rgba(99, 102, 241, 0.14)',
+  color: '#c7d2fe',
+  fontSize: '0.75rem',
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+
+/**
+ * Naviga al modulo Fonti aprendo direttamente il dettaglio della pubblicazione richiesta.
+ * @param sourceId Identificativo della fonte scientifica nell'archivio locale
+ */
+function navigateToSourceInLibrary(sourceId: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  window.location.hash = `${SOURCES_DEEP_LINK_PREFIX}${encodeURIComponent(sourceId)}`;
+}
+
+/**
+ * Individua in modo deterministico un eventuale studio dell'archivio locale corrispondente
+ * a una citazione bibliografica testuale (stesso anno e cognome primo autore univoco).
+ * @param citation Testo della citazione bibliografica ripulita
+ * @returns ID della fonte locale se univocamente abbinata, altrimenti `null`
+ */
+function resolveLocalSourceIdForCitation(citation: string): string | null {
+  const yearMatch = citation.match(YEAR_PATTERN);
+  if (!yearMatch) {
+    return null;
+  }
+  const citationYear = Number(yearMatch[0]);
+  const citationLower = citation.toLowerCase();
+  const candidates = scientificSources.filter((source) => {
+    if (source.year !== citationYear) {
+      return false;
+    }
+    const primarySurname = source.authors.split(',')[0]?.trim().toLowerCase() ?? '';
+    return primarySurname.length >= MIN_SURNAME_MATCH_LENGTH && citationLower.includes(primarySurname);
+  });
+  return candidates.length === 1 ? candidates[0].id : null;
+}
 
 /**
  * Componente per il rendering della sezione teorica e scientifica evidence-based in calce.
@@ -203,31 +264,49 @@ export const ProgramRationaleSection: React.FC<ProgramRationaleSectionProps> = (
                   </p>
                 </div>
 
-                {ev.url && (
-                  <a
-                    href={ev.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      minHeight: '44px',
-                      fontSize: '0.75rem',
-                      color: '#38bdf8',
-                      textDecoration: 'none',
-                      fontWeight: 600,
-                      marginTop: '0.25rem'
-                    }}
-                  >
-                    <span>Leggi evidenza su PubMed</span>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                      <polyline points="15 3 21 3 21 9" />
-                      <line x1="10" y1="14" x2="21" y2="3" />
-                    </svg>
-                  </a>
-                )}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.6rem',
+                    marginTop: '0.25rem'
+                  }}
+                >
+                  {ev.url && (
+                    <a
+                      href={ev.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        fontSize: '0.75rem',
+                        color: '#38bdf8',
+                        textDecoration: 'none',
+                        fontWeight: 600
+                      }}
+                    >
+                      <span>Leggi evidenza su PubMed</span>
+                      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </a>
+                  )}
+                  {LOCAL_SOURCE_ID_SET.has(ev.id) && (
+                    <button
+                      type="button"
+                      onClick={() => navigateToSourceInLibrary(ev.id)}
+                      style={OPEN_IN_SOURCES_BUTTON_STYLE}
+                    >
+                      {OPEN_IN_SOURCES_LABEL}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -264,11 +343,33 @@ export const ProgramRationaleSection: React.FC<ProgramRationaleSectionProps> = (
             Riferimenti Scientifici e Bibliografia:
           </span>
           <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.75rem', color: '#64748b', lineHeight: 1.5 }}>
-            {cleanedCitations.map((c, idx) => (
-              <li key={idx} style={{ marginBottom: '0.2rem' }}>
-                {c}
-              </li>
-            ))}
+            {cleanedCitations.map((c, idx) => {
+              const matchedSourceId = resolveLocalSourceIdForCitation(c);
+              return (
+                <li
+                  key={idx}
+                  style={{
+                    marginBottom: '0.35rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.5rem'
+                  }}
+                >
+                  <span style={{ flex: '1 1 220px' }}>{c}</span>
+                  {matchedSourceId && (
+                    <button
+                      type="button"
+                      onClick={() => navigateToSourceInLibrary(matchedSourceId)}
+                      style={OPEN_IN_SOURCES_BUTTON_STYLE}
+                    >
+                      {OPEN_IN_SOURCES_LABEL}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

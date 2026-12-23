@@ -23,10 +23,11 @@ import {
   AuthBoundApiProvider, BUNKER_BLOCKED_ROLES, CALENDAR_MODULE_ID, CATALOG_MODULE_ID, CONSUMER_ONBOARDING_HASH,
   DASHBOARD_LEGACY_HASH, INBOX_MODULE_ID, INBOX_REQUIRED_TIER, NUTRITION_MODULE_ID, PROGRAMMING_MODULE_ID,
   RAG_MODULE_ID, RAG_REQUIRED_TIER, READINESS_MODULE_ID, ROSTER_MODULE_ID, ROSTER_REQUIRED_TIER,
-  SECONDARY_UPGRADE_TARGETS, SUSPENSE_SKELETON_ROWS, WORKOUT_PLAYER_HASH,
-  getCurrentWindowHash, getInitialCandidateModule, getOnboardingFlagPatch, getUpgradeTargetForModule,
-  isAnamnesticProgrammingHash, isConsumerOnboardingHash, isEliteCollabCatalogHash, isEliteVideoCatalogHash,
-  isEnterpriseOnboardingHash, isProOnboardingHash, isProVideoCatalogHash, isTeamMicrocycleHash,
+  SECONDARY_UPGRADE_TARGETS, SUSPENSE_SKELETON_ROWS,
+  buildWorkoutPlayerHash, getCurrentWindowHash, getInitialCandidateModule, getOnboardingFlagPatch,
+  getUpgradeTargetForModule, isAnamnesticProgrammingHash, isConsumerOnboardingHash,
+  isEliteCollabCatalogHash, isEliteVideoCatalogHash, isEnterpriseOnboardingHash,
+  isProOnboardingHash, isProVideoCatalogHash, isTeamMicrocycleHash,
   parseHashRouteFlags, pushBrowserHash, readInitialHashRouteFlags, resolveTargetModuleFromHash,
   stripHashQuery, syncBrowserHash, type HashRouteFlags
 } from './routing';
@@ -40,7 +41,10 @@ export {
 
 type ExtendedProgrammingViewProps = React.ComponentProps<
   typeof import('./features/programming/ProgrammingView').ProgrammingView
-> & { readonly initialTitleOverride?: string };
+> & {
+  readonly initialTitleOverride?: string;
+  readonly returnModule?: AppModuleId;
+};
 
 const LazyControlRoomView = lazy(() => import('./features/home/ControlRoomView').then((m) => ({ default: m.ControlRoomView })));
 const LazyCatalogView = lazy(() => import('./features/catalog/CatalogView').then((m) => ({ default: m.CatalogView })));
@@ -66,7 +70,11 @@ const CLEARED_DIRECT_VIEW_FLAGS: Partial<HashRouteFlags> = Object.freeze({
   isEliteCollabCatalogOpen: false,
   isWorkoutPlayerDirect: false,
   isAnamnesticProgrammingDirect: false,
-  isTeamMicrocycleDirect: false
+  isTeamMicrocycleDirect: false,
+  selectedWorkoutId: undefined,
+  returnModule: undefined,
+  selectedPaperId: undefined,
+  selectedDateIso: undefined
 });
 
 const CLEARED_CATALOG_VIDEO_FLAGS: Partial<HashRouteFlags> = Object.freeze({
@@ -131,7 +139,9 @@ const T7WorkspaceShell: React.FC = () => {
     return !isModuleAllowed(candidate) ? getUpgradeTargetForModule(candidate) : null;
   });
   const [routeFlags, setRouteFlags] = useState<HashRouteFlags>(readInitialHashRouteFlags);
-  const [pendingWorkoutId, setPendingWorkoutId] = useState<string | null>(null);
+  const [pendingWorkoutId, setPendingWorkoutId] = useState<string | null>(
+    () => readInitialHashRouteFlags().selectedWorkoutId ?? null
+  );
 
   // Evita che l'evento hashchange accodato subito dopo replaceState richiuda TierUpgradeModal.
   const suppressSameModuleModalCloseRef = useRef<boolean>(false);
@@ -206,29 +216,88 @@ const T7WorkspaceShell: React.FC = () => {
    */
   const handleStartSession = useCallback(
     (workoutId: string): void => {
+      const cleanWorkoutId = workoutId.trim();
       setLockedDeepLinkModule(null);
-      setPendingWorkoutId(workoutId || null);
+      setPendingWorkoutId(cleanWorkoutId || null);
       updateRouteFlags({
         ...CLEARED_PROGRAMMING_SUBMODE_FLAGS,
         isWorkoutPlayerDirect: true,
-        selectedWorkoutTitle: undefined
+        selectedWorkoutId: cleanWorkoutId || undefined,
+        selectedWorkoutTitle: undefined,
+        returnModule: 'cockpit'
       });
       setActiveModule(PROGRAMMING_MODULE_ID);
-      pushBrowserHash(WORKOUT_PLAYER_HASH);
+      pushBrowserHash(
+        buildWorkoutPlayerHash({
+          workoutId: cleanWorkoutId || undefined,
+          from: 'cockpit'
+        })
+      );
     },
     [updateRouteFlags]
   );
 
-  /** Ripristina la navigazione standard del modulo Programmazione all'uscita dal Workout Player o deep-link diretto. */
+  /**
+   * Naviga verso un modulo di origine oppure ripristina Programmazione all'uscita dal Workout Player.
+   */
   const handleExitDirectPlayer = useCallback((): void => {
+    const origin = routeFlags.returnModule;
     updateRouteFlags({
       ...CLEARED_PROGRAMMING_SUBMODE_FLAGS,
       isWorkoutPlayerDirect: false,
-      selectedWorkoutTitle: undefined
+      selectedWorkoutId: undefined,
+      selectedWorkoutTitle: undefined,
+      returnModule: undefined
     });
     setPendingWorkoutId(null);
+    if (origin && origin !== PROGRAMMING_MODULE_ID && isModuleAllowed(origin)) {
+      setActiveModule(origin);
+      syncBrowserHash(origin, true);
+      return;
+    }
     syncBrowserHash(PROGRAMMING_MODULE_ID, true);
-  }, [updateRouteFlags]);
+  }, [isModuleAllowed, routeFlags.returnModule, updateRouteFlags]);
+
+  /**
+   * Avvia il Workout Player da una vista secondaria (es. Calendario) preservando `from`, `workoutId` e `title` nella cronologia.
+   * @param params Parametri della sessione da aprire nel Player
+   */
+  const handleLaunchWorkoutFromModule = useCallback(
+    (params: {
+      readonly workoutId?: string;
+      readonly title?: string;
+      readonly from: 'calendar' | 'cockpit' | 'programming' | 'catalog';
+    }): void => {
+      const cleanWorkoutId = params.workoutId?.trim() || undefined;
+      const cleanTitle = params.title?.trim() || undefined;
+      const originModule: AppModuleId =
+        params.from === 'calendar'
+          ? CALENDAR_MODULE_ID
+          : params.from === 'catalog'
+            ? CATALOG_MODULE_ID
+            : params.from === 'programming'
+              ? PROGRAMMING_MODULE_ID
+              : 'cockpit';
+      setLockedDeepLinkModule(null);
+      setPendingWorkoutId(cleanWorkoutId ?? null);
+      updateRouteFlags({
+        ...CLEARED_PROGRAMMING_SUBMODE_FLAGS,
+        isWorkoutPlayerDirect: true,
+        selectedWorkoutId: cleanWorkoutId,
+        selectedWorkoutTitle: cleanTitle,
+        returnModule: originModule
+      });
+      setActiveModule(PROGRAMMING_MODULE_ID);
+      pushBrowserHash(
+        buildWorkoutPlayerHash({
+          workoutId: cleanWorkoutId,
+          title: cleanTitle,
+          from: params.from
+        })
+      );
+    },
+    [updateRouteFlags]
+  );
 
   /** Apre la modale di upgrade per il modulo AI Studio & RAG su richiesta del FeatureGate interno. */
   const handleOpenRagUpgradeModal = useCallback((): void => {
@@ -322,7 +391,9 @@ const T7WorkspaceShell: React.FC = () => {
         updateRouteFlags(onboardingPatch);
         return;
       }
-      setRouteFlags(parseHashRouteFlags(currentHash));
+      const parsedFlags = parseHashRouteFlags(currentHash);
+      setRouteFlags(parsedFlags);
+      setPendingWorkoutId(parsedFlags.isWorkoutPlayerDirect ? (parsedFlags.selectedWorkoutId ?? null) : null);
       const resolved = resolveTargetModuleFromHash(currentHash);
       if (!isModuleAllowed(resolved)) {
         suppressSameModuleModalCloseRef.current = true;
@@ -442,8 +513,9 @@ const T7WorkspaceShell: React.FC = () => {
             ) : (
               <LazyProgrammingView
                 initialMode={routeFlags.isWorkoutPlayerDirect ? 'player' : undefined}
-                initialWorkoutId={pendingWorkoutId}
+                initialWorkoutId={pendingWorkoutId ?? routeFlags.selectedWorkoutId ?? null}
                 initialTitleOverride={routeFlags.isWorkoutPlayerDirect ? routeFlags.selectedWorkoutTitle : undefined}
+                returnModule={routeFlags.isWorkoutPlayerDirect ? routeFlags.returnModule : undefined}
                 onExitDirectPlayer={handleExitDirectPlayer}
               />
             ))}
@@ -453,7 +525,15 @@ const T7WorkspaceShell: React.FC = () => {
           {effectiveModule === 'favorites' && <LazyFavoritesView />}
           {effectiveModule === ROSTER_MODULE_ID && renderGated(ROSTER_MODULE_ID, ROSTER_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.roster), <LazyRosterListView />)}
           {effectiveModule === INBOX_MODULE_ID && renderGated(INBOX_MODULE_ID, INBOX_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.inbox), <LazyPrivateStaffChatView />)}
-          {effectiveModule === CALENDAR_MODULE_ID && <LazySeasonCalendarView />}
+          {effectiveModule === CALENDAR_MODULE_ID && (
+            <LazySeasonCalendarView
+              initialDateIso={routeFlags.selectedDateIso}
+              onLaunchWorkout={(workoutId, title) =>
+                handleLaunchWorkoutFromModule({ workoutId, title, from: 'calendar' })
+              }
+              onNavigateModule={handleSelectModule}
+            />
+          )}
           {effectiveModule === READINESS_MODULE_ID && renderGated(READINESS_MODULE_ID, RAG_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.readiness), <LazyReadinessDashboardView />)}
           {effectiveModule === NUTRITION_MODULE_ID && <NutritionWorkspacePlaceholder canPrescribeDiet={canPrescribeDiet} onReturnToDashboard={returnToDashboard} />}
         </Suspense>

@@ -15,7 +15,10 @@ import { useFavorites } from '../../hooks/useFavorites';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { getAllExercises } from '../../data/exercises';
 import { ExerciseCard } from '../catalog/ExerciseCard';
-import { ExerciseBiomechanicsModal } from '../catalog/ExerciseBiomechanicsModal';
+import {
+  ExerciseBiomechanicsModal,
+  assessExerciseRtpCaution,
+} from '../catalog/ExerciseBiomechanicsModal';
 import { MultiParamFilterBar } from '../catalog/MultiParamFilterBar';
 import { matchExerciseMuscle } from '../../hooks/useExerciseCatalog';
 import { ViewStateContainer } from '../../components/common/ViewStateContainer';
@@ -23,12 +26,17 @@ import type { Exercise } from '../../types/exercise';
 
 const SINGULAR_SAVED_LABEL = 'esercizio salvato';
 const PLURAL_SAVED_LABEL = 'esercizi salvati';
+const CATALOG_HASH = '#catalogo';
+const PROGRAMMING_HASH = '#programmazione';
+const EXPLORE_CATALOG_LABEL = 'Esplora Catalogo';
+const GO_TO_PROGRAMMING_LABEL = 'Vai a Programmazione';
+const MIN_TOUCH_TARGET_PX = 44;
 
 /**
  * View del modulo Preferiti con isolamento per atleta attivo e gestione dei 4 stati UI.
  */
 export const FavoritesView: React.FC = () => {
-  const { athleteFullName } = useAthleteContext();
+  const { selectedAthlete, athleteFullName } = useAthleteContext();
   const {
     isFavorite,
     toggleFavorite,
@@ -99,6 +107,35 @@ export const FavoritesView: React.FC = () => {
     setSelectedQuality('Tutte');
   }, []);
 
+  /** Naviga rapidamente al Catalogo esercizi dall'Empty State dei preferiti. */
+  const handleExploreCatalog = useCallback((): void => {
+    if (typeof window !== 'undefined') {
+      window.location.hash = CATALOG_HASH;
+    }
+  }, []);
+
+  /** Naviga rapidamente al modulo Programmazione per inserire i preferiti in scheda. */
+  const handleGoToProgramming = useCallback((): void => {
+    if (typeof window !== 'undefined') {
+      window.location.hash = PROGRAMMING_HASH;
+    }
+  }, []);
+
+  const cautionsByExerciseId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof assessExerciseRtpCaution>>();
+    for (const ex of allFavExercises) {
+      const result = assessExerciseRtpCaution(ex, selectedAthlete);
+      if (result.flagged) {
+        map.set(ex.id, result);
+      }
+    }
+    return map;
+  }, [allFavExercises, selectedAthlete]);
+
+  const modalCaution = modalExercise
+    ? cautionsByExerciseId.get(modalExercise.id)
+    : undefined;
+
   const countUnitLabel = favoritesCount === 1 ? SINGULAR_SAVED_LABEL : PLURAL_SAVED_LABEL;
   const viewState = !isHydrated && favoritesCount === 0
     ? 'loading'
@@ -165,6 +202,23 @@ export const FavoritesView: React.FC = () => {
                 Atleta: {athleteFullName}
               </span>
             )}
+            {cautionsByExerciseId.size > 0 && (
+              <span
+                role="status"
+                title="Numero di esercizi preferiti con cautela clinica RTP attiva per l'atleta selezionato."
+                style={{
+                  fontSize: '0.75rem',
+                  color: '#F0B429',
+                  background: 'rgba(240, 180, 41, 0.12)',
+                  border: '1px solid rgba(240, 180, 41, 0.38)',
+                  padding: '0.2rem 0.6rem',
+                  borderRadius: '999px',
+                  fontWeight: 700,
+                }}
+              >
+                Attenzione RTP: {cautionsByExerciseId.size}
+              </span>
+            )}
           </div>
           <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
             Esercizi Preferiti
@@ -173,6 +227,41 @@ export const FavoritesView: React.FC = () => {
             Libreria personalizzata per {athleteFullName || 'l\'atleta attivo'} per la consultazione rapida e la composizione schede.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleGoToProgramming}
+          style={{
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            padding: '0.5rem 1rem',
+            borderRadius: '0.5rem',
+            border: '1px solid rgba(94, 106, 210, 0.65)',
+            background: '#5E6AD2',
+            color: '#F3F5F7',
+            fontSize: '0.85rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+          }}
+        >
+          <span>{GO_TO_PROGRAMMING_LABEL}</span>
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
+          </svg>
+        </button>
       </section>
 
       {/* Toolbar Ricerca & Filtri (visibile quando ci sono preferiti) */}
@@ -208,6 +297,8 @@ export const FavoritesView: React.FC = () => {
                 title: 'Nessun esercizio salvato',
                 description:
                   'Non hai ancora salvato alcun esercizio nei preferiti di questo atleta. Clicca sull\'icona del cuore nel catalogo per aggiungerli qui.',
+                actionLabel: EXPLORE_CATALOG_LABEL,
+                onAction: handleExploreCatalog,
               }
             : {
                 title: 'Nessun preferito corrispondente',
@@ -226,6 +317,7 @@ export const FavoritesView: React.FC = () => {
               isFavorite={isFavorite(exercise.id)}
               onToggleFavorite={toggleFavorite}
               onOpenDetailModal={setModalExercise}
+              caution={cautionsByExerciseId.get(exercise.id)}
             />
           ))}
         </section>
@@ -238,6 +330,7 @@ export const FavoritesView: React.FC = () => {
         onClose={() => setModalExercise(null)}
         isFavorite={modalExercise ? isFavorite(modalExercise.id) : false}
         onToggleFavorite={toggleFavorite}
+        caution={modalCaution}
       />
     </div>
   );
