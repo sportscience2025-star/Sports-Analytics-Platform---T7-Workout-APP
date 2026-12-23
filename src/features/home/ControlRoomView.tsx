@@ -27,9 +27,6 @@ import { athleteScopedStorage } from '../../services/storage/athlete-scoped-stor
 import {
   ACCENT_CYAN,
   MIN_TOUCH_TARGET_PX,
-  SUCCESS_BORDER_COLOR,
-  SUCCESS_SURFACE_BG,
-  SUCCESS_TEXT_SAFE,
   SURFACE_BORDER_SUBTLE,
   SURFACE_CARD_BG,
   TEXT_PRIMARY_CONTRAST,
@@ -175,7 +172,6 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
   const [storedCards, setStoredCards] = useState<readonly CertifiedT7Card[]>([]);
   const [storedCalendarEvents, setStoredCalendarEvents] = useState<readonly SeasonCalendarEvent[]>([]);
   const [completedSessions, setCompletedSessions] = useState<readonly CompletedWorkoutSession[]>([]);
-  const [shareStatusMessage, setShareStatusMessage] = useState<string | null>(null);
   const isResearcherRole = role === ROLE_RESEARCHER_RESTRICTED;
 
   useEffect(() => {
@@ -348,7 +344,6 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
     ) {
       void navigator.clipboard.writeText(shareText).catch(() => {});
     }
-    setShareStatusMessage(`Card "${summary.workoutTitle}" pronta e copiata per la condivisione.`);
   }, []);
 
   const effectiveOnShareCard = onShareCard ?? handleDefaultShareCard;
@@ -536,23 +531,6 @@ export const ControlRoomView: React.FC<ControlRoomViewProps> = ({
                 onOpenCalendar={() => onNavigateModule?.('calendar')}
                 onOpenProgramming={() => onNavigateModule?.('programming')}
               />
-
-              {shareStatusMessage && (
-                <div
-                  role="status"
-                  style={{
-                    padding: '0.65rem 0.85rem',
-                    borderRadius: '10px',
-                    backgroundColor: SUCCESS_SURFACE_BG,
-                    border: `1px solid ${SUCCESS_BORDER_COLOR}`,
-                    color: SUCCESS_TEXT_SAFE,
-                    fontSize: '0.82rem',
-                    fontWeight: 600
-                  }}
-                >
-                  {shareStatusMessage}
-                </div>
-              )}
 
               {/* Storico Card Certificate T7 */}
               <CertifiedT7CardsHistory

@@ -252,20 +252,38 @@ export function LiveCameraCorrectionView(): React.ReactElement {
     }
     const updateSize = (): void => {
       const rect = node.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setViewportSize({
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        });
+      const nextWidth = Math.round(rect.width);
+      const nextHeight = Math.round(rect.height);
+      if (nextWidth > 0 && nextHeight > 0) {
+        setViewportSize((prev) =>
+          prev.width === nextWidth && prev.height === nextHeight
+            ? prev
+            : { width: nextWidth, height: nextHeight }
+        );
       }
     };
     updateSize();
     if (typeof ResizeObserver === 'undefined') {
       return;
     }
-    const observer = new ResizeObserver(updateSize);
+    let rafId: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateSize();
+      });
+    });
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {

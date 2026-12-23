@@ -134,7 +134,12 @@ export function resolveAthleteName(
   const cleanRaw = rawName.trim();
   const safeFallback = fallbackName.trim() || DEFAULT_ATHLETE_LABEL;
 
-  if (cleanRaw && !isRawTechnicalId(cleanRaw)) {
+  const isStrictRawIdentifier =
+    UUID_PREFIX_PATTERN.test(cleanRaw) ||
+    NUMERIC_ONLY_PATTERN.test(cleanRaw) ||
+    HEX_LONG_PATTERN.test(cleanRaw);
+
+  if (cleanRaw && !isStrictRawIdentifier) {
     // Se è un ID codificato con separatori (es. encoder_mario_rossi_01), estrai la parte nominativa
     if (isEncodedId(cleanRaw)) {
       const extracted = extractNameFromId(cleanRaw);
@@ -142,6 +147,7 @@ export function resolveAthleteName(
         return extracted;
       }
     } else if (
+      !isRawTechnicalId(cleanRaw) &&
       cleanRaw.toLowerCase() !== 'unknown' &&
       cleanRaw.toLowerCase() !== 'sconosciuto'
     ) {

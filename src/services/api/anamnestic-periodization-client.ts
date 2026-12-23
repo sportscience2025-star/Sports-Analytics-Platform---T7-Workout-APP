@@ -109,7 +109,7 @@ const DUP_FOCUS_ROTATION: readonly string[] = Object.freeze([
 
 const FALLBACK_CITATION_SOURCE_IDS: readonly string[] = Object.freeze([
   'sci_vbt_gonzalez_2017',
-  'sci_hypertrophy_schoenfeld_2010',
+  'sci_physiol_schoenfeld_2016',
   'sci_sprint_morin_2011',
   'sci_indiv_tourny_2019',
 ]);

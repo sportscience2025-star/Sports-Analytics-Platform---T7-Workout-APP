@@ -81,9 +81,13 @@ export function emitCalendarUpdatedEvent(
 }
 
 const DEFAULT_ANCHOR_DATE_ISO = '2026-12-08';
+const ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MINUTES_PER_HOUR = 60;
 const DAYS_IN_WEEK = 7;
+const MONDAY_INDEX_OFFSET = 6;
+const ISO_YEAR_PAD_LENGTH = 4;
+const ISO_PART_PAD_LENGTH = 2;
 
 export type CalendarViewMode = 'month' | 'week' | 'day';
 export type CalendarTimezone = (typeof SUPPORTED_CALENDAR_TIMEZONES)[number];
@@ -130,6 +134,13 @@ export interface UseSeasonScheduleOptions {
   readonly initialEvents?: readonly SeasonCalendarEvent[];
 }
 
+/** Cella giorno per la griglia mensile del calendario stagionale. */
+export interface MonthGridDay {
+  readonly dateIso: string;
+  readonly dayNumber: number;
+  readonly isCurrentMonth: boolean;
+}
+
 export interface UseSeasonScheduleReturn {
   readonly viewMode: CalendarViewMode;
   readonly anchorDateIso: string;
@@ -141,6 +152,7 @@ export interface UseSeasonScheduleReturn {
   readonly setViewMode: (mode: CalendarViewMode) => void;
   readonly setAnchorDateIso: (dateIso: string) => void;
   readonly shiftAnchorDays: (deltaDays: number) => void;
+  readonly shiftAnchorMonths: (deltaMonths: number) => void;
   readonly setTimezone: (tz: CalendarTimezone) => void;
   readonly scheduleEvent: (input: ScheduleEventInput) => Promise<SeasonCalendarEvent | null>;
   readonly rescheduleEvent: (
@@ -167,15 +179,134 @@ export function parseTimeToMinutes(hhmm: string): number | null {
 }
 
 /**
- * Aggiunge N giorni a una data `YYYY-MM-DD` in UTC senza drift di fuso orario.
+ * Formatta un oggetto Date locale come stringa `YYYY-MM-DD` senza conversione UTC.
+ * @param date - Data locale da serializzare
+ * @returns Stringa data `YYYY-MM-DD` nel fuso locale
  */
-export function addDaysToIsoDate(dateIso: string, deltaDays: number): string {
-  const parsed = new Date(`${dateIso}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) {
+export function formatLocalIsoDate(date: Date): string {
+  if (Number.isNaN(date.getTime())) {
     return DEFAULT_ANCHOR_DATE_ISO;
   }
-  parsed.setUTCDate(parsed.getUTCDate() + deltaDays);
-  return parsed.toISOString().slice(0, 10);
+  const year = String(date.getFullYear()).padStart(ISO_YEAR_PAD_LENGTH, '0');
+  const month = String(date.getMonth() + 1).padStart(ISO_PART_PAD_LENGTH, '0');
+  const day = String(date.getDate()).padStart(ISO_PART_PAD_LENGTH, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Analizza una stringa `YYYY-MM-DD` come data locale a mezzanotte evitando slittamenti UTC.
+ * @param dateIso - Data in formato `YYYY-MM-DD`
+ * @returns Oggetto `Date` locale valido oppure `null` se la data non è valida
+ */
+export function parseLocalIsoDate(dateIso: string): Date | null {
+  const match = ISO_DATE_REGEX.exec(dateIso.trim());
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+/**
+ * Formatta un timestamp locale ISO 8601 con offset del fuso locale (senza suffisso UTC `'Z'`).
+ * @param dateIso - Data `YYYY-MM-DD`
+ * @param startTime - Orario `HH:MM`
+ * @returns Stringa ISO locale con offset esplicito (es. `2026-12-08T10:00:00+01:00`)
+ */
+function formatLocalIsoDateTime(dateIso: string, startTime: string): string {
+  const parsedDate = parseLocalIsoDate(dateIso);
+  const parsedMinutes = parseTimeToMinutes(startTime);
+  if (!parsedDate || parsedMinutes === null) {
+    return `${dateIso}T${startTime}:00`;
+  }
+  const hours = Math.floor(parsedMinutes / MINUTES_PER_HOUR);
+  const mins = parsedMinutes % MINUTES_PER_HOUR;
+  parsedDate.setHours(hours, mins, 0, 0);
+  const offsetMin = -parsedDate.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const absOffset = Math.abs(offsetMin);
+  const offH = String(Math.floor(absOffset / MINUTES_PER_HOUR)).padStart(ISO_PART_PAD_LENGTH, '0');
+  const offM = String(absOffset % MINUTES_PER_HOUR).padStart(ISO_PART_PAD_LENGTH, '0');
+  return `${formatLocalIsoDate(parsedDate)}T${String(hours).padStart(ISO_PART_PAD_LENGTH, '0')}:${String(mins).padStart(ISO_PART_PAD_LENGTH, '0')}:00${sign}${offH}:${offM}`;
+}
+
+/**
+ * Aggiunge N giorni a una data `YYYY-MM-DD` in calendario locale senza drift UTC.
+ * @param dateIso - Data di partenza `YYYY-MM-DD`
+ * @param deltaDays - Numero di giorni da aggiungere o sottrarre
+ * @returns Nuova data in formato locale `YYYY-MM-DD`
+ */
+export function addDaysToIsoDate(dateIso: string, deltaDays: number): string {
+  const parsed = parseLocalIsoDate(dateIso);
+  if (!parsed) {
+    return DEFAULT_ANCHOR_DATE_ISO;
+  }
+  parsed.setDate(parsed.getDate() + deltaDays);
+  return formatLocalIsoDate(parsed);
+}
+
+/**
+ * Sposta una data `YYYY-MM-DD` di N mesi di calendario con clamping sicuro a fine mese.
+ * @param dateIso - Data di partenza `YYYY-MM-DD`
+ * @param deltaMonths - Numero di mesi da aggiungere o sottrarre
+ * @returns Nuova data in formato locale `YYYY-MM-DD`
+ */
+export function addMonthsToIsoDate(dateIso: string, deltaMonths: number): string {
+  const parsed = parseLocalIsoDate(dateIso);
+  if (!parsed) {
+    return DEFAULT_ANCHOR_DATE_ISO;
+  }
+  const targetDay = parsed.getDate();
+  const firstOfTargetMonth = new Date(parsed.getFullYear(), parsed.getMonth() + deltaMonths, 1);
+  const daysInTargetMonth = new Date(
+    firstOfTargetMonth.getFullYear(),
+    firstOfTargetMonth.getMonth() + 1,
+    0
+  ).getDate();
+  firstOfTargetMonth.setDate(Math.min(targetDay, daysInTargetMonth));
+  return formatLocalIsoDate(firstOfTargetMonth);
+}
+
+/**
+ * Costruisce la matrice di celle giorno (settimane da lunedì a domenica) per il mese della data ancora.
+ * @param anchorDateIso - Data di riferimento `YYYY-MM-DD` del mese da visualizzare
+ * @returns Array ordinato di celle `MonthGridDay` (multiplo di 7)
+ */
+export function buildMonthGridDays(anchorDateIso: string): readonly MonthGridDay[] {
+  const anchor = parseLocalIsoDate(anchorDateIso) ?? parseLocalIsoDate(DEFAULT_ANCHOR_DATE_ISO);
+  if (!anchor) {
+    return [];
+  }
+  const year = anchor.getFullYear();
+  const month = anchor.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  // Converte getDay() (Dom=0..Sab=6) in indice lunedì-primo (Lun=0..Dom=6)
+  const leadingPadding = (firstDay.getDay() + MONDAY_INDEX_OFFSET) % DAYS_IN_WEEK;
+  const totalVisible = leadingPadding + daysInMonth;
+  const trailingPadding = (DAYS_IN_WEEK - (totalVisible % DAYS_IN_WEEK)) % DAYS_IN_WEEK;
+  const totalCells = totalVisible + trailingPadding;
+
+  const cells: MonthGridDay[] = [];
+  for (let i = 0; i < totalCells; i += 1) {
+    const cellDate = new Date(year, month, 1 + i - leadingPadding);
+    cells.push({
+      dateIso: formatLocalIsoDate(cellDate),
+      dayNumber: cellDate.getDate(),
+      isCurrentMonth: cellDate.getFullYear() === year && cellDate.getMonth() === month,
+    });
+  }
+  return cells;
 }
 
 /**
@@ -380,7 +511,7 @@ export function toWorkoutSessionRecord(
   clubId?: string
 ): WorkoutSessionRecord {
   const nowIso = new Date().toISOString();
-  const startedAt = `${event.dateIso}T${event.startTime}:00Z`;
+  const startedAt = formatLocalIsoDateTime(event.dateIso, event.startTime);
   return {
     sessionId: event.syncedSessionId ?? `sess_${event.id}`,
     athleteId: event.athleteId || athleteId || 'default',
@@ -498,6 +629,10 @@ export function useSeasonSchedule(
     setAnchorDateIso((prev) => addDaysToIsoDate(prev, deltaDays));
   }, []);
 
+  const shiftAnchorMonths = useCallback((deltaMonths: number): void => {
+    setAnchorDateIso((prev) => addMonthsToIsoDate(prev, deltaMonths));
+  }, []);
+
   const persistAndSyncEvent = useCallback(
     async (
       nextEvents: readonly SeasonCalendarEvent[],
@@ -540,7 +675,7 @@ export function useSeasonSchedule(
         );
         if (collision) {
           setErrorMessage(
-            `Collisione oraria rilevata il ${collision.dateIso} alle ${collision.startTime} (slot 1:1 gia occupato).`
+            `Collisione oraria rilevata il ${collision.dateIso} alle ${collision.startTime} (slot 1:1 già occupato).`
           );
           return null;
         }
@@ -638,9 +773,12 @@ export function useSeasonSchedule(
 
   const deleteEvent = useCallback(
     async (eventId: string): Promise<void> => {
+      const targetEvent = events.find((ev) => ev.id === eventId);
       const nextEvents = events.filter((ev) => ev.id !== eventId);
       setEvents(nextEvents);
       await athleteScopedStorage.setScopedValue(scopeKey, CALENDAR_STORAGE_KEY, nextEvents);
+      const orphanSessionId = targetEvent?.syncedSessionId ?? `sess_${eventId}`;
+      await indexedDBService.delete(STORE_WORKOUT_SESSIONS, orphanSessionId);
       emitCalendarUpdatedEvent(scopeKey, nextEvents);
     },
     [events, scopeKey]
@@ -661,6 +799,7 @@ export function useSeasonSchedule(
     setViewMode,
     setAnchorDateIso,
     shiftAnchorDays,
+    shiftAnchorMonths,
     setTimezone,
     scheduleEvent,
     rescheduleEvent,

@@ -10,7 +10,7 @@
  * Conforme a Regola 01 (strict TS, zero any, zero emoji) e Regola 02 (costanti MAIUSCOLE, JSDoc).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SILO2_CLUB_BUNKER,
   type DataSiloPartition,
@@ -25,6 +25,7 @@ import {
   createCommunicationsClient,
   detectIosNonStandalonePollingFallback,
   ENDPOINT_PRIVATE_CHAT_SEND,
+  IN_APP_POLLING_INTERVAL_MS,
   type ApprovalRequest,
   type ApprovalSignatureSlot,
   type ChatChannel,
@@ -35,6 +36,26 @@ import {
 import { extractSafeErrorMessage } from '../../components/common/ui-state-utils';
 
 export const DEFAULT_BUNKER_CLUB_ID = 'club_bunker_default';
+const ATHLETE_DIRECT_ONLY_ERROR_MESSAGE =
+  'Il ruolo Atleta è autorizzato esclusivamente ai canali diretti 1:1.';
+
+/**
+ * Costruisce la mappa iniziale dei messaggi per ciascun canale visibile nel piano e silo correnti.
+ *
+ * @param client - Client comunicazioni attivo
+ * @param channels - Canali disponibili nel contesto corrente
+ * @returns Mappa immutabile channelId -> messaggi iniziali
+ */
+function buildInitialMessagesByChannel(
+  client: CommunicationsClient,
+  channels: readonly ChatChannel[]
+): Readonly<Record<string, readonly PrivateChatMessage[]>> {
+  const initial: Record<string, readonly PrivateChatMessage[]> = {};
+  for (const ch of channels) {
+    initial[ch.id] = client.getSeededMessages(ch.id);
+  }
+  return initial;
+}
 
 export interface UseCommunicationsOptions {
   readonly tier: TierLevel;
@@ -89,10 +110,14 @@ export function useCommunications(
     client.getSeededApprovals(options.siloPartition)
   );
 
-  const channels = useMemo(
-    () => client.getAvailableChannels(options.tier, options.siloPartition),
-    [client, options.siloPartition, options.tier]
-  );
+  const channels = useMemo(() => {
+    const available = client.getAvailableChannels(options.tier, options.siloPartition);
+    // Il ruolo Atleta può partecipare solo ai canali diretti 1:1, mai ai gruppi riservati allo staff
+    if (options.role === 'athlete') {
+      return available.filter((ch) => ch.type === 'direct_1to1');
+    }
+    return available;
+  }, [client, options.role, options.siloPartition, options.tier]);
 
   const [selectedChannelId, setSelectedChannelId] = useState<string>(
     () => channels[0]?.id ?? ''
@@ -100,23 +125,32 @@ export function useCommunications(
 
   const [messagesByChannel, setMessagesByChannel] = useState<
     Readonly<Record<string, readonly PrivateChatMessage[]>>
-  >(() => {
-    const initial: Record<string, readonly PrivateChatMessage[]> = {};
-    for (const ch of channels) {
-      initial[ch.id] = client.getSeededMessages(ch.id);
-    }
-    return initial;
-  });
+  >(() => buildInitialMessagesByChannel(client, channels));
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const scopeKeyRef = useRef<string>(`${options.siloPartition}:${options.tier}`);
 
   const isIosPollingFallback = useMemo(
     () => detectIosNonStandalonePollingFallback(),
     []
   );
 
-  // Riallinea il canale selezionato se il downgrade di Tier rimuove i canali di gruppo staff
+  // Azzera e ricarica notifiche, approvazioni e messaggi al cambio di partizione o piano (prevenzione leak cross-silo)
+  useEffect(() => {
+    const nextScopeKey = `${options.siloPartition}:${options.tier}`;
+    if (scopeKeyRef.current === nextScopeKey) {
+      return;
+    }
+    scopeKeyRef.current = nextScopeKey;
+    setNotifications(client.getSeededNotifications(options.siloPartition));
+    setApprovals(client.getSeededApprovals(options.siloPartition));
+    setMessagesByChannel(buildInitialMessagesByChannel(client, channels));
+    setSelectedChannelId(channels[0]?.id ?? '');
+    setErrorMessage(null);
+  }, [channels, client, options.siloPartition, options.tier]);
+
+  // Riallinea il canale selezionato se il downgrade di Tier o cambio ruolo rimuove i canali di gruppo staff
   useEffect(() => {
     const stillValid = channels.some((ch) => ch.id === selectedChannelId);
     if (!stillValid) {
@@ -128,6 +162,39 @@ export function useCommunications(
     () => channels.find((ch) => ch.id === selectedChannelId) ?? channels[0] ?? null,
     [channels, selectedChannelId]
   );
+
+  // Polling periodico in-app con pulizia su unmount per aggiornamento fallback della chat attiva
+  useEffect(() => {
+    if (!activeChannel || options.isOffline === true) {
+      return undefined;
+    }
+    const channelId = activeChannel.id;
+    const intervalId = globalThis.setInterval(() => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return;
+      }
+      const freshMessages = client.getSeededMessages(channelId);
+      if (freshMessages.length === 0) {
+        return;
+      }
+      setMessagesByChannel((prev) => {
+        const existing = prev[channelId] ?? [];
+        const existingIds = new Set(existing.map((msg) => msg.id));
+        const incoming = freshMessages.filter((msg) => !existingIds.has(msg.id));
+        if (incoming.length === 0) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [channelId]: [...existing, ...incoming],
+        };
+      });
+    }, IN_APP_POLLING_INTERVAL_MS);
+
+    return () => {
+      globalThis.clearInterval(intervalId);
+    };
+  }, [activeChannel, client, options.isOffline]);
 
   const activeMessages = useMemo(
     () => (activeChannel ? messagesByChannel[activeChannel.id] ?? [] : []),
@@ -201,6 +268,10 @@ export function useCommunications(
     async (body: string): Promise<PrivateChatMessage | null> => {
       if (!activeChannel) {
         setErrorMessage('Nessun canale privato disponibile per il piano attivo.');
+        return null;
+      }
+      if (options.role === 'athlete' && activeChannel.type === 'staff_group') {
+        setErrorMessage(ATHLETE_DIRECT_ONLY_ERROR_MESSAGE);
         return null;
       }
       const cleanBody = body.trim();

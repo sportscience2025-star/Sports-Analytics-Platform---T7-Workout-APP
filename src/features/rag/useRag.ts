@@ -15,15 +15,183 @@ import { useTier } from '../../hooks/useTier';
 import { useEngineApi } from '../../services/api/useEngineApi';
 import { athleteScopedStorage } from '../../services/storage/athlete-scoped-storage';
 import { scientificSources } from '../../data/sources';
-import type { RagDocument } from '../../types/rag';
+import type { RagDocument, ScientificSource } from '../../types/rag';
 
 const SCOPED_RAG_DOCS_KEY = 't7_rag_documents';
 const EXCERPT_MAX_CHARS = 220;
+const EXCERPT_CONTEXT_BEFORE_CHARS = 40;
 const ABSTRACT_OVERVIEW_CHARS = 190;
 const MAX_CORRELATED_SOURCES = 4;
+const MAX_EXTRACTED_POINTS = 4;
+const MIN_QUERY_TOKEN_LENGTH = 3;
+const FALLBACK_MIN_TOKEN_LENGTH = 2;
+const MIN_SENTENCE_CHARS = 24;
 const CHARS_PER_TOKEN = 4.0;
 const CHARS_PER_CHUNK = 1000;
 const TOP_K_CHUNKS = 5;
+
+const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
+  'con', 'per', 'tra', 'fra', 'nel', 'nella', 'nello', 'nei', 'negli', 'nelle',
+  'del', 'della', 'dello', 'dei', 'degli', 'delle', 'dal', 'dalla', 'dallo',
+  'sul', 'sulla', 'sullo', 'che', 'chi', 'cui', 'non', 'piu', 'più', 'come',
+  'una', 'uno', 'gli', 'the', 'and', 'for', 'with', 'from', 'that', 'this',
+]);
+
+const PRACTICAL_SENTENCE_KEYWORDS: readonly string[] = Object.freeze([
+  'allenamento',
+  'programmazione',
+  'protocollo',
+  'carico',
+  'volume',
+  'intensit',
+  'eserciz',
+  'recupero',
+  'riabilitaz',
+  'deve',
+  'consente',
+  'raccomand',
+  'prescriz',
+  'training',
+  'protocol',
+  'load',
+  'practical',
+]);
+
+/**
+ * Tokenizza una query utente in termini significativi deduplicati, escludendo stopwords comuni.
+ *
+ * @param query - Testo grezzo inserito dall'utente
+ * @returns Elenco di token normalizzati in minuscolo
+ */
+function tokenizeQueryTerms(query: string): readonly string[] {
+  const rawTokens = query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0);
+
+  const filtered = Array.from(
+    new Set(
+      rawTokens.filter(
+        (token) => token.length >= MIN_QUERY_TOKEN_LENGTH && !QUERY_STOPWORDS.has(token)
+      )
+    )
+  );
+  if (filtered.length > 0) {
+    return filtered;
+  }
+  return Array.from(new Set(rawTokens.filter((token) => token.length >= FALLBACK_MIN_TOKEN_LENGTH)));
+}
+
+/**
+ * Calcola il rapporto onesto di sovrapposizione lessicale tra i token della query e un testo.
+ *
+ * @param queryTokens - Token estratti dalla query
+ * @param haystack - Testo completo in cui cercare
+ * @returns Rapporto normalizzato in [0, 1] (0 se nessun termine presente)
+ */
+function computeTermOverlapRatio(queryTokens: readonly string[], haystack: string): number {
+  if (queryTokens.length === 0 || !haystack.trim()) {
+    return 0;
+  }
+  const haystackLower = haystack.toLowerCase();
+  let matchedCount = 0;
+  for (const token of queryTokens) {
+    if (haystackLower.includes(token)) {
+      matchedCount += 1;
+    }
+  }
+  return matchedCount / queryTokens.length;
+}
+
+/**
+ * Estrae punti reali di meccanismi e indicazioni pratiche dalle fonti scientifiche corrispondenti,
+ * senza mai generare frasi precompilate scollegate dalla query.
+ *
+ * @param matchedSources - Fonti peer-reviewed abbinate alla query
+ * @returns Oggetto con liste reali di meccanismi, applicazioni pratiche e metriche/metadati
+ */
+function deriveStructuredInsightsFromSources(matchedSources: readonly ScientificSource[]): {
+  readonly mechanisms: string[];
+  readonly practicalApplications: string[];
+  readonly parametersAndMetrics: Array<{ label: string; value: string }>;
+} {
+  if (matchedSources.length === 0) {
+    return {
+      mechanisms: [],
+      practicalApplications: [],
+      parametersAndMetrics: [],
+    };
+  }
+
+  const mechanisms: string[] = [];
+  const practicalApplications: string[] = [];
+  const seenNormalized = new Set<string>();
+
+  const pushUnique = (target: string[], candidate: string): void => {
+    const clean = candidate.trim();
+    const key = clean.toLowerCase();
+    if (clean.length >= MIN_SENTENCE_CHARS && !seenNormalized.has(key) && target.length < MAX_EXTRACTED_POINTS) {
+      seenNormalized.add(key);
+      target.push(clean);
+    }
+  };
+
+  for (const source of matchedSources) {
+    if (Array.isArray(source.keyFindings)) {
+      for (const finding of source.keyFindings) {
+        pushUnique(mechanisms, finding);
+      }
+    }
+    if (Array.isArray(source.practicalTakeaways)) {
+      for (const takeaway of source.practicalTakeaways) {
+        pushUnique(practicalApplications, takeaway);
+      }
+    }
+
+    const sentences = source.abstract
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= MIN_SENTENCE_CHARS);
+
+    for (const sentence of sentences) {
+      const lower = sentence.toLowerCase();
+      const isPractical = PRACTICAL_SENTENCE_KEYWORDS.some((kw) => lower.includes(kw));
+      if (isPractical && practicalApplications.length < MAX_EXTRACTED_POINTS) {
+        pushUnique(practicalApplications, sentence);
+      } else if (mechanisms.length < MAX_EXTRACTED_POINTS) {
+        pushUnique(mechanisms, sentence);
+      }
+    }
+  }
+
+  const mainSource = matchedSources[0];
+  const parametersAndMetrics: Array<{ label: string; value: string }> = [
+    { label: 'Area Scientifica', value: mainSource.area },
+    { label: 'Anno Pubblicazione', value: String(mainSource.year) },
+  ];
+  if (mainSource.studyType) {
+    parametersAndMetrics.push({ label: 'Tipo di Studio', value: mainSource.studyType });
+  }
+  if (mainSource.cebmLevel) {
+    parametersAndMetrics.push({ label: 'Evidenza CEBM', value: `Livello ${mainSource.cebmLevel}` });
+  }
+  if (mainSource.trainingCategory) {
+    parametersAndMetrics.push({ label: 'Ambito Applicativo', value: mainSource.trainingCategory });
+  }
+  if (mainSource.muscleTargets && mainSource.muscleTargets.length > 0) {
+    parametersAndMetrics.push({
+      label: 'Distretto Target',
+      value: mainSource.muscleTargets.slice(0, 2).join(', '),
+    });
+  }
+
+  return {
+    mechanisms,
+    practicalApplications,
+    parametersAndMetrics,
+  };
+}
 
 export const SUPPORTED_RAG_EXTENSIONS: readonly string[] = Object.freeze([
   '.xlsx',
@@ -303,16 +471,20 @@ export function useRag(): UseRagReturn {
         });
         const chunkResults = apiResponse.data.results;
 
-        const qLower = q.toLowerCase();
-        const matchingSources = scientificSources
-          .filter((s) => {
-            return (
-              s.title.toLowerCase().includes(qLower) ||
-              s.abstract.toLowerCase().includes(qLower) ||
-              s.area.toLowerCase().includes(qLower)
-            );
+        const queryTokens = tokenizeQueryTerms(q);
+        const scoredSources = scientificSources
+          .map((s) => {
+            const searchable = `${s.title} ${s.abstract} ${s.area} ${s.trainingCategory ?? ''} ${(s.muscleTargets ?? []).join(' ')}`;
+            return {
+              source: s,
+              overlap: computeTermOverlapRatio(queryTokens, searchable),
+            };
           })
+          .filter((entry) => entry.overlap > 0)
+          .sort((a, b) => b.overlap - a.overlap || b.source.year - a.source.year)
           .slice(0, MAX_CORRELATED_SOURCES);
+
+        const matchingSources = scoredSources.map((entry) => entry.source);
 
         const correlatedFromGateway = chunkResults.map((cr) => {
           const rawScore =
@@ -320,7 +492,7 @@ export function useRag(): UseRagReturn {
               ? cr.score
               : typeof cr.similarity === 'number' && Number.isFinite(cr.similarity)
               ? cr.similarity
-              : 0;
+              : computeTermOverlapRatio(queryTokens, cr.chunk.text);
           return {
             sourceName: cr.documentName,
             excerpt: `${cr.chunk.text.slice(0, EXCERPT_MAX_CHARS)}...`,
@@ -331,23 +503,31 @@ export function useRag(): UseRagReturn {
 
         const correlatedFromUserDocs: StructuredRagAnswer['correlatedSources'] = [];
         documents.forEach((doc) => {
-          const matchIdx = doc.rawText.toLowerCase().indexOf(qLower);
-          if (matchIdx >= 0) {
-            const start = Math.max(0, matchIdx - 40);
+          const docOverlap = computeTermOverlapRatio(queryTokens, `${doc.name} ${doc.rawText}`);
+          if (docOverlap > 0) {
+            const rawLower = doc.rawText.toLowerCase();
+            let firstMatchIdx = -1;
+            for (const token of queryTokens) {
+              const idx = rawLower.indexOf(token);
+              if (idx >= 0 && (firstMatchIdx < 0 || idx < firstMatchIdx)) {
+                firstMatchIdx = idx;
+              }
+            }
+            const start = firstMatchIdx >= 0 ? Math.max(0, firstMatchIdx - EXCERPT_CONTEXT_BEFORE_CHARS) : 0;
             const excerpt = doc.rawText.slice(start, start + EXCERPT_MAX_CHARS);
             correlatedFromUserDocs.push({
               sourceName: doc.name,
               excerpt: `${excerpt}...`,
-              similarityScore: 1,
+              similarityScore: docOverlap,
               area: 'Documento Personale',
             });
           }
         });
 
-        const correlatedFromLiterature = matchingSources.map((s) => ({
+        const correlatedFromLiterature = scoredSources.map(({ source: s, overlap }) => ({
           sourceName: `${s.authors.split(',')[0]} et al. (${s.year}) - ${s.journal}`,
           excerpt: `${s.abstract.slice(0, EXCERPT_MAX_CHARS)}...`,
-          similarityScore: 0,
+          similarityScore: overlap,
           area: s.area,
         }));
 
@@ -355,7 +535,7 @@ export function useRag(): UseRagReturn {
           ...correlatedFromGateway,
           ...correlatedFromUserDocs,
           ...correlatedFromLiterature,
-        ];
+        ].sort((a, b) => b.similarityScore - a.similarityScore);
 
         const hasAnyMatch =
           correlatedFromGateway.length > 0 ||
@@ -376,36 +556,11 @@ export function useRag(): UseRagReturn {
 
         const mainSource = matchingSources[0];
         const overview = mainSource
-          ? `In riferimento a "${q}", lo studio di ${mainSource.authors} (${mainSource.year}) su ${mainSource.journal} riporta: "${mainSource.abstract.slice(0, ABSTRACT_OVERVIEW_CHARS)}..."`
-          : `In riferimento a "${q}", sono stati individuati ${correlatedSources.length} estratti pertinenti nell'archivio documentale disponibile.`;
+          ? `In riferimento a "${q}", lo studio di ${mainSource.authors} (${mainSource.year}) su ${mainSource.journal} ("${mainSource.title}") riporta: "${mainSource.abstract.slice(0, ABSTRACT_OVERVIEW_CHARS)}..."`
+          : `In riferimento a "${q}", sono stati individuati ${correlatedSources.length} estratti pertinenti nei documenti caricati.`;
 
-        const mechanisms = mainSource
-          ? [
-              'Reclutamento delle unità motorie ad alta soglia (Principio della Dimensione di Henneman) massimizzato a RIR <= 3 o con sovraccarichi >= 80% 1RM.',
-              'Risposta metabolica e accumulo di metaboliti (lattato, ioni idrogeno) con modulazione dell\'attivazione della via mTORC1.',
-              'Controllo neuromuscolare e preservazione della velocità di contrazione concentrica per minimizzare l\'affaticamento periferico.',
-              'Supercompensazione proteica miofibrillare nelle 24-48 ore post-stimolo con sintesi ottimale a ~1.6-2.2 g/kg/die di proteine.',
-            ]
-          : [];
-
-        const practicalApplications = mainSource
-          ? [
-              'Dosaggio del volume: 10-20 serie allenanti per gruppo muscolare a settimana, ripartite in 2-3 sedute mirate.',
-              'Velocità e RPE: monitorare il calo di velocità intra-serie tra il 10% e il 20% per stimolare la massima potenza senza eccessivo affaticamento.',
-              'Tempi di recupero: pause complete di 2,5 - 3 minuti sugli esercizi multiarticolari pesanti per consentire il ripristino dei fosfageni.',
-              'Periodizzazione ondulata: alternare sedute ad alto carico (Forza) a sedute a carico moderato e volume più elevato (Ipertrofia / Capacità di lavoro).',
-            ]
-          : [];
-
-        const parametersAndMetrics = mainSource
-          ? [
-              { label: 'Intensità Target', value: '70% - 85% 1RM' },
-              { label: 'Soglia Perdita Velocità', value: '15% - 20%' },
-              { label: 'Soglia RPE Consigliata', value: 'RPE 8.0 - 8.5' },
-              { label: 'Finestra di Recupero', value: '150 - 180 sec' },
-              { label: 'Frequenza Settimanale', value: '2 - 3x per distretto' },
-            ]
-          : [];
+        const { mechanisms, practicalApplications, parametersAndMetrics } =
+          deriveStructuredInsightsFromSources(matchingSources);
 
         setStructuredAnswer({
           query: q,

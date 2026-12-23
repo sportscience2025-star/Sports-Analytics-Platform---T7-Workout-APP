@@ -5,7 +5,7 @@
  * Rispetta la Regola 01 (Zero emoji spontanee) e Regola R1 (Zero any).
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import type {
   Exercise,
   ExerciseLevel,
@@ -24,6 +24,23 @@ export interface AddExerciseModalProps {
 const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
 const MODAL_Z_INDEX = 9999;
 const MIN_TOUCH_TARGET_PX = 44;
+const OPTIONAL_DETAILS_PANEL_ID = 'add-exercise-optional-details';
+
+/**
+ * Normalizza un nome esercizio rimuovendo accenti, maiuscole e punteggiatura
+ * per verificare duplicati esatti contro il catalogo certificato (Regola 03).
+ *
+ * @param rawName - Nome dell'esercizio da normalizzare
+ * @returns Stringa normalizzata minuscola con spazi singoli
+ */
+function normalizeExerciseDuplicateKey(rawName: string): string {
+  return rawName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
 
 const MUSCLE_OPTIONS = [
   'Pettorale Maggiore (Capo Sternocostale)',
@@ -89,8 +106,25 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
   const [commonError, setCommonError] = useState<string>('');
   const [errorFix, setErrorFix] = useState<string>('');
   const [baseExerciseId, setBaseExerciseId] = useState<string>('');
+  const [isOptionalDetailsOpen, setIsOptionalDetailsOpen] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const certifiedBaseExercises = getAllExercises();
+  const certifiedBaseExercises = useMemo(() => getAllExercises(), []);
+  const certifiedNameLookup = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ex of certifiedBaseExercises) {
+      const normalizedIt = normalizeExerciseDuplicateKey(ex.name);
+      if (normalizedIt && !map.has(normalizedIt)) {
+        map.set(normalizedIt, ex.name);
+      }
+      if (ex.nameEn) {
+        const normalizedEn = normalizeExerciseDuplicateKey(ex.nameEn);
+        if (normalizedEn && !map.has(normalizedEn)) {
+          map.set(normalizedEn, ex.name);
+        }
+      }
+    }
+    return map;
+  }, [certifiedBaseExercises]);
 
   const { dialogRef, titleId } = useModalDialog({
     isOpen,
@@ -105,8 +139,20 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
    */
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault();
-    if (!name.trim()) {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
       setValidationError('Il nome dell\'esercizio è obbligatorio.');
+      return;
+    }
+
+    const normalizedCandidate = normalizeExerciseDuplicateKey(trimmedName);
+    const duplicateMatch = normalizedCandidate
+      ? certifiedNameLookup.get(normalizedCandidate)
+      : undefined;
+    if (duplicateMatch) {
+      setValidationError(
+        `Esiste già un esercizio certificato con lo stesso nome ("${duplicateMatch}"). Scegli un nome diverso per evitare duplicati nel catalogo.`
+      );
       return;
     }
 
@@ -173,6 +219,7 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
     setCommonError('');
     setErrorFix('');
     setBaseExerciseId('');
+    setIsOptionalDetailsOpen(false);
     setValidationError(null);
     onClose();
   };
@@ -287,7 +334,12 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
               type="text"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (validationError) {
+                  setValidationError(null);
+                }
+              }}
               placeholder="Es. Spinte con Manubri su Panca Inclinata"
               style={{
                 width: '100%',
@@ -482,6 +534,218 @@ export const AddExerciseModal: React.FC<AddExerciseModalProps> = ({
                 boxSizing: 'border-box',
               }}
             />
+          </div>
+
+          {/* Sezione comprimibile per i dettagli tecnici opzionali */}
+          <div
+            style={{
+              border: '1px solid #1e293b',
+              borderRadius: '0.5rem',
+              background: '#080c16',
+              overflow: 'hidden',
+            }}
+          >
+            <button
+              type="button"
+              aria-expanded={isOptionalDetailsOpen}
+              aria-controls={OPTIONAL_DETAILS_PANEL_ID}
+              onClick={() => setIsOptionalDetailsOpen((prev) => !prev)}
+              style={{
+                width: '100%',
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                padding: '0.6rem 0.85rem',
+                background: 'transparent',
+                border: 'none',
+                color: '#cbd5e1',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <span>Dettagli tecnici opzionali</span>
+              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                {isOptionalDetailsOpen ? 'Nascondi' : 'Espandi'}
+              </span>
+            </button>
+
+            {isOptionalDetailsOpen && (
+              <div
+                id={OPTIONAL_DETAILS_PANEL_ID}
+                style={{
+                  padding: '0.85rem',
+                  borderTop: '1px solid #1e293b',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.85rem',
+                }}
+              >
+                <div className="modal-form-grid-2">
+                  <div style={{ minWidth: 0 }}>
+                    <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+                      Nome in inglese
+                    </label>
+                    <input
+                      type="text"
+                      value={nameEn}
+                      onChange={(e) => setNameEn(e.target.value)}
+                      placeholder="Es. Incline Dumbbell Press"
+                      style={{
+                        width: '100%',
+                        minWidth: 0,
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        background: '#0f172a',
+                        border: '1px solid #334155',
+                        borderRadius: '0.375rem',
+                        color: '#f8fafc',
+                        padding: '0.5rem 0.75rem',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ minWidth: 0 }}>
+                    <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+                      Muscoli secondari (separati da virgola)
+                    </label>
+                    <input
+                      type="text"
+                      value={secondaryMusclesStr}
+                      onChange={(e) => setSecondaryMusclesStr(e.target.value)}
+                      placeholder="Es. Deltoide Anteriore, Tricipite Brachiale"
+                      style={{
+                        width: '100%',
+                        minWidth: 0,
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        background: '#0f172a',
+                        border: '1px solid #334155',
+                        borderRadius: '0.375rem',
+                        color: '#f8fafc',
+                        padding: '0.5rem 0.75rem',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+                    Preparazione e assetto (una voce per riga)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={setupStr}
+                    onChange={(e) => setSetupStr(e.target.value)}
+                    placeholder="Es. Posiziona la panca a 30 gradi"
+                    style={{
+                      width: '100%',
+                      minWidth: 0,
+                      background: '#0f172a',
+                      border: '1px solid #334155',
+                      borderRadius: '0.375rem',
+                      color: '#f8fafc',
+                      padding: '0.5rem 0.75rem',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+                    Passaggi di esecuzione (una voce per riga)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={stepsStr}
+                    onChange={(e) => setStepsStr(e.target.value)}
+                    placeholder="Es. Controlla la fase eccentrica fino al petto"
+                    style={{
+                      width: '100%',
+                      minWidth: 0,
+                      background: '#0f172a',
+                      border: '1px solid #334155',
+                      borderRadius: '0.375rem',
+                      color: '#f8fafc',
+                      padding: '0.5rem 0.75rem',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+                    Indicazioni tecniche (una voce per riga)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={cuesStr}
+                    onChange={(e) => setCuesStr(e.target.value)}
+                    placeholder="Es. Mantieni scapole addotte e depresse"
+                    style={{
+                      width: '100%',
+                      minWidth: 0,
+                      background: '#0f172a',
+                      border: '1px solid #334155',
+                      borderRadius: '0.375rem',
+                      color: '#f8fafc',
+                      padding: '0.5rem 0.75rem',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div className="modal-form-grid-2">
+                  <div style={{ minWidth: 0 }}>
+                    <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+                      Errore comune
+                    </label>
+                    <input
+                      type="text"
+                      value={commonError}
+                      onChange={(e) => setCommonError(e.target.value)}
+                      placeholder="Es. Inarcamento eccessivo della zona lombare"
+                      style={{
+                        width: '100%',
+                        minWidth: 0,
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        background: '#0f172a',
+                        border: '1px solid #334155',
+                        borderRadius: '0.375rem',
+                        color: '#f8fafc',
+                        padding: '0.5rem 0.75rem',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ minWidth: 0 }}>
+                    <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
+                      Correzione consigliata
+                    </label>
+                    <input
+                      type="text"
+                      value={errorFix}
+                      onChange={(e) => setErrorFix(e.target.value)}
+                      placeholder="Es. Riduci il carico e attiva la cintura addominale"
+                      style={{
+                        width: '100%',
+                        minWidth: 0,
+                        minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                        background: '#0f172a',
+                        border: '1px solid #334155',
+                        borderRadius: '0.375rem',
+                        color: '#f8fafc',
+                        padding: '0.5rem 0.75rem',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.5rem' }}>

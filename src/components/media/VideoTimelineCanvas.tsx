@@ -551,10 +551,13 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
 
     const updateSize = (): void => {
       const rect = node.getBoundingClientRect();
-      setViewportSize({
-        width: Math.max(0, Math.round(rect.width)),
-        height: Math.max(0, Math.round(rect.height))
-      });
+      const nextWidth = Math.max(0, Math.round(rect.width));
+      const nextHeight = Math.max(0, Math.round(rect.height));
+      setViewportSize((prev) =>
+        prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight }
+      );
     };
 
     updateSize();
@@ -562,9 +565,24 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
       return;
     }
 
-    const observer = new ResizeObserver(updateSize);
+    let rafId: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateSize();
+      });
+    });
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      observer.disconnect();
+    };
   }, []);
 
   // Rendering del canvas overlay (Stickman + Telestrator + Goniometro)

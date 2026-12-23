@@ -55,6 +55,8 @@ const DECIMAL_3_FACTOR = 1000;
 const MIN_ATHLETE_FILENAME_LEN = 3;
 const GENERIC_PARSER_ATHLETE = 'Atleta';
 const UNKNOWN_PARSER_LABEL = 'Sconosciuto';
+const UNSUPPORTED_XLS_FORMAT_MESSAGE =
+  'Formato .xls non supportato: converti il foglio Excel in formato .xlsx (oppure CSV/TSV) e riprova.';
 
 /**
  * Verifica se il file/strumento rilevato e autorizzato per il piano attivo:
@@ -532,7 +534,7 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
   }, []);
 
   /**
-   * Effettua l'ingestione e il parsing unificato di file Excel (.xlsx/.xls) o CSV/TSV/TXT
+   * Effettua l'ingestione e il parsing unificato di file Excel (.xlsx) o CSV/TSV/TXT
    * delegando interamente a `src/parser/` e applicando il gating encoder Tier 2 vs Tier 3.
    *
    * @param file - File caricato dall'utente
@@ -542,10 +544,17 @@ export function useVbtAnalysis(): UseVbtAnalysisReturn {
     async (file: File): Promise<{ success: boolean; message: string; count?: number }> => {
       try {
         const fileNameLower = file.name.toLowerCase();
+        if (fileNameLower.endsWith('.xls')) {
+          return {
+            success: false,
+            message: UNSUPPORTED_XLS_FORMAT_MESSAGE,
+          };
+        }
+
         let parsedResult: MeasurementFileResult;
         let fallbackRawText = '';
 
-        if (fileNameLower.endsWith('.xlsx') || fileNameLower.endsWith('.xls')) {
+        if (fileNameLower.endsWith('.xlsx')) {
           const buffer = await file.arrayBuffer();
           parsedResult = await parseMeasurementBuffer(buffer, file.name);
         } else {

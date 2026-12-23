@@ -50,8 +50,8 @@ export const ExerciseContextMenu: React.FC<ExerciseContextMenuProps> = ({
   // Stato per i campi di modifica
   const [editSets, setEditSets] = useState<number>(exercise.sets || DEFAULT_SETS);
   const [editReps, setEditReps] = useState<string | number>(exercise.reps || DEFAULT_REPS);
-  const [editLoadPct, setEditLoadPct] = useState<number>(exercise.loadPct1RM || DEFAULT_LOAD_PCT_1RM);
-  const [editRest, setEditRest] = useState<number>(exercise.restSec || DEFAULT_REST_SEC);
+  const [editLoadPct, setEditLoadPct] = useState<number>(exercise.loadPct1RM ?? DEFAULT_LOAD_PCT_1RM);
+  const [editRest, setEditRest] = useState<number>(exercise.restSec ?? DEFAULT_REST_SEC);
   const [editRpe, setEditRpe] = useState<number>(exercise.rpe || DEFAULT_RPE);
   const [editTempo, setEditTempo] = useState<string>(exercise.tempo || DEFAULT_TEMPO);
   const [editNotes, setEditNotes] = useState<string>(exercise.notes || '');
@@ -108,8 +108,8 @@ export const ExerciseContextMenu: React.FC<ExerciseContextMenuProps> = ({
   useEffect(() => {
     setEditSets(exercise.sets || DEFAULT_SETS);
     setEditReps(exercise.reps || DEFAULT_REPS);
-    setEditLoadPct(exercise.loadPct1RM || DEFAULT_LOAD_PCT_1RM);
-    setEditRest(exercise.restSec || DEFAULT_REST_SEC);
+    setEditLoadPct(exercise.loadPct1RM ?? DEFAULT_LOAD_PCT_1RM);
+    setEditRest(exercise.restSec ?? DEFAULT_REST_SEC);
     setEditRpe(exercise.rpe || DEFAULT_RPE);
     setEditTempo(exercise.tempo || DEFAULT_TEMPO);
     setEditNotes(exercise.notes || '');

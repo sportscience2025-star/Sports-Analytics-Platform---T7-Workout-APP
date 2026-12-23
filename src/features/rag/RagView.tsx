@@ -257,7 +257,7 @@ export const RagView: React.FC = () => {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xlsx,.xls,.txt,.csv,.md,.json"
+            accept=".xlsx,.txt,.csv,.md,.json"
             style={{ display: 'none' }}
             disabled={isIngesting}
             onChange={async (e) => {

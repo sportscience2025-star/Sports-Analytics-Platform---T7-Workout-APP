@@ -14,7 +14,7 @@
  * - Regola 02: Zero numeri magici.
  */
 
-import React, { useState, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { useProgramming } from '../../features/programming/useProgramming';
 import { useTier } from '../../hooks/useTier';
 import { evaluateClinicalRoleGuard } from '../../services/api/anamnestic-periodization-client';
@@ -151,6 +151,16 @@ export const WorkoutWizardView: React.FC = () => {
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
   const undoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Rilascia il timer del toast di annullamento allo smontaggio del componente
+  useEffect(() => {
+    return () => {
+      if (undoTimeoutRef.current !== null) {
+        clearTimeout(undoTimeoutRef.current);
+        undoTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
   const handleSafeExportExcel = useCallback(
     (targetProgram: WorkoutProgram): void => {
       if (!canExportExcel || isTier1) {
@@ -236,6 +246,7 @@ export const WorkoutWizardView: React.FC = () => {
       });
 
       undoTimeoutRef.current = setTimeout(() => {
+        undoTimeoutRef.current = null;
         setDeletedItem(null);
       }, TOAST_TIMEOUT_MS);
     },
@@ -1126,57 +1137,73 @@ export const WorkoutWizardView: React.FC = () => {
               />
             </div>
 
-            {/* Box Evidenze RAG (Foto 3) */}
-            <div
-              className="rag-evidence-box"
-              style={{
-                background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.4) 0%, rgba(15, 23, 42, 0.8) 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                borderRadius: '0.5rem',
-                padding: '1.25rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <span
-                  style={{
-                    background: 'rgba(16, 185, 129, 0.2)',
-                    border: '1px solid #10b981',
-                    color: '#6ee7b7',
-                    fontSize: '0.75rem',
-                    fontWeight: 800,
-                    padding: '0.25rem 0.65rem',
-                    borderRadius: '0.25rem',
-                    letterSpacing: '0.05em',
-                  }}
-                >
-                  EVIDENZE SCIENTIFICHE | 2026
-                </span>
-                <span
-                  style={{
-                    fontSize: '0.75rem',
-                    color: '#94a3b8',
-                    background: '#0f172a',
-                    padding: '0.2rem 0.5rem',
-                    borderRadius: '0.25rem',
-                    border: '1px solid #1e293b',
-                  }}
-                >
-                  Score di Rilevanza Semantica: <strong>0.9420 (94.2%)</strong>
-                </span>
-              </div>
+            {/* Box Sintesi Evidenze Scientifiche derivata dai dati reali del programma */}
+            {(() => {
+              const matchedEvidenceCount = program.rationale.matchedEvidence?.length ?? 0;
+              const citationsCount = program.rationale.citations.length;
+              const summaryBadgeLabel =
+                matchedEvidenceCount > 0 || citationsCount > 0
+                  ? `${matchedEvidenceCount} ${matchedEvidenceCount === 1 ? 'evidenza correlata' : 'evidenze correlate'} · ${citationsCount} ${citationsCount === 1 ? 'riferimento bibliografico' : 'riferimenti bibliografici'}`
+                  : 'Nessuna evidenza esterna associata';
+              const summaryBody =
+                program.rationale.periodizationArchitecture ||
+                program.rationale.vbtStrategy ||
+                program.rationale.athleteProfile ||
+                periodizationDetail.rationale;
 
-              <div>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 0.25rem 0' }}>
-                  Archivio Metodologico: Linee Guida Biomeccaniche Periodizzazione 2026 &amp; VBT Protocols
-                </h4>
-                <p style={{ fontSize: '0.825rem', color: '#cbd5e1', margin: 0, lineHeight: 1.55 }}>
-                  Estratto metodologico integrato nella periodizzazione: Selezione automatica del modello di carico in base al profilo di rischio clinico, gestione del volume per microciclo con autoregolazione RPE e velocity loss 10-20% per prevenire fatica neuromuscolare periferica.
-                </p>
-              </div>
-            </div>
+              return (
+                <div
+                  className="rag-evidence-box"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.4) 0%, rgba(15, 23, 42, 0.8) 100%)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    borderRadius: '0.5rem',
+                    padding: '1.25rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <span
+                      style={{
+                        background: 'rgba(16, 185, 129, 0.2)',
+                        border: '1px solid #10b981',
+                        color: '#6ee7b7',
+                        fontSize: '0.75rem',
+                        fontWeight: 800,
+                        padding: '0.25rem 0.65rem',
+                        borderRadius: '0.25rem',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      EVIDENZE SCIENTIFICHE INTEGRATE
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        color: '#cbd5e1',
+                        background: '#0f172a',
+                        padding: '0.2rem 0.5rem',
+                        borderRadius: '0.25rem',
+                        border: '1px solid #1e293b',
+                      }}
+                    >
+                      {summaryBadgeLabel}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 0.25rem 0' }}>
+                      Sintesi Metodologica: {periodizationDetail.name}
+                    </h4>
+                    <p style={{ fontSize: '0.825rem', color: '#cbd5e1', margin: 0, lineHeight: 1.55 }}>
+                      {summaryBody}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* 1. Timeline Settimane & Suddivisione Macrociclo (In Cima) */}
             <ProgramTimelineTable phases={program.phases} />

@@ -25,6 +25,7 @@ import {
 } from '../../components/common/ui-state-utils';
 import type { FormattedExercise } from '../../types/program';
 import type { MacrocycleTier2Response } from '../../services/api/contracts';
+import type { CertifiedT7Card, ShareableT7Summary } from '../home/home-mock-data';
 import {
   PrebuiltProgramsCatalog,
   resolvePresetForDailyWorkout,
@@ -172,8 +173,14 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
   const [savedAnamnesticMacrocycle, setSavedAnamnesticMacrocycle] =
     useState<MacrocycleTier2Response | null>(null);
+  const [cardSavedNotice, setCardSavedNotice] = useState<string | null>(null);
   const prevInitialModeRef = useRef<ProgrammingWorkspaceMode | undefined>(initialMode);
   const returnModeAfterPlayerRef = useRef<ProgrammingWorkspaceMode>(isTier1 ? 'catalog' : 'wizard');
+
+  // Azzera la notifica di salvataggio locale quando cambia l'atleta attivo
+  useEffect(() => {
+    setCardSavedNotice(null);
+  }, [selectedAthlete?.id]);
 
   // Sincronizza ingressi diretti esterni e ritorno a initialMode === undefined (es. click "Workout" in Sidebar/BottomNav)
   useEffect(() => {
@@ -237,6 +244,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     setSelectedPreset(preset);
     setPlayerTitleOverride(undefined);
     setIsFreeWorkout(false);
+    setCardSavedNotice(null);
     setMode('player');
     if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
       window.history.replaceState(null, '', '#workout-player');
@@ -250,6 +258,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     setSelectedPreset(null);
     setPlayerTitleOverride(undefined);
     setIsFreeWorkout(true);
+    setCardSavedNotice(null);
     setMode('player');
     if (typeof window !== 'undefined' && window.location.hash !== '#workout-player') {
       window.history.replaceState(null, '', '#workout-player');
@@ -268,6 +277,28 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
     }
     onExitDirectPlayer?.();
   }, [isTier1, onExitDirectPlayer]);
+
+  /**
+   * Aggiorna la conferma di salvataggio locale al completamento di una Card Certificata T7,
+   * senza dichiarare una pubblicazione remota su Together Social finché il servizio non è collegato.
+   *
+   * @param card Card Certificata T7 salvata nello storico locale dell'atleta
+   * @param sharedSummary Riepilogo sanitizzato opzionale preparato per una condivisione futura
+   */
+  const handleCardCompleted = useCallback(
+    (card: CertifiedT7Card, sharedSummary?: ShareableT7Summary): void => {
+      if (sharedSummary) {
+        setCardSavedNotice(
+          `Sessione "${sharedSummary.workoutTitle}" salvata nello storico locale. Il riepilogo privo di dati clinici è pronto per una condivisione esterna.`
+        );
+        return;
+      }
+      setCardSavedNotice(
+        `Sessione "${card.sessionTitle}" salvata nello storico locale privato.`
+      );
+    },
+    []
+  );
 
   const handleLaunchAnamnesticSessionInPlayer = useCallback(
     (sessionTitle: string, exercises: readonly FormattedExercise[]): void => {
@@ -484,6 +515,56 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
         </nav>
       )}
 
+      {cardSavedNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            maxWidth: '1280px',
+            width: '100%',
+            margin: '0 auto',
+            padding: '0 1.25rem',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              padding: '0.75rem 1rem',
+              borderRadius: '12px',
+              backgroundColor: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(16, 185, 129, 0.45)',
+              color: '#a7f3d0',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+            }}
+          >
+            <span>{cardSavedNotice}</span>
+            <button
+              type="button"
+              onClick={() => setCardSavedNotice(null)}
+              style={{
+                minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                padding: '0.35rem 0.85rem',
+                borderRadius: '8px',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                backgroundColor: SURFACE_CARD_BG,
+                color: '#a7f3d0',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Chiudi
+            </button>
+          </div>
+        </div>
+      )}
+
       {mode === 'player' ? (
         <WorkoutPlayerView
           key={`${selectedAthlete?.id ?? 'default'}::${selectedPreset?.id ?? 'free'}::${playerTitleOverride ?? 'default'}`}
@@ -491,6 +572,7 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
           titleOverride={playerTitleOverride}
           isFreeWorkout={isFreeWorkout}
           onExitPlayer={handleExitPlayer}
+          onCardCompleted={handleCardCompleted}
         />
       ) : mode === 'catalog' || isTier1 ? (
         <PrebuiltProgramsCatalog

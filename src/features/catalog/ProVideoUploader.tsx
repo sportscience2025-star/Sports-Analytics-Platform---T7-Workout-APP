@@ -11,7 +11,7 @@
  * Conforme a Regola 01 (zero any, zero emoji), Regola 02 (costanti MAIUSCOLE, JSDoc) e ADR-01/02/04.
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { getAllExercises } from '../../data/exercises/index';
 import type { Exercise, ProCustomVideoMetadata } from '../../types/exercise';
 import { TIER_LEVEL_PRO } from '../../types/tier';
@@ -34,6 +34,10 @@ import { AiCoachRationaleCard } from './AiCoachRationaleCard';
 import { OneToOneShareModal } from './OneToOneShareModal';
 
 export const PRO_STUDIO_DEFAULT_BYTES = 24 * 1024 * 1024;
+const MIN_PRO_VIDEO_HEIGHT_PX = 144;
+const MAX_PRO_VIDEO_INPUT_HEIGHT_PX = 4320;
+const VIDEO_ASPECT_RATIO_WIDTH = 16;
+const VIDEO_ASPECT_RATIO_HEIGHT = 9;
 
 export interface ProVideoUploaderProps {
   readonly initialExerciseId?: string;
@@ -92,14 +96,18 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
   const [fileName, setFileName] = useState<string>('clip_pro_1080p.mp4');
   const [mimeType, setMimeType] = useState<string>('video/mp4');
   const [videoUrl, setVideoUrl] = useState<string>('');
+  const persistedUrlsRef = useRef<Set<string>>(new Set());
 
-  // Rilascia eventuali object URL `blob:` al cambio sorgente o allo smontaggio per evitare memory leak
+  // Rilascia eventuali object URL `blob:` non salvati al cambio sorgente o allo smontaggio per evitare memory leak
   useEffect(() => {
     if (!videoUrl.startsWith('blob:') || typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') {
       return;
     }
+    const capturedUrl = videoUrl;
     return () => {
-      URL.revokeObjectURL(videoUrl);
+      if (!persistedUrlsRef.current.has(capturedUrl)) {
+        URL.revokeObjectURL(capturedUrl);
+      }
     };
   }, [videoUrl]);
   const [widthPx, setWidthPx] = useState<number>(MAX_PRO_VIDEO_WIDTH_PX);
@@ -170,13 +178,51 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
     [baseExerciseId]
   );
 
+  /**
+   * Aggiorna altezza e larghezza video (16:9) scartando valori non finiti o non positivi.
+   *
+   * @param e - Evento di modifica del campo altezza video
+   */
+  const handleHeightChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const raw = e.target.value.trim();
+    if (!raw) {
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return;
+    }
+    const sanitizedHeight = Math.min(MAX_PRO_VIDEO_INPUT_HEIGHT_PX, Math.round(parsed));
+    setHeightPx(sanitizedHeight);
+    setWidthPx(Math.round((sanitizedHeight * VIDEO_ASPECT_RATIO_WIDTH) / VIDEO_ASPECT_RATIO_HEIGHT));
+  };
+
+  /**
+   * Normalizza il valore di altezza all'uscita dal campo garantendo almeno la risoluzione minima positiva.
+   */
+  const handleHeightBlur = (): void => {
+    const clampedHeight = Math.min(
+      MAX_PRO_VIDEO_INPUT_HEIGHT_PX,
+      Math.max(MIN_PRO_VIDEO_HEIGHT_PX, Number.isFinite(heightPx) ? Math.round(heightPx) : MAX_PRO_VIDEO_HEIGHT_PX)
+    );
+    if (clampedHeight !== heightPx) {
+      setHeightPx(clampedHeight);
+      setWidthPx(Math.round((clampedHeight * VIDEO_ASPECT_RATIO_WIDTH) / VIDEO_ASPECT_RATIO_HEIGHT));
+    }
+  };
+
   const handleSaveProExercise = (): void => {
     if (!validation.valid || !validation.normalizedMime || !validation.transcodingStrategy) {
       return;
     }
 
+    const finalVideoUrl = videoUrl || `/models/pro/${fileName}`;
+    if (finalVideoUrl.startsWith('blob:')) {
+      persistedUrlsRef.current.add(finalVideoUrl);
+    }
+
     const customMeta: ProCustomVideoMetadata = {
-      videoUrl: videoUrl || `/models/pro/${fileName}`,
+      videoUrl: finalVideoUrl,
       fileName,
       mimeType: validation.normalizedMime,
       resolution: MAX_PRO_VIDEO_RES,
@@ -421,12 +467,12 @@ export const ProVideoUploader: React.FC<ProVideoUploaderProps> = ({
               <span>Altezza Max (px)</span>
               <input
                 type="number"
+                min={MIN_PRO_VIDEO_HEIGHT_PX}
+                max={MAX_PRO_VIDEO_INPUT_HEIGHT_PX}
+                step={1}
                 value={heightPx}
-                onChange={(e) => {
-                  const h = Number(e.target.value);
-                  setHeightPx(h);
-                  setWidthPx(Math.round((h * 16) / 9));
-                }}
+                onChange={handleHeightChange}
+                onBlur={handleHeightBlur}
                 style={{
                   minHeight: '44px',
                   background: '#080c16',

@@ -101,6 +101,40 @@ export function parseDelimitedLine(line: string, delimiter?: string): string[] {
 const MAX_HEADER_PROBE_ROWS = 30;
 const MAX_DELIMITER_PROBE_ROWS = 10;
 const CANDIDATE_DELIMITERS: readonly string[] = [';', '\t', ','];
+const HEADERLESS_MIN_LOAD_KG = 0;
+const HEADERLESS_MAX_LOAD_KG = 500;
+const HEADERLESS_MIN_VELOCITY_MPS = 0.05;
+const HEADERLESS_MAX_VELOCITY_MPS = 3.5;
+const HEADERLESS_MIN_POINTS = 2;
+
+/**
+ * Estrae record Carico-Velocità da righe prive di intestazione assumendo
+ * le prime due colonne come Carico (kg) e Velocità (m/s) entro i limiti fisiologici VBT.
+ *
+ * @param rows - Matrice di celle delimitate estratte dal file
+ * @returns Array di `RawRepetition` validi (vuoto se meno di `HEADERLESS_MIN_POINTS`)
+ */
+function extractHeaderlessTwoColumnRecords(rows: readonly string[][]): RawRepetition[] {
+  const candidates: RawRepetition[] = [];
+  for (const row of rows) {
+    if (row.length < 2) {
+      continue;
+    }
+    const loadVal = parseFloat(row[0].replace(',', '.'));
+    const velVal = parseFloat(row[1].replace(',', '.'));
+    if (
+      Number.isFinite(loadVal) &&
+      Number.isFinite(velVal) &&
+      loadVal >= HEADERLESS_MIN_LOAD_KG &&
+      loadVal <= HEADERLESS_MAX_LOAD_KG &&
+      velVal > HEADERLESS_MIN_VELOCITY_MPS &&
+      velVal <= HEADERLESS_MAX_VELOCITY_MPS
+    ) {
+      candidates.push({ load: loadVal, velocity: velVal });
+    }
+  }
+  return candidates.length >= HEADERLESS_MIN_POINTS ? candidates : [];
+}
 
 /**
  * Individua il delimitatore tabellare prevalente ispezionando le prime righe non vuote
@@ -190,49 +224,59 @@ export function readDelimitedText(content: string, fileName: string = ''): Parse
   const rows = lines.map((line) => parseDelimitedLine(line, delimiter));
   const { index: headerRowIndex, map: headerMap } = findHeaderRowIndex(rows);
 
-  const headers = rows[headerRowIndex] || [];
+  const isHeaderless = headerMap.loadIndex < 0 && headerMap.velocityIndex < 0;
+  let headers = rows[headerRowIndex] || [];
   const dataRows = rows.slice(headerRowIndex + 1);
 
   let rawAthlete = '';
   let rawExercise = '';
   const records: RawRepetition[] = [];
 
-  for (let rIdx = 0; rIdx < dataRows.length; rIdx++) {
-    const row = dataRows[rIdx];
-    if (row.length < 2) continue;
-
-    if (!rawAthlete && headerMap.athleteIndex >= 0 && row[headerMap.athleteIndex]) {
-      rawAthlete = row[headerMap.athleteIndex];
+  if (isHeaderless) {
+    // Fallback a 2 colonne numeriche pure (Carico, Velocità) per file CSV/TSV/XLSX senza intestazione
+    const fallbackRecords = extractHeaderlessTwoColumnRecords(rows);
+    if (fallbackRecords.length > 0) {
+      records.push(...fallbackRecords);
+      headers = [];
     }
-    if (!rawExercise && headerMap.exerciseIndex >= 0 && row[headerMap.exerciseIndex]) {
-      rawExercise = row[headerMap.exerciseIndex];
-    }
+  } else {
+    for (let rIdx = 0; rIdx < dataRows.length; rIdx++) {
+      const row = dataRows[rIdx];
+      if (row.length < 2) continue;
 
-    const loadStr = headerMap.loadIndex >= 0 ? row[headerMap.loadIndex] : '';
-    const velStr = headerMap.velocityIndex >= 0 ? row[headerMap.velocityIndex] : '';
+      if (!rawAthlete && headerMap.athleteIndex >= 0 && row[headerMap.athleteIndex]) {
+        rawAthlete = row[headerMap.athleteIndex];
+      }
+      if (!rawExercise && headerMap.exerciseIndex >= 0 && row[headerMap.exerciseIndex]) {
+        rawExercise = row[headerMap.exerciseIndex];
+      }
 
-    const loadVal = parseFloat(loadStr.replace(',', '.'));
-    const velVal = parseFloat(velStr.replace(',', '.'));
+      const loadStr = headerMap.loadIndex >= 0 ? row[headerMap.loadIndex] : '';
+      const velStr = headerMap.velocityIndex >= 0 ? row[headerMap.velocityIndex] : '';
 
-    if (!isNaN(loadVal) && loadVal >= 0 && !isNaN(velVal) && velVal > 0) {
-      const peakVelStr = headerMap.peakVelocityIndex >= 0 ? row[headerMap.peakVelocityIndex] : '';
-      const powerStr = headerMap.powerIndex >= 0 ? row[headerMap.powerIndex] : '';
-      const setStr = headerMap.setsIndex >= 0 ? row[headerMap.setsIndex] : '';
-      const repStr = headerMap.repsIndex >= 0 ? row[headerMap.repsIndex] : '';
+      const loadVal = parseFloat(loadStr.replace(',', '.'));
+      const velVal = parseFloat(velStr.replace(',', '.'));
 
-      const peakVel = peakVelStr ? parseFloat(peakVelStr.replace(',', '.')) : undefined;
-      const powerVal = powerStr ? parseFloat(powerStr.replace(',', '.')) : undefined;
-      const setIdx = setStr ? parseInt(setStr, 10) : undefined;
-      const repIdx = repStr ? parseInt(repStr, 10) : undefined;
+      if (!isNaN(loadVal) && loadVal >= 0 && !isNaN(velVal) && velVal > 0) {
+        const peakVelStr = headerMap.peakVelocityIndex >= 0 ? row[headerMap.peakVelocityIndex] : '';
+        const powerStr = headerMap.powerIndex >= 0 ? row[headerMap.powerIndex] : '';
+        const setStr = headerMap.setsIndex >= 0 ? row[headerMap.setsIndex] : '';
+        const repStr = headerMap.repsIndex >= 0 ? row[headerMap.repsIndex] : '';
 
-      records.push({
-        load: loadVal,
-        velocity: velVal,
-        peakVelocity: peakVel && !isNaN(peakVel) ? peakVel : undefined,
-        power: powerVal && !isNaN(powerVal) ? powerVal : undefined,
-        setIndex: setIdx && !isNaN(setIdx) ? setIdx : undefined,
-        repIndex: repIdx && !isNaN(repIdx) ? repIdx : undefined,
-      });
+        const peakVel = peakVelStr ? parseFloat(peakVelStr.replace(',', '.')) : undefined;
+        const powerVal = powerStr ? parseFloat(powerStr.replace(',', '.')) : undefined;
+        const setIdx = setStr ? parseInt(setStr, 10) : undefined;
+        const repIdx = repStr ? parseInt(repStr, 10) : undefined;
+
+        records.push({
+          load: loadVal,
+          velocity: velVal,
+          peakVelocity: peakVel && !isNaN(peakVel) ? peakVel : undefined,
+          power: powerVal && !isNaN(powerVal) ? powerVal : undefined,
+          setIndex: setIdx && !isNaN(setIdx) ? setIdx : undefined,
+          repIndex: repIdx && !isNaN(repIdx) ? repIdx : undefined,
+        });
+      }
     }
   }
 

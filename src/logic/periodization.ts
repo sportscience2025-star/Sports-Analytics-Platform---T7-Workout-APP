@@ -663,6 +663,7 @@ export function generateScientificRationale(
     sport,
     goal,
     level,
+    injuries: activeConditions.map((c) => c.id),
   });
 
   // Citazioni accademiche

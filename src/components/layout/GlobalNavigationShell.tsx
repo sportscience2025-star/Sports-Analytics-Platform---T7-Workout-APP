@@ -96,12 +96,24 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
       return;
     }
 
+    let rafId: number | null = null;
     const observer = new ResizeObserver(() => {
-      syncHeaderHeight();
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
+      // Differisce la scrittura CSS al prossimo frame per evitare loop di notifiche ResizeObserver su mobile
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        syncHeaderHeight();
+      });
     });
     observer.observe(headerEl);
 
     return () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       observer.disconnect();
     };
   }, []);

@@ -33,7 +33,9 @@ import { MatchDayEventBadge } from './MatchDayEventBadge';
 import { ScheduleSessionModal } from './ScheduleSessionModal';
 import {
   SUPPORTED_CALENDAR_TIMEZONES,
+  buildMonthGridDays,
   formatEventTimeInZone,
+  parseLocalIsoDate,
   useSeasonSchedule,
   type CalendarTimezone,
   type CalendarViewMode,
@@ -43,6 +45,50 @@ import {
 
 export const CALENDAR_MAX_WIDTH_PX = 1280;
 export const CALENDAR_PADDING_CSS = '1.25rem';
+const DAY_STEP_COUNT = 1;
+const WEEK_STEP_DAYS = 7;
+const MONTH_STEP_COUNT = 1;
+const MONTH_GRID_MIN_WIDTH_PX = 560;
+const MONTH_CELL_MAX_PREVIEW_EVENTS = 2;
+
+const ITALIAN_WEEKDAYS_SHORT: readonly string[] = Object.freeze([
+  'Lun',
+  'Mar',
+  'Mer',
+  'Gio',
+  'Ven',
+  'Sab',
+  'Dom',
+]);
+
+const ITALIAN_MONTH_NAMES: readonly string[] = Object.freeze([
+  'Gennaio',
+  'Febbraio',
+  'Marzo',
+  'Aprile',
+  'Maggio',
+  'Giugno',
+  'Luglio',
+  'Agosto',
+  'Settembre',
+  'Ottobre',
+  'Novembre',
+  'Dicembre',
+]);
+
+/**
+ * Formatta una data `YYYY-MM-DD` come etichetta mensile in italiano (es. `Dicembre 2026`).
+ * @param anchorDateIso - Data ancora in formato locale `YYYY-MM-DD`
+ * @returns Etichetta mese e anno leggibile
+ */
+function formatMonthHeading(anchorDateIso: string): string {
+  const parsed = parseLocalIsoDate(anchorDateIso);
+  if (!parsed) {
+    return anchorDateIso;
+  }
+  const monthLabel = ITALIAN_MONTH_NAMES[parsed.getMonth()] ?? '';
+  return `${monthLabel} ${parsed.getFullYear()}`;
+}
 
 const VIEW_MODE_OPTIONS: readonly { readonly id: CalendarViewMode; readonly label: string }[] =
   Object.freeze([
@@ -131,7 +177,41 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
     setStatusMessage(`Seduta "${ev.title}" rimossa dal calendario.`);
   };
 
-  const stepDays = schedule.viewMode === 'day' ? 1 : 7;
+  /**
+   * Sposta la data ancora indietro o avanti in base alla vista attiva (1 mese, 7 giorni o 1 giorno).
+   * @param direction - `-1` per periodo precedente, `1` per successivo
+   */
+  const handleStepNavigation = (direction: -1 | 1): void => {
+    if (schedule.viewMode === 'month') {
+      schedule.shiftAnchorMonths(direction * MONTH_STEP_COUNT);
+      return;
+    }
+    const stepDays = schedule.viewMode === 'day' ? DAY_STEP_COUNT : WEEK_STEP_DAYS;
+    schedule.shiftAnchorDays(direction * stepDays);
+  };
+
+  const monthGridDays = useMemo(
+    () => (schedule.viewMode === 'month' ? buildMonthGridDays(schedule.anchorDateIso) : []),
+    [schedule.anchorDateIso, schedule.viewMode]
+  );
+
+  const eventsByDate = useMemo(() => {
+    const grouped = new Map<string, SeasonCalendarEvent[]>();
+    for (const ev of schedule.visibleEvents) {
+      const bucket = grouped.get(ev.dateIso);
+      if (bucket) {
+        bucket.push(ev);
+      } else {
+        grouped.set(ev.dateIso, [ev]);
+      }
+    }
+    return grouped;
+  }, [schedule.visibleEvents]);
+
+  const activeRangeLabel =
+    schedule.viewMode === 'month'
+      ? formatMonthHeading(schedule.anchorDateIso)
+      : schedule.anchorDateIso;
 
   return (
     <div
@@ -234,7 +314,7 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
           <button
             type="button"
-            onClick={() => schedule.shiftAnchorDays(-stepDays)}
+            onClick={() => handleStepNavigation(-1)}
             style={{
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0 0.75rem',
@@ -248,11 +328,11 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
             Precedente
           </button>
           <span style={{ fontSize: '0.85rem', fontWeight: 700, color: TEXT_PRIMARY_CONTRAST }}>
-            {schedule.anchorDateIso}
+            {activeRangeLabel}
           </span>
           <button
             type="button"
-            onClick={() => schedule.shiftAnchorDays(stepDays)}
+            onClick={() => handleStepNavigation(1)}
             style={{
               minHeight: `${MIN_TOUCH_TARGET_PX}px`,
               padding: '0 0.75rem',
@@ -305,6 +385,109 @@ export const SeasonCalendarView: React.FC<SeasonCalendarViewProps> = ({
         >
           {statusMessage}
         </div>
+      )}
+
+      {/* Griglia Mensile (visibile solo in modalità Mese) */}
+      {schedule.viewMode === 'month' && (
+        <section
+          aria-label={`Calendario mensile ${activeRangeLabel}`}
+          style={{
+            padding: '0.85rem',
+            borderRadius: '14px',
+            backgroundColor: SURFACE_CARD_BG,
+            border: `1px solid ${SURFACE_BORDER_SUBTLE}`,
+            overflowX: 'auto',
+          }}
+        >
+          <div
+            role="grid"
+            aria-label={`Giorni di ${activeRangeLabel}`}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+              gap: '0.35rem',
+              minWidth: `${MONTH_GRID_MIN_WIDTH_PX}px`,
+            }}
+          >
+            {ITALIAN_WEEKDAYS_SHORT.map((weekday) => (
+              <div
+                key={weekday}
+                role="columnheader"
+                style={{
+                  textAlign: 'center',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: TEXT_MUTED_SAFE,
+                  padding: '0.25rem 0',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {weekday}
+              </div>
+            ))}
+            {monthGridDays.map((cell) => {
+              const dayEvents = eventsByDate.get(cell.dateIso) ?? [];
+              const isSelected = cell.dateIso === schedule.anchorDateIso;
+              const overflowCount = Math.max(0, dayEvents.length - MONTH_CELL_MAX_PREVIEW_EVENTS);
+
+              return (
+                <button
+                  key={cell.dateIso}
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={`${cell.dateIso}: ${dayEvents.length} eventi`}
+                  onClick={() => schedule.setAnchorDateIso(cell.dateIso)}
+                  style={{
+                    minHeight: '72px',
+                    padding: '0.4rem',
+                    borderRadius: '10px',
+                    border: `1px solid ${
+                      isSelected ? ACCENT_CYAN : SURFACE_BORDER_SUBTLE
+                    }`,
+                    backgroundColor: isSelected
+                      ? 'rgba(56, 189, 248, 0.14)'
+                      : cell.isCurrentMonth
+                      ? SURFACE_SUBTLE_BG
+                      : SURFACE_DARK_BG,
+                    color: cell.isCurrentMonth ? TEXT_PRIMARY_CONTRAST : TEXT_MUTED_SAFE,
+                    opacity: cell.isCurrentMonth ? 1 : 0.6,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: '0.25rem',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                    {cell.dayNumber}
+                  </span>
+                  {dayEvents.slice(0, MONTH_CELL_MAX_PREVIEW_EVENTS).map((ev) => (
+                    <span
+                      key={ev.id}
+                      style={{
+                        width: '100%',
+                        fontSize: '0.68rem',
+                        fontWeight: 600,
+                        color: ACCENT_CYAN,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {ev.startTime} {ev.title}
+                    </span>
+                  ))}
+                  {overflowCount > 0 && (
+                    <span style={{ fontSize: '0.65rem', color: TEXT_SECONDARY_CONTRAST }}>
+                      +{overflowCount} altri
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Elenco Eventi nella Finestra Attiva */}

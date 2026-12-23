@@ -158,9 +158,22 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
   const [focusedBtn, setFocusedBtn] = useState<string | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const targetEndEpochMsRef = useRef<number | null>(targetEndEpochMs);
+  targetEndEpochMsRef.current = targetEndEpochMs;
   const onTimerCompleteRef = useRef(onTimerComplete);
   onTimerCompleteRef.current = onTimerComplete;
   const lastTriggerIdRef = useRef<number | null>(null);
+
+  // Rilascia l'AudioContext allo smontaggio per evitare leak delle risorse audio del browser
+  useEffect(() => {
+    return () => {
+      const ctx = audioCtxRef.current;
+      if (ctx) {
+        void ctx.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
 
   /** Sblocca l'AudioContext sincrono dentro una user gesture iOS Safari. */
   const unlockAudioOnGesture = useCallback((): void => {
@@ -213,9 +226,11 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
         MAX_REST_DURATION_SEC
       );
       const nextRemainingMs = clampedSec * MS_PER_SECOND;
+      const nextTargetEpochMs = Date.now() + nextRemainingMs;
+      targetEndEpochMsRef.current = nextTargetEpochMs;
       setDurationSec(clampedSec);
       setRemainingMs(nextRemainingMs);
-      setTargetEndEpochMs(Date.now() + nextRemainingMs);
+      setTargetEndEpochMs(nextTargetEpochMs);
       setCompletedNotice(false);
       setIsRunning(true);
     },
@@ -231,16 +246,21 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
     startTimerWithDuration(triggerStartSignal.durationSec);
   }, [triggerStartSignal, startTimerWithDuration]);
 
-  // Motore Web Worker + fallback setInterval + visibilitychange resync
+  // Motore Web Worker + fallback setInterval + visibilitychange resync (legge il target da ref senza ricreare il Worker)
   useEffect(() => {
-    if (!isRunning || targetEndEpochMs === null) {
+    if (!isRunning) {
       return;
     }
 
     const syncClock = (): void => {
-      const nextRemaining = computeRemainingTimerMs(targetEndEpochMs, Date.now());
+      const currentTargetEpochMs = targetEndEpochMsRef.current;
+      if (currentTargetEpochMs === null) {
+        return;
+      }
+      const nextRemaining = computeRemainingTimerMs(currentTargetEpochMs, Date.now());
       setRemainingMs(nextRemaining);
       if (nextRemaining <= 0) {
+        targetEndEpochMsRef.current = null;
         setIsRunning(false);
         setTargetEndEpochMs(null);
         setCompletedNotice(true);
@@ -303,12 +323,13 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
-  }, [isRunning, targetEndEpochMs, playCompletionBeep]);
+  }, [isRunning, playCompletionBeep]);
 
   const handleTogglePlayPause = useCallback((): void => {
     unlockAudioOnGesture();
     if (isRunning) {
-      const snapped = computeRemainingTimerMs(targetEndEpochMs, Date.now());
+      const snapped = computeRemainingTimerMs(targetEndEpochMsRef.current, Date.now());
+      targetEndEpochMsRef.current = null;
       setRemainingMs(snapped);
       setTargetEndEpochMs(null);
       setIsRunning(false);
@@ -317,13 +338,16 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
 
     const baseRemaining =
       remainingMs > 0 ? remainingMs : durationSec * MS_PER_SECOND;
+    const nextTargetEpochMs = Date.now() + baseRemaining;
+    targetEndEpochMsRef.current = nextTargetEpochMs;
     setRemainingMs(baseRemaining);
-    setTargetEndEpochMs(Date.now() + baseRemaining);
+    setTargetEndEpochMs(nextTargetEpochMs);
     setCompletedNotice(false);
     setIsRunning(true);
-  }, [isRunning, targetEndEpochMs, remainingMs, durationSec, unlockAudioOnGesture]);
+  }, [isRunning, remainingMs, durationSec, unlockAudioOnGesture]);
 
   const handleReset = useCallback((): void => {
+    targetEndEpochMsRef.current = null;
     setIsRunning(false);
     setTargetEndEpochMs(null);
     setCompletedNotice(false);
@@ -333,15 +357,18 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
   const handleAdjustSeconds = useCallback(
     (deltaSec: number): void => {
       unlockAudioOnGesture();
-      if (isRunning && targetEndEpochMs !== null) {
-        const currentRem = computeRemainingTimerMs(targetEndEpochMs, Date.now());
+      const activeTarget = targetEndEpochMsRef.current;
+      if (isRunning && activeTarget !== null) {
+        const currentRem = computeRemainingTimerMs(activeTarget, Date.now());
         const nextRem = clampToRange(
           currentRem + deltaSec * MS_PER_SECOND,
           MIN_REST_DURATION_SEC * MS_PER_SECOND,
           MAX_REST_DURATION_SEC * MS_PER_SECOND
         );
+        const nextTargetEpochMs = Date.now() + nextRem;
+        targetEndEpochMsRef.current = nextTargetEpochMs;
         setRemainingMs(nextRem);
-        setTargetEndEpochMs(Date.now() + nextRem);
+        setTargetEndEpochMs(nextTargetEpochMs);
         return;
       }
 
@@ -354,7 +381,7 @@ export const WorkoutRestTimer: React.FC<WorkoutRestTimerProps> = ({
       setRemainingMs(nextDuration * MS_PER_SECOND);
       setCompletedNotice(false);
     },
-    [isRunning, targetEndEpochMs, durationSec, unlockAudioOnGesture]
+    [isRunning, durationSec, unlockAudioOnGesture]
   );
 
   const handleFocus = useCallback((id: string, event: React.FocusEvent<HTMLButtonElement>): void => {

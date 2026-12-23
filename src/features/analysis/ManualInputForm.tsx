@@ -233,7 +233,7 @@ export const ManualInputForm: React.FC<ManualInputFormProps> = ({
               <input
                 id="vbt-file-upload"
                 type="file"
-                accept=".csv,.tsv,.txt,.xlsx,.xls"
+                accept=".csv,.tsv,.txt,.xlsx"
                 style={{ display: 'none' }}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
