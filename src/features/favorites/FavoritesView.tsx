@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { useFavorites } from './useFavorites';
+import { useFavorites } from '../../hooks/useFavorites';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { getAllExercises } from '../../data/exercises';
 import { ExerciseCard } from '../catalog/ExerciseCard';

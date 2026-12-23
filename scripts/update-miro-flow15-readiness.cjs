@@ -17,7 +17,7 @@ const https = require('https');
 
 const MIRO_API_BASE_URL = 'api.miro.com';
 const BOARD_ID = 'uXjVEbo6L2o=';
-const MIRO_TOKEN = 'eyJtaXJvLm9yaWdpbiI6ImV1MDEifQ_e8i4xJ8gI38ajk5VyKGgsy8dd2U';
+const MIRO_TOKEN = (() => { const t = process.env.MIRO_ACCESS_TOKEN; if (!t) throw new Error("MIRO_ACCESS_TOKEN mancante"); return t; })();
 
 const UPDATES = [
   {

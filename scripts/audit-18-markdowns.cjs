@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const dir = 'E:/Nuove App Installate/Sports-Analytics-Platform---T7-Workout-APP/architecture-blueprint/00-capitolato-tecnico-e-glossario';
+const dir = path.resolve(__dirname, "../architecture-blueprint/00-capitolato-tecnico-e-glossario");
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.md') && f !== '00-GLOSSARIO-TERMINI-TECNICI.md');
 
 console.log(`Analyzing ${files.length} markdown files...`);

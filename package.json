@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "^12.0.0",
-    "@types/chart.js": "^2.9.41",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.0",

@@ -9,7 +9,7 @@ import json
 import time
 import sys
 
-TOKEN = "eyJtaXJvLm9yaWdpbiI6ImV1MDEifQ_e8i4xJ8gI38ajk5VyKGgsy8dd2U"
+TOKEN = __import__("os").environ["MIRO_ACCESS_TOKEN"]
 BOARD_ID = "uXjVEbo6L2o="
 HEADERS = {
     "Authorization": f"Bearer {TOKEN}",

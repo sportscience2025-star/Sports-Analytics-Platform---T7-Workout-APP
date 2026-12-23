@@ -28,7 +28,8 @@ scratch/
 # Ensure critical architecture and agent sync files are explicitly tracked
 !.agents/
 .agents/teamwork/
-# Ephemeral subagent run logs inside .agents/ (keep rules, skills, mcp_config, project docs)
+.agents/mcp_config.json
+# Ephemeral subagent run logs inside .agents/ (keep rules, skills, mcp_config.example.json, project docs)
 .agents/auditor_*/
 .agents/challenger_*/
 .agents/e2e_test_writer/

@@ -4,4 +4,3 @@
  */
 
 export * from './FavoritesView';
-export * from './useFavorites';

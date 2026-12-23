@@ -1,4 +1,4 @@
-const TOKEN = 'eyJtaXJvLm9yaWdpbiI6ImV1MDEifQ_e8i4xJ8gI38ajk5VyKGgsy8dd2U';
+const TOKEN = (() => { const t = process.env.MIRO_ACCESS_TOKEN; if (!t) throw new Error("MIRO_ACCESS_TOKEN mancante"); return t; })();
 const BOARD_ID = 'uXjVEbo6L2o=';
 
 async function run() {

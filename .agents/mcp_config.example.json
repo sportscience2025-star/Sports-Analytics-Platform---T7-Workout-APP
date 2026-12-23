@@ -1,0 +1,88 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--user-data-dir",
+        ".browser-env/playwright-profile"
+      ],
+      "env": {
+        "PLAYWRIGHT_BROWSERS_PATH": ".browser-env/playwright-browsers",
+        "npm_config_cache": ".browser-env/npm-cache",
+        "TEMP": ".browser-env/temp",
+        "TMP": ".browser-env/temp"
+      }
+    },
+    "chrome-devtools": {
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--no-usage-statistics",
+        "--user-data-dir=.browser-env/chrome-devtools-profile"
+      ],
+      "env": {
+        "npm_config_cache": ".browser-env/npm-cache",
+        "TEMP": ".browser-env/temp",
+        "TMP": ".browser-env/temp"
+      }
+    },
+    "miro": {
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "@aditya.mishra/miro-mcp",
+        "--token",
+        "<MIRO_ACCESS_TOKEN>"
+      ],
+      "env": {
+        "MIRO_OAUTH_TOKEN": "<MIRO_ACCESS_TOKEN>",
+        "MIRO_ACCESS_TOKEN": "<MIRO_ACCESS_TOKEN>",
+        "MIRO_API_TOKEN": "<MIRO_ACCESS_TOKEN>",
+        "MIRO_REFRESH_TOKEN": "<MIRO_REFRESH_TOKEN>",
+        "npm_config_cache": ".browser-env/npm-cache",
+        "TEMP": ".browser-env/temp",
+        "TMP": ".browser-env/temp"
+      }
+    },
+    "sequential-thinking": {
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ],
+      "env": {
+        "npm_config_cache": ".browser-env/npm-cache",
+        "TEMP": ".browser-env/temp",
+        "TMP": ".browser-env/temp"
+      }
+    },
+    "prisma": {
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "prisma",
+        "mcp"
+      ],
+      "env": {
+        "npm_config_cache": ".browser-env/npm-cache",
+        "TEMP": ".browser-env/temp",
+        "TMP": ".browser-env/temp"
+      }
+    },
+    "github": {
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
+      "env": {
+        "npm_config_cache": ".browser-env/npm-cache",
+        "TEMP": ".browser-env/temp",
+        "TMP": ".browser-env/temp"
+      }
+    }
+  }
+}
