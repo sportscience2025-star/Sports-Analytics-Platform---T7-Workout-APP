@@ -51,6 +51,12 @@ RULE_11_UI_ATTRIBUTES = frozenset({
     "shortLabel",
     "description",
     "actionLabel",
+    "message",
+    "subtitle",
+    "emptyMessage",
+    "helperText",
+    "operationalSummary",
+    "restrictedClinicalDetail",
 })
 
 JSX_PRECEDING_KEYWORDS = frozenset({

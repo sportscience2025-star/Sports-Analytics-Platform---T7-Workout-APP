@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
 const DEV_SERVER_PORT = 5173;
-const MAX_PRECACHE_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_PRECACHE_FILE_SIZE_BYTES = 2 * 1024 * 1024;
 const CHUNK_SIZE_WARNING_LIMIT_KB = 1000;
 
 /**
@@ -41,6 +41,18 @@ function resolveManualChunk(id: string): string | undefined {
     normalizedId.includes('/node_modules/scheduler/')
   ) {
     return 'vendor-react';
+  }
+  if (normalizedId.includes('/node_modules/three/')) {
+    return 'vendor-three';
+  }
+  if (
+    normalizedId.includes('/node_modules/pdfjs-dist/') ||
+    normalizedId.includes('/node_modules/jspdf/')
+  ) {
+    return 'vendor-pdf';
+  }
+  if (normalizedId.includes('/node_modules/@mediapipe/tasks-vision/')) {
+    return 'vendor-vision';
   }
   return undefined;
 }

@@ -12,6 +12,11 @@
   "categories": ["health", "fitness", "lifestyle"],
   "icons": [
     {
+      "src": "./icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
       "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
@@ -36,14 +41,14 @@
       "name": "Crea Programma",
       "short_name": "Programma",
       "description": "Genera un nuovo programma di allenamento",
-      "url": "./index.html#wizard",
+      "url": "./index.html#programmazione",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "Catalogo Esercizi",
       "short_name": "Catalogo",
       "description": "Esplora il catalogo completo",
-      "url": "./index.html#catalog",
+      "url": "./index.html#catalogo",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
