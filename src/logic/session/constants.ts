@@ -41,9 +41,9 @@ export interface BuildSessionOptions {
  * Giorni della settimana standard per la denominazione delle sedute.
  */
 export const DAY_NAMES: readonly string[] = [
-  'Giorno 1 — Lunedi',
-  'Giorno 2 — Mercoledi',
-  'Giorno 3 — Venerdi',
+  'Giorno 1 — Lunedì',
+  'Giorno 2 — Mercoledì',
+  'Giorno 3 — Venerdì',
   'Giorno 4 — Sabato',
   'Giorno 5 — Martedi',
   'Giorno 6 — Giovedi',
@@ -124,7 +124,7 @@ export const HYPERTENSION_CONDITION_REGEX = /\b(hypertension|ipertensione|ischem
 
 export const SAFE_CLINICAL_WARMUP_FALLBACK: FormattedExercise = {
   id: 'w_safe_01',
-  name: 'Mobilita Articolare Controllata e Respirazione Diaframmatica',
+  name: 'Mobilità Articolare Controllata e Respirazione Diaframmatica',
   category: 'Warmup',
   sets: 2,
   reps: '60s',

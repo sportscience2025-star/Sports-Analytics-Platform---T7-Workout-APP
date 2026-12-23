@@ -347,7 +347,10 @@ export const DualSignApprovalWorkflow: React.FC<DualSignApprovalWorkflowProps> =
       )}
 
       <div style={{ fontSize: '0.74rem', fontFamily: 'monospace', color: TEXT_MUTED_SAFE }}>
-        Registro di verifica SHA-256: {record.auditHashSha256}
+        Registro di verifica:{' '}
+        {record.auditHashSha256 === 'pending-dual-fido2-signature'
+          ? 'in attesa della doppia firma certificata'
+          : record.auditHashSha256}
       </div>
 
       {asModal && onClose && (

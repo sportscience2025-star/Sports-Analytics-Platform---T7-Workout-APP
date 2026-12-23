@@ -76,13 +76,13 @@ export function buildCanonicalPhaseBlueprints(
   if (isClinical && isKneeClinical) {
     return [
       {
-        title: 'Mobilita & Isometria Protetta (ROM 60 deg)',
+        title: 'Mobilità & Isometria Protetta (ROM 60°)',
         weeks: 3,
         volume: 'Basso',
         intensity: [40, 50],
         rpeCap: 6,
         isDeload: false,
-        focus: 'Controllo del ROM articolare (60 deg) e attivazione stabilizzatori senza sovraccarico.',
+        focus: 'Controllo del ROM articolare (60°) e attivazione stabilizzatori senza sovraccarico.',
         kneeRom: KNEE_PHASE1_ROM_DEG,
       },
       {
@@ -96,7 +96,7 @@ export function buildCanonicalPhaseBlueprints(
         kneeRom: KNEE_PHASE1_ROM_DEG,
       },
       {
-        title: 'Forza Eccentrica Controllata (ROM 80 deg)',
+        title: 'Forza Eccentrica Controllata (ROM 80°)',
         weeks: 3,
         volume: 'Medio',
         intensity: [50, 60],
@@ -116,13 +116,13 @@ export function buildCanonicalPhaseBlueprints(
         kneeRom: KNEE_PHASE3_ROM_DEG,
       },
       {
-        title: 'Potenziamento Dinamico Funzionale (ROM 90 deg)',
+        title: 'Potenziamento Dinamico Funzionale (ROM 90°)',
         weeks: 3,
         volume: 'Medio',
         intensity: [60, 70],
         rpeCap: 7.5,
         isDeload: false,
-        focus: 'Ripristino della forza dinamica bilaterale e monolaterale fino al parallelo (90 deg).',
+        focus: 'Ripristino della forza dinamica bilaterale e monolaterale fino al parallelo (90°).',
         kneeRom: KNEE_PHASE5_ROM_DEG,
       },
       {
@@ -156,7 +156,7 @@ export function buildCanonicalPhaseBlueprints(
         intensity: [35, 45],
         rpeCap: 5,
         isDeload: true,
-        focus: 'Scarico rigenerativo attivo (-40% volume), mobilita dolce e recupero tessutale.',
+        focus: 'Scarico rigenerativo attivo (-40% volume), mobilità dolce e recupero tessutale.',
       },
       {
         title: 'Rinforzo Controllato & Tolleranza al Carico',
@@ -214,7 +214,7 @@ export function buildCanonicalPhaseBlueprints(
       intensity: [50, 60],
       rpeCap: 6,
       isDeload: true,
-      focus: 'Dissipazione della fatica accumulata (-40% volume), ripristino del SNC e mobilita articolare.',
+      focus: 'Dissipazione della fatica accumulata (-40% volume), ripristino del SNC e mobilità articolare.',
     },
     {
       title: 'Intensificazione della Forza Base',

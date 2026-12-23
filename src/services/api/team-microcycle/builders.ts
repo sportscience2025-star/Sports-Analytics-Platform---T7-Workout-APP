@@ -465,7 +465,7 @@ function buildDaysForCongestionMode(
       {
         dayCode: 'MD+1',
         dayLabel: 'Giorno 2 — Post-Gara 1 / Compensazione',
-        starterFocus: 'Scarico linfatico, crioterapia e mobilita passiva.',
+        starterFocus: 'Scarico linfatico, crioterapia e mobilità passiva.',
         reserveFocus: 'Top-up compensatorio ad alta intensita in campo ridotto.',
         starterExercises: recoveryStarterExercises,
         reserveExercises: compensationReserveExercises,
@@ -567,7 +567,7 @@ function buildDaysForCongestionMode(
         dayCode: 'MD-1',
         dayLabel: 'Giorno 3 — Priming Pre-Gara Infrasettimanale',
         starterFocus: 'Attivazione neurale rapida e palle inattive.',
-        reserveFocus: 'Attivazione reattiva e mobilita dinamica.',
+        reserveFocus: 'Attivazione reattiva e mobilità dinamica.',
         starterExercises: speedPrimingExercises,
         reserveExercises: speedPrimingExercises,
         starterVolumePct: PCT_LOW,
@@ -653,7 +653,7 @@ function buildDaysForCongestionMode(
     },
     {
       dayCode: 'MD-4',
-      dayLabel: 'Mercoledi — MD-4 (Forza Massimale & Tensione)',
+      dayLabel: 'Mercoledì — MD-4 (Forza Massimale & Tensione)',
       starterFocus: `Blocco principale forza massima + prevenzione ischiocrurali.${styleNote}`,
       reserveFocus: `Forza massima + volume ipertrofico di supporto.${styleNote}`,
       starterExercises: maxStrengthStarterExercises,
@@ -677,7 +677,7 @@ function buildDaysForCongestionMode(
     },
     {
       dayCode: 'MD-2',
-      dayLabel: 'Venerdi — MD-2 (Velocita & Scarico Progressivo)',
+      dayLabel: 'Venerdì — MD-2 (Velocità & Scarico Progressivo)',
       starterFocus: 'Sprint brevi, reattivita e progressivo tapering neurale.',
       reserveFocus: 'Velocita e potenza reattiva su volumi medi.',
       starterExercises: speedPrimingExercises,
