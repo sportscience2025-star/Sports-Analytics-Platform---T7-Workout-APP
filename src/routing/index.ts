@@ -1,0 +1,64 @@
+/**
+ * src/routing/index.ts
+ * Scopo: Barrel export unificato del modulo di routing, deep-link gating e bridge API autenticato.
+ * Usato da: src/App.tsx.
+ * Dipende da: ./hashRouter, ./upgradeTargets, ./AuthBoundApiProvider.
+ */
+
+export {
+  BUNKER_BLOCKED_ROLES,
+  CALENDAR_HASH,
+  CALENDAR_MODULE_ID,
+  CATALOG_MODULE_ID,
+  COMMUNICATIONS_HASH,
+  CONSUMER_ONBOARDING_HASH,
+  DASHBOARD_LEGACY_HASH,
+  INBOX_MODULE_ID,
+  INBOX_REQUIRED_TIER,
+  NUTRITION_MODULE_ID,
+  PROGRAMMING_MODULE_ID,
+  RAG_MODULE_ID,
+  RAG_REQUIRED_TIER,
+  READINESS_HASH,
+  READINESS_MODULE_ID,
+  ROSTER_HASH,
+  ROSTER_MODULE_ID,
+  ROSTER_REQUIRED_TIER,
+  SUSPENSE_SKELETON_ROWS,
+  WORKOUT_PLAYER_HASH,
+  extractExerciseIdFromHash,
+  extractWorkoutTitleFromHash,
+  getCurrentWindowHash,
+  getInitialCandidateModule,
+  getOnboardingFlagPatch,
+  isAnamnesticProgrammingHash,
+  isCalendarHash,
+  isCommunicationsHash,
+  isConsumerOnboardingHash,
+  isEliteCollabCatalogHash,
+  isEliteVideoCatalogHash,
+  isEnterpriseOnboardingHash,
+  isProOnboardingHash,
+  isProVideoCatalogHash,
+  isReadinessHash,
+  isRosterHash,
+  isTeamMicrocycleHash,
+  isWorkoutPlayerHash,
+  parseHashRouteFlags,
+  pushBrowserHash,
+  readInitialHashRouteFlags,
+  resolveTargetModuleFromHash,
+  stripHashQuery,
+  syncBrowserHash,
+  type HashRouteFlags
+} from './hashRouter';
+
+export {
+  SECONDARY_UPGRADE_TARGETS,
+  getUpgradeTargetForModule
+} from './upgradeTargets';
+
+export {
+  AuthBoundApiProvider,
+  type AuthBoundApiProviderProps
+} from './AuthBoundApiProvider';
