@@ -39,8 +39,13 @@ import {
 
 export const SIDEBAR_PADDING_Y_PX = 16;
 export const SIDEBAR_PADDING_X_PX = 12;
+export const SIDEBAR_COLLAPSED_PADDING_X_PX = 10;
+export const SIDEBAR_COLLAPSED_WIDTH_PX = 64;
+export const SIDEBAR_COLLAPSE_TRANSITION_MS = 200;
 export const SIDEBAR_ITEM_RADIUS_PX = 10;
 export const SIDEBAR_CLASS_NAME = 't7-sidebar-nav';
+export const SIDEBAR_COLLAPSE_ICON_SIZE_PX = 18;
+export const SIDEBAR_COLLAPSED_DOT_SIZE_PX = 8;
 
 export interface SidebarNavProps {
   /** Identificativo del modulo canonico attualmente attivo. */
@@ -53,6 +58,10 @@ export interface SidebarNavProps {
   alertCount?: number;
   /** Conteggio esercizi preferiti salvati (mostrato su Preferiti). */
   favoritesCount?: number;
+  /** Indica se la barra laterale desktop e compressa alla larghezza icon-only (64px). */
+  isCollapsed?: boolean;
+  /** Callback opzionale invocata per espandere o comprimere la barra laterale desktop. */
+  onToggleCollapse?: () => void;
 }
 
 /**
@@ -65,10 +74,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onSelectModule,
   onLockedModuleClick,
   alertCount = 0,
-  favoritesCount = 0
+  favoritesCount = 0,
+  isCollapsed = false,
+  onToggleCollapse
 }) => {
   const { isModuleAllowed } = useTier();
   const [focusedModuleId, setFocusedModuleId] = useState<AppModuleId | null>(null);
+  const [isToggleFocused, setIsToggleFocused] = useState<boolean>(false);
+
+  const currentSidebarWidthPx = isCollapsed ? SIDEBAR_COLLAPSED_WIDTH_PX : SIDEBAR_WIDTH_PX;
+  const currentPaddingX = isCollapsed ? SIDEBAR_COLLAPSED_PADDING_X_PX : SIDEBAR_PADDING_X_PX;
 
   /**
    * Instrada il click sul modulo verificando il gating deterministico del Tier corrente.
@@ -103,16 +118,34 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     setFocusedModuleId(null);
   }, []);
 
+  /**
+   * Attiva il focus ring sul pulsante di compressione sidebar solo da tastiera.
+   * @param event Evento focus React
+   */
+  const handleToggleFocus = useCallback((event: React.FocusEvent<HTMLButtonElement>): void => {
+    if (isKeyboardFocusTarget(event.currentTarget)) {
+      setIsToggleFocused(true);
+    }
+  }, []);
+
+  /**
+   * Rimuove il focus ring dal pulsante di compressione sidebar.
+   */
+  const handleToggleBlur = useCallback((): void => {
+    setIsToggleFocused(false);
+  }, []);
+
   return (
     <aside
       className={SIDEBAR_CLASS_NAME}
       aria-label="Barra laterale moduli T7"
+      data-collapsed={isCollapsed ? 'true' : 'false'}
       style={{
         position: 'fixed',
         top: `var(--t7-header-height, calc(${HEADER_HEIGHT_PX}px + ${SAFE_AREA_TOP_CSS}))`,
         bottom: 0,
         left: 0,
-        width: `${SIDEBAR_WIDTH_PX}px`,
+        width: `${currentSidebarWidthPx}px`,
         backgroundColor: NAV_GLASS_BG,
         backdropFilter: `blur(${NAV_BLUR_PX}px)`,
         WebkitBackdropFilter: `blur(${NAV_BLUR_PX}px)`,
@@ -120,24 +153,31 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         zIndex: Z_INDEX_NAV,
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: `${SIDEBAR_PADDING_Y_PX}px ${SIDEBAR_PADDING_X_PX}px`,
+        padding: `${SIDEBAR_PADDING_Y_PX}px ${currentPaddingX}px`,
         overflowY: 'auto',
+        overflowX: 'hidden',
+        transition: `width ${SIDEBAR_COLLAPSE_TRANSITION_MS}ms ease, padding ${SIDEBAR_COLLAPSE_TRANSITION_MS}ms ease`,
         boxSizing: 'border-box'
       }}
     >
       <nav aria-label="Navigazione moduli desktop" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-        <div
-          style={{
-            fontSize: '0.68rem',
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: NAV_TEXT_SECONDARY,
-            padding: '0.25rem 0.65rem 0.45rem'
-          }}
-        >
-          Moduli Piattaforma
-        </div>
+        {!isCollapsed && (
+          <div
+            style={{
+              fontSize: '0.68rem',
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: NAV_TEXT_SECONDARY,
+              padding: '0.25rem 0.65rem 0.45rem',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
+            }}
+          >
+            Moduli Piattaforma
+          </div>
+        )}
 
         {[...CANONICAL_MODULES, ...WORKSPACE_SECONDARY_MODULES].map((mod, idx) => {
           const allowed = isModuleAllowed(mod.id);
@@ -150,20 +190,34 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           return (
             <React.Fragment key={mod.id}>
               {showSecondaryHeader && (
-                <div
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: NAV_TEXT_SECONDARY,
-                    padding: '0.75rem 0.65rem 0.35rem',
-                    borderTop: `1px solid ${NAV_BORDER_SUBTLE}`,
-                    marginTop: '0.35rem',
-                  }}
-                >
-                  Gestione squadra
-                </div>
+                isCollapsed ? (
+                  <div
+                    role="separator"
+                    style={{
+                      height: '1px',
+                      backgroundColor: NAV_BORDER_SUBTLE,
+                      margin: '0.4rem 0.25rem'
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
+                      color: NAV_TEXT_SECONDARY,
+                      padding: '0.75rem 0.65rem 0.35rem',
+                      borderTop: `1px solid ${NAV_BORDER_SUBTLE}`,
+                      marginTop: '0.35rem',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}
+                  >
+                    Gestione squadra
+                  </div>
+                )
               )}
               <button
                 type="button"
@@ -181,18 +235,27 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     : `${mod.label} — Richiede ${requiredTierStyle.label}`
                 }
                 title={
-                  badgeCount > 0 && isAlertModule
+                  isCollapsed
+                    ? !allowed
+                      ? `${mod.label} — Richiede ${requiredTierStyle.label}`
+                      : badgeCount > 0 && isAlertModule
+                      ? `${mod.label} — ${badgeCount} atleti richiedono verifica carico o clinica`
+                      : mod.label
+                    : badgeCount > 0 && isAlertModule
                     ? `${badgeCount} atleti richiedono verifica carico o clinica`
                     : mod.description
                 }
                 style={{
+                  position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.65rem',
-                  width: '100%',
+                  justifyContent: isCollapsed ? 'center' : 'space-between',
+                  gap: isCollapsed ? 0 : '0.65rem',
+                  width: isCollapsed ? `${MIN_TOUCH_TARGET_PX}px` : '100%',
+                  minWidth: `${MIN_TOUCH_TARGET_PX}px`,
                   minHeight: `${MIN_TOUCH_TARGET_PX}px`,
-                  padding: '0.55rem 0.7rem',
+                  margin: isCollapsed ? '0 auto' : 0,
+                  padding: isCollapsed ? 0 : '0.55rem 0.7rem',
                   borderRadius: `${SIDEBAR_ITEM_RADIUS_PX}px`,
                   border: isActive
                     ? '1px solid rgba(56, 189, 248, 0.35)'
@@ -204,81 +267,182 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     ? NAV_ACTIVE_COLOR
                     : NAV_TEXT_PRIMARY,
                   cursor: 'pointer',
-                  textAlign: 'left',
+                  textAlign: isCollapsed ? 'center' : 'left',
                   transition: `all ${NAV_TRANSITION_MS}ms ease-in-out`,
                   opacity: allowed ? 1 : 0.78,
                   ...getKeyboardFocusStyle(focusedModuleId === mod.id)
                 }}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
-                  <span style={{ flexShrink: 0, display: 'inline-flex' }}>
-                    <ModuleNavIcon moduleId={mod.id} />
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '0.825rem',
-                      fontWeight: isActive ? 600 : 500,
-                      lineHeight: 1.25,
-                      color: !allowed ? NAV_TEXT_SECONDARY : isActive ? NAV_TEXT_PRIMARY : NAV_TEXT_PRIMARY
-                    }}
-                  >
-                    {mod.shortLabel}
-                  </span>
-                </span>
+                {isCollapsed ? (
+                  <>
+                    <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <ModuleNavIcon moduleId={mod.id} />
+                    </span>
+                    {!allowed ? (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          bottom: '4px',
+                          right: '4px',
+                          display: 'inline-flex',
+                          color: requiredTierStyle.textColor
+                        }}
+                      >
+                        <LockNavIcon />
+                      </span>
+                    ) : badgeCount > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          top: '7px',
+                          right: '7px',
+                          width: `${SIDEBAR_COLLAPSED_DOT_SIZE_PX}px`,
+                          height: `${SIDEBAR_COLLAPSED_DOT_SIZE_PX}px`,
+                          borderRadius: '50%',
+                          backgroundColor: isAlertModule ? NAV_ALERT_BG : '#38BDF8'
+                        }}
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+                      <span style={{ flexShrink: 0, display: 'inline-flex' }}>
+                        <ModuleNavIcon moduleId={mod.id} />
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.825rem',
+                          fontWeight: isActive ? 600 : 500,
+                          lineHeight: 1.25,
+                          color: !allowed ? NAV_TEXT_SECONDARY : isActive ? NAV_TEXT_PRIMARY : NAV_TEXT_PRIMARY,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}
+                      >
+                        {mod.shortLabel}
+                      </span>
+                    </span>
 
-                {!allowed ? (
-                  <span
-                    title={`Richiede ${requiredTierStyle.label}`}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      fontSize: '0.65rem',
-                      fontWeight: 700,
-                      padding: '0.15rem 0.45rem',
-                      borderRadius: '999px',
-                      backgroundColor: requiredTierStyle.bgColor,
-                      border: `1px solid ${requiredTierStyle.borderColor}`,
-                      color: requiredTierStyle.textColor,
-                      flexShrink: 0,
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    <LockNavIcon />
-                    <span>{mod.requiredTier === 'tier2' ? 'Pro' : 'Club'}</span>
-                  </span>
-                ) : badgeCount > 0 ? (
-                  <span
-                    aria-hidden="true"
-                    title={
-                      isAlertModule
-                        ? `${badgeCount} atleti richiedono verifica carico o clinica`
-                        : undefined
-                    }
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minWidth: '22px',
-                      height: '20px',
-                      padding: '0 0.4rem',
-                      borderRadius: '999px',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      fontVariantNumeric: 'tabular-nums',
-                      backgroundColor: isAlertModule ? NAV_ALERT_BG : NAV_BADGE_BG,
-                      color: isAlertModule ? '#ffffff' : NAV_ACTIVE_COLOR,
-                      flexShrink: 0
-                    }}
-                  >
-                    {formatBadgeCount(badgeCount)}
-                  </span>
-                ) : null}
+                    {!allowed ? (
+                      <span
+                        title={`Richiede ${requiredTierStyle.label}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          fontSize: '0.65rem',
+                          fontWeight: 700,
+                          padding: '0.15rem 0.45rem',
+                          borderRadius: '999px',
+                          backgroundColor: requiredTierStyle.bgColor,
+                          border: `1px solid ${requiredTierStyle.borderColor}`,
+                          color: requiredTierStyle.textColor,
+                          flexShrink: 0,
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        <LockNavIcon />
+                        <span>{mod.requiredTier === 'tier2' ? 'Pro' : 'Club'}</span>
+                      </span>
+                    ) : badgeCount > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        title={
+                          isAlertModule
+                            ? `${badgeCount} atleti richiedono verifica carico o clinica`
+                            : undefined
+                        }
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minWidth: '22px',
+                          height: '20px',
+                          padding: '0 0.4rem',
+                          borderRadius: '999px',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                          backgroundColor: isAlertModule ? NAV_ALERT_BG : NAV_BADGE_BG,
+                          color: isAlertModule ? '#ffffff' : NAV_ACTIVE_COLOR,
+                          flexShrink: 0
+                        }}
+                      >
+                        {formatBadgeCount(badgeCount)}
+                      </span>
+                    ) : null}
+                  </>
+                )}
               </button>
             </React.Fragment>
           );
         })}
       </nav>
+
+      {typeof onToggleCollapse === 'function' && (
+        <div
+          style={{
+            paddingTop: '0.75rem',
+            marginTop: '0.75rem',
+            borderTop: `1px solid ${NAV_BORDER_SUBTLE}`,
+            display: 'flex',
+            justifyContent: isCollapsed ? 'center' : 'flex-start'
+          }}
+        >
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            onFocus={handleToggleFocus}
+            onBlur={handleToggleBlur}
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? 'Espandi barra laterale' : 'Comprimi barra laterale'}
+            title={isCollapsed ? 'Espandi barra laterale' : 'Comprimi barra laterale'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: isCollapsed ? 'center' : 'flex-start',
+              gap: '0.6rem',
+              width: isCollapsed ? `${MIN_TOUCH_TARGET_PX}px` : '100%',
+              minWidth: `${MIN_TOUCH_TARGET_PX}px`,
+              minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+              padding: isCollapsed ? 0 : '0.5rem 0.7rem',
+              borderRadius: `${SIDEBAR_ITEM_RADIUS_PX}px`,
+              border: `1px solid ${NAV_BORDER_SUBTLE}`,
+              backgroundColor: 'rgba(255, 255, 255, 0.03)',
+              color: NAV_TEXT_SECONDARY,
+              fontSize: '0.8rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              transition: `all ${NAV_TRANSITION_MS}ms ease-in-out`,
+              ...getKeyboardFocusStyle(isToggleFocused)
+            }}
+          >
+            <svg
+              width={SIDEBAR_COLLAPSE_ICON_SIZE_PX}
+              height={SIDEBAR_COLLAPSE_ICON_SIZE_PX}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={{
+                flexShrink: 0,
+                transform: isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: `transform ${SIDEBAR_COLLAPSE_TRANSITION_MS}ms ease`
+              }}
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            {!isCollapsed && <span>Comprimi barra</span>}
+          </button>
+        </div>
+      )}
     </aside>
   );
 };

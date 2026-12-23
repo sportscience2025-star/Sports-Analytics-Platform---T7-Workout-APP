@@ -58,6 +58,13 @@ export const ContextSelectorTrigger: React.FC<ContextSelectorTriggerProps> = ({
   onFocus,
   onBlur,
 }) => {
+  const fullLabel =
+    isTeamMode && !isSingleAthleteLocked
+      ? selectedTeam?.name || 'Tutte le Squadre'
+      : selectedAthlete
+      ? `${selectedAthlete.name} ${selectedAthlete.surname}`
+      : 'Seleziona Atleta';
+
   return (
     <button
       ref={triggerRef}
@@ -69,7 +76,11 @@ export const ContextSelectorTrigger: React.FC<ContextSelectorTriggerProps> = ({
       aria-expanded={isSingleAthleteLocked ? undefined : isPopoverVisible}
       aria-controls={isPopoverVisible ? popoverId : undefined}
       aria-disabled={isSingleAthleteLocked ? 'true' : undefined}
-      title={isSingleAthleteLocked ? SINGLE_ATHLETE_LOCK_TOOLTIP : undefined}
+      title={
+        isSingleAthleteLocked
+          ? `${fullLabel} — ${SINGLE_ATHLETE_LOCK_TOOLTIP}`
+          : fullLabel
+      }
       aria-label={
         isSingleAthleteLocked
           ? 'Profilo atleta singolo nel Piano Base'
@@ -141,11 +152,7 @@ export const ContextSelectorTrigger: React.FC<ContextSelectorTriggerProps> = ({
             maxWidth: '180px',
           }}
         >
-          {isTeamMode && !isSingleAthleteLocked
-            ? selectedTeam?.name || 'Tutte le Squadre'
-            : selectedAthlete
-            ? `${selectedAthlete.name} ${selectedAthlete.surname}`
-            : 'Seleziona Atleta'}
+          {fullLabel}
         </span>
       </div>
 

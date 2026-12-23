@@ -59,8 +59,45 @@ type AnalysisSubTab =
   | 'vbt'
   | 'pap';
 
+interface AnalysisSubTabMeta {
+  readonly title: string;
+  readonly subtitle: string;
+}
+
 const DEFAULT_ATHLETE_DISPLAY_NAME = 'Atleta Attivo';
 const LAZY_FALLBACK_SKELETON_ROWS = 4;
+
+/** Titoli e sottotitoli dinamici dell'intestazione Data Analisi per ciascuna sotto-scheda. */
+const ANALYSIS_SUBTAB_META: Readonly<Record<AnalysisSubTab, AnalysisSubTabMeta>> = Object.freeze({
+  goniometer: {
+    title: 'Goniometro video',
+    subtitle: 'Misurazione deterministica degli angoli articolari su clip o fermo immagine locale.',
+  },
+  live_camera: {
+    title: 'Camera live e sensori T7',
+    subtitle: 'Monitoraggio ottico in tempo reale sincronizzato con sensori e telemetria T7.',
+  },
+  kinepose: {
+    title: 'Suite video: corsa e scatto',
+    subtitle: 'Analisi cinematica della meccanica di corsa, degli appoggi e della fase di accelerazione.',
+  },
+  team_fusion: {
+    title: 'Carico squadra',
+    subtitle: 'Quadro integrato di carico esterno, carico interno e stato di recupero del gruppo.',
+  },
+  rag_enclave: {
+    title: 'Documenti riservati',
+    subtitle: 'Consultazione protetta dell’archivio e verifica di eventuali conflitti tra scheda e referti.',
+  },
+  vbt: {
+    title: 'Analisi VBT',
+    subtitle: 'Profilo Forza-Velocità, stima del massimale 1RM, potenza massima e zone di carico.',
+  },
+  pap: {
+    title: 'Analisi PAP',
+    subtitle: 'Valutazione dei protocolli di potenziamento post-attivazione e della risposta prestativa.',
+  },
+});
 
 /**
  * Contenuto isolato del sotto-tab Profilo Forza-Velocità (VBT).
@@ -436,6 +473,7 @@ export const AnalysisView: React.FC = () => {
   const [showMethodReferences, setShowMethodReferences] = useState<boolean>(false);
 
   const athleteName = athleteFullName.trim() || DEFAULT_ATHLETE_DISPLAY_NAME;
+  const activeSubTabMeta = ANALYSIS_SUBTAB_META[activeSubTab];
   const viewState = !selectedAthlete ? 'empty' : 'populated';
 
   return (
@@ -508,24 +546,31 @@ export const AnalysisView: React.FC = () => {
             <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #f1f5f9)' }}>
               {isTier1
                 ? 'Revisione Biomeccanica Angoli Principali'
-                : 'Data Analysis — Profilo Forza-Velocità (VBT) & Analisi (PAP)'}
+                : activeSubTabMeta.title}
             </h2>
             <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary, #94a3b8)' }}>
               {isTier1
                 ? 'Goniometro video deterministico su clip o fermo immagine locale.'
-                : 'Modellazione biomeccanica predittiva del massimale 1RM, F0, Pmax, zone di allenamento e potenziamento PAP.'}
+                : activeSubTabMeta.subtitle}
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.6rem',
+              flexWrap: 'wrap',
+              minWidth: 0,
+              maxWidth: '100%',
+            }}
+          >
             {!isTier1 && (
               <div
                 role="tablist"
                 aria-label="Modalità analisi biomeccanica"
+                className="t7-subtab-rail"
                 style={{
-                  display: 'inline-flex',
-                  flexWrap: 'wrap',
-                  gap: '0.4rem',
                   background: 'var(--bg-surface, #111827)',
                   border: '1px solid var(--border, #1f293d)',
                   padding: '0.3rem',
@@ -587,7 +632,7 @@ export const AnalysisView: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  Analisi corsa e scatto
+                  Corsa e scatto
                 </button>
                 <button
                   type="button"
@@ -606,7 +651,7 @@ export const AnalysisView: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  Carico squadra e recupero
+                  Carico squadra
                 </button>
                 <button
                   type="button"
@@ -625,7 +670,7 @@ export const AnalysisView: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  Documenti riservati e controllo conflitti
+                  Documenti riservati
                 </button>
                 <button
                   type="button"
@@ -644,7 +689,7 @@ export const AnalysisView: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  Profilo Forza-Velocità (VBT)
+                  Profilo VBT
                 </button>
                 <button
                   type="button"
@@ -663,7 +708,7 @@ export const AnalysisView: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  Analisi (PAP)
+                  Analisi PAP
                 </button>
               </div>
             )}

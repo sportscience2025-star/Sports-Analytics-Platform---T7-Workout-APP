@@ -34,6 +34,11 @@ export const PROFILE_BUTTON_BG = '#171B23';
 export const HEADER_FOCUS_OUTLINE = '2px solid #38bdf8';
 export const HEADER_FOCUS_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 export const PROFILE_BUTTON_LABEL = 'Menu profilo e impostazioni utente';
+export const SEARCH_TRIGGER_LABEL = 'Cerca';
+export const SEARCH_TRIGGER_ARIA_LABEL = 'Apri cerca rapida';
+export const HEADER_SEARCH_ICON_SIZE_PX = 16;
+export const SEARCH_SHORTCUT_MAC_HINT = 'Cmd+K';
+export const SEARCH_SHORTCUT_DEFAULT_HINT = 'Ctrl+K';
 export const AUTH_REQUIRED_NOTICE = 'Accesso richiesto per le funzioni avanzate.';
 
 const ONBOARDING_SHORTCUTS = Object.freeze([
@@ -45,6 +50,8 @@ const ONBOARDING_SHORTCUTS = Object.freeze([
 export interface GlobalHeaderProps {
   /** Callback opzionale invocata al click sul marchio per tornare alla Dashboard. */
   onNavigateDashboard?: () => void;
+  /** Callback opzionale invocata per aprire la palette di ricerca rapida (Cmd/Ctrl+K). */
+  onOpenCommandPalette?: () => void;
   /** Callback opzionale invocata al click sul pulsante profilo utente. */
   onProfileClick?: () => void;
   /** Stato opzionale di apertura del menu profilo associato per `aria-expanded`. */
@@ -56,12 +63,24 @@ export interface GlobalHeaderProps {
 }
 
 /**
+ * Rileva in modo SSR-safe se il sistema operativo utilizza la scorciatoia Cmd+K (macOS/iOS).
+ * @returns Etichetta della scorciatoia (`Cmd+K` o `Ctrl+K`)
+ */
+function resolveSearchShortcutHint(): string {
+  if (typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform)) {
+    return SEARCH_SHORTCUT_MAC_HINT;
+  }
+  return SEARCH_SHORTCUT_DEFAULT_HINT;
+}
+
+/**
  * Barra fissa superiore della Global Navigation Shell con supporto safe-area e wrap mobile.
  * @param props Proprieta della testata (`onProfileClick`, `isProfileMenuOpen`, `defaultSessionPopoverOpen`, `headerRef`)
  * @returns Elemento `<header>` fisso ad alto contrasto con selettore di contesto e stato hardware
  */
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   onNavigateDashboard,
+  onOpenCommandPalette,
   onProfileClick,
   isProfileMenuOpen,
   defaultSessionPopoverOpen = false,
@@ -70,8 +89,10 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   const { tier, role, hasClinicalLicense, dataSilo, simulatorEnabled } = useTier();
   const auth = useOptionalAuth();
   const [isBrandFocused, setIsBrandFocused] = useState<boolean>(false);
+  const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
   const [isProfileFocused, setIsProfileFocused] = useState<boolean>(false);
   const profilePopoverId = useId();
+  const searchShortcutHint = resolveSearchShortcutHint();
 
   const handleSessionPopoverClose = useCallback((): void => {
     setIsProfileFocused(false);
@@ -145,6 +166,23 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     if (isKeyboardFocusTarget(event.currentTarget)) {
       setIsProfileFocused(true);
     }
+  }, []);
+
+  /**
+   * Attiva l'anello di focus accessibile sul pulsante ricerca rapida solo da tastiera.
+   * @param event Evento focus React del pulsante ricerca
+   */
+  const handleSearchFocus = useCallback((event: React.FocusEvent<HTMLButtonElement>): void => {
+    if (isKeyboardFocusTarget(event.currentTarget)) {
+      setIsSearchFocused(true);
+    }
+  }, []);
+
+  /**
+   * Disattiva l'anello di focus al blur del pulsante ricerca rapida.
+   */
+  const handleSearchBlur = useCallback((): void => {
+    setIsSearchFocused(false);
   }, []);
 
   /**
@@ -258,8 +296,77 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
         <ContextSelectorDropdown />
       </div>
 
-      {/* Sezione Destra: Stato Hardware BLE e Azioni Profilo */}
+      {/* Sezione Destra: Ricerca Rapida, Stato Hardware BLE e Azioni Profilo */}
       <div className="t7-header-actions-group" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: 'auto' }}>
+        {typeof onOpenCommandPalette === 'function' && (
+          <button
+            type="button"
+            className="t7-header-search-btn"
+            onClick={onOpenCommandPalette}
+            onFocus={handleSearchFocus}
+            onBlur={handleSearchBlur}
+            aria-label={`${SEARCH_TRIGGER_ARIA_LABEL} (${searchShortcutHint})`}
+            title={`${SEARCH_TRIGGER_ARIA_LABEL} (${searchShortcutHint})`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.45rem',
+              minWidth: `${PROFILE_BUTTON_SIZE_PX}px`,
+              minHeight: `${PROFILE_BUTTON_SIZE_PX}px`,
+              padding: '0 0.7rem',
+              borderRadius: '10px',
+              backgroundColor: PROFILE_BUTTON_BG,
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              color: '#cbd5e1',
+              fontSize: '0.78rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              transition: `all ${PROFILE_TRANSITION_MS}ms ease-in-out`,
+              ...(isSearchFocused
+                ? {
+                    outline: HEADER_FOCUS_OUTLINE,
+                    outlineOffset: '2px',
+                    boxShadow: HEADER_FOCUS_SHADOW
+                  }
+                : {})
+            }}
+          >
+            <svg
+              width={HEADER_SEARCH_ICON_SIZE_PX}
+              height={HEADER_SEARCH_ICON_SIZE_PX}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={{ flexShrink: 0 }}
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <span className="t7-header-search-label">{SEARCH_TRIGGER_LABEL}</span>
+            <kbd
+              className="t7-header-search-kbd"
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 600,
+                padding: '0.12rem 0.38rem',
+                borderRadius: '5px',
+                backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                color: '#94a3b8',
+                fontFamily: 'inherit'
+              }}
+            >
+              {searchShortcutHint}
+            </kbd>
+          </button>
+        )}
+
         <BleStatusPill />
 
         {/* Pulsante Menu Profilo / Sessione Utente (>= 44x44px) */}

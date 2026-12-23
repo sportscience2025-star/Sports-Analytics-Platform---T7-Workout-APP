@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { AppModuleId } from '../../types';
+import { AppModuleId, TierLevel } from '../../types';
 import { useTier } from '../../hooks/useTier';
 import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { TIER_STYLES } from './TierBadgeSwitcher';
@@ -46,6 +46,14 @@ import {
 
 export const BOTTOM_NAV_CLASS_NAME = 't7-bottom-nav';
 export const BOTTOM_SHEET_RADIUS_PX = 16;
+export const OVERFLOW_SHEET_MAX_HEIGHT = '65vh';
+
+/** Etichette compatte per i badge piano nello sheet mobile "Altro". */
+const COMPACT_TIER_BADGE_LABELS: Readonly<Record<TierLevel, string>> = Object.freeze({
+  tier1: 'Base',
+  tier2: 'Pro',
+  tier3: 'Club',
+});
 
 export interface BottomNavProps {
   /** Identificativo del modulo canonico attualmente attivo. */
@@ -178,6 +186,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             left: '12px',
             maxWidth: '420px',
             marginLeft: 'auto',
+            maxHeight: OVERFLOW_SHEET_MAX_HEIGHT,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
             backgroundColor: NAV_SHEET_GLASS_BG,
             backdropFilter: `blur(${NAV_BLUR_PX}px)`,
             WebkitBackdropFilter: `blur(${NAV_BLUR_PX}px)`,
@@ -252,6 +263,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
                 {!allowed ? (
                   <span
+                    title={`Richiede ${requiredTierStyle.label}`}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -263,11 +275,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                       backgroundColor: requiredTierStyle.bgColor,
                       border: `1px solid ${requiredTierStyle.borderColor}`,
                       color: requiredTierStyle.textColor,
-                      flexShrink: 0
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap'
                     }}
                   >
                     <LockNavIcon />
-                    <span>{requiredTierStyle.label}</span>
+                    <span>{COMPACT_TIER_BADGE_LABELS[mod.requiredTier]}</span>
                   </span>
                 ) : badgeCount > 0 ? (
                   <span
@@ -434,7 +447,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           onBlur={handleControlBlur}
           aria-haspopup="dialog"
           aria-expanded={isMoreOpen}
-          aria-controls={OVERFLOW_SHEET_ID}
+          aria-controls={isMoreOpen ? OVERFLOW_SHEET_ID : undefined}
           aria-label={isOverflowActive ? 'Altro (sezione attiva)' : 'Altro'}
           style={{
             position: 'relative',

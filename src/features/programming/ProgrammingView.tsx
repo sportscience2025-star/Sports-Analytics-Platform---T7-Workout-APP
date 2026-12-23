@@ -426,10 +426,8 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
           }}
         >
           <div
+            className="t7-subtab-rail"
             style={{
-              display: 'inline-flex',
-              flexWrap: 'wrap',
-              gap: '0.5rem',
               padding: '0.45rem',
               borderRadius: '12px',
               backgroundColor: SURFACE_CARD_BG,

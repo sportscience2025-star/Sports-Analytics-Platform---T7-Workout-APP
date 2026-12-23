@@ -12,4 +12,5 @@ export * from './navigation-config';
 export * from './SidebarNav';
 export * from './BottomNav';
 export * from './TierUpgradeModal';
+export * from './GlobalCommandPalette';
 export * from './GlobalNavigationShell';

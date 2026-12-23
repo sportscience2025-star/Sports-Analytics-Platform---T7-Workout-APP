@@ -12,10 +12,16 @@ import { useTier } from '../../hooks/useTier';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useFavorites } from '../../hooks/useFavorites';
 import { GlobalHeader, HEADER_HEIGHT_PX, SAFE_AREA_TOP_CSS } from './GlobalHeader';
-import { SidebarNav } from './SidebarNav';
+import {
+  SidebarNav,
+  SIDEBAR_COLLAPSED_WIDTH_PX,
+  SIDEBAR_COLLAPSE_TRANSITION_MS
+} from './SidebarNav';
 import { BottomNav } from './BottomNav';
 import { TierUpgradeModal } from './TierUpgradeModal';
-import { CanonicalModuleItem } from './navigation-config';
+import { GlobalCommandPalette } from './GlobalCommandPalette';
+import { CanonicalModuleItem, SIDEBAR_WIDTH_PX } from './navigation-config';
+import { readStorageSafe, writeStorageSafe } from '../../utils/storage-safe';
 
 export const SHELL_BG_COLOR = '#090B0E';
 export const SHELL_TEXT_COLOR = '#F3F5F7';
@@ -25,6 +31,10 @@ export const SHELL_MAIN_PADDING_TOP_CSS = `var(${HEADER_HEIGHT_CSS_VAR}, calc(${
 export const DEFAULT_ACTIVE_MODULE: AppModuleId = 'cockpit';
 export const SHELL_MAIN_CLASS = 't7-shell-main';
 export const SHELL_MAIN_NAV_CLASS = 't7-shell-main t7-shell-main--with-nav';
+export const SIDEBAR_COLLAPSED_STORAGE_KEY = 't7_sidebar_collapsed_v1';
+const COMMAND_PALETTE_SHORTCUT_KEY = 'k';
+const STORAGE_BOOL_TRUE = 'true';
+const STORAGE_BOOL_FALSE = 'false';
 
 export interface GlobalNavigationShellProps {
   /** Contenuto applicativo renderizzato nell'area principale. */
@@ -72,8 +82,31 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
 
   const [internalActiveModule, setInternalActiveModule] = useState<AppModuleId>(defaultModule);
   const [lockedModalModule, setLockedModalModule] = useState<CanonicalModuleItem | null>(null);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(
+    () => readStorageSafe(SIDEBAR_COLLAPSED_STORAGE_KEY) === STORAGE_BOOL_TRUE
+  );
   const shellRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+
+  const sidebarWidthPx = isSidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH_PX : SIDEBAR_WIDTH_PX;
+
+  // Scorciatoia globale Cmd/Ctrl+K per aprire o chiudere la palette di ricerca rapida.
+  useEffect(() => {
+    if (!showNavigation || typeof document === 'undefined') {
+      return;
+    }
+    const handleGlobalKeyDown = (event: KeyboardEvent): void => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === COMMAND_PALETTE_SHORTCUT_KEY) {
+        event.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    document.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleGlobalKeyDown);
+    };
+  }, [showNavigation]);
 
   // Sincronizza dinamicamente --t7-header-height con l'altezza reale della GlobalHeader (wrap mobile a 2 righe)
   useEffect(() => {
@@ -183,6 +216,37 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
     onModuleChange?.(unlockedModuleId);
   }, [activeModule, onModuleChange]);
 
+  /**
+   * Apre la palette di ricerca rapida globale (Cmd/Ctrl+K).
+   */
+  const handleOpenCommandPalette = useCallback((): void => {
+    setIsCommandPaletteOpen(true);
+  }, []);
+
+  /**
+   * Chiude la palette di ricerca rapida globale.
+   */
+  const handleCloseCommandPalette = useCallback((): void => {
+    setIsCommandPaletteOpen(false);
+  }, []);
+
+  /**
+   * Espande o comprime la barra laterale desktop persistendo la preferenza in localStorage.
+   */
+  const handleToggleSidebarCollapse = useCallback((): void => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      writeStorageSafe(
+        SIDEBAR_COLLAPSED_STORAGE_KEY,
+        next ? STORAGE_BOOL_TRUE : STORAGE_BOOL_FALSE
+      );
+      return next;
+    });
+  }, []);
+
+  // Regole responsive per larghezza sidebar desktop e compattazione pulsante ricerca su 390px mobile.
+  const dynamicShellCss = `@media (min-width: 1024px) { .t7-shell-main.t7-shell-main--with-nav { padding-left: ${sidebarWidthPx}px; transition: padding-left ${SIDEBAR_COLLAPSE_TRANSITION_MS}ms ease; } } @media (max-width: 640px) { .t7-header-search-btn { width: 44px; padding: 0 !important; gap: 0 !important; } .t7-header-search-label, .t7-header-search-kbd { display: none !important; } }`;
+
   return (
     <div
       ref={shellRef}
@@ -195,10 +259,13 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
         fontFamily: SHELL_FONT_FAMILY
       }}
     >
+      <style>{dynamicShellCss}</style>
+
       {/* Testata Fissa Superiore */}
       <GlobalHeader
         headerRef={headerRef}
         onNavigateDashboard={() => handleSelectModule(DEFAULT_ACTIVE_MODULE)}
+        onOpenCommandPalette={showNavigation ? handleOpenCommandPalette : undefined}
         onProfileClick={onProfileClick}
         isProfileMenuOpen={isProfileMenuOpen}
       />
@@ -211,6 +278,8 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
           onLockedModuleClick={handleLockedModuleClick}
           alertCount={effectiveAlertCount}
           favoritesCount={effectiveFavoritesCount}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebarCollapse}
         />
       )}
 
@@ -238,6 +307,15 @@ export const GlobalNavigationShell: React.FC<GlobalNavigationShellProps> = ({
           onLockedModuleClick={handleLockedModuleClick}
           alertCount={effectiveAlertCount}
           favoritesCount={effectiveFavoritesCount}
+        />
+      )}
+
+      {/* Palette di Ricerca Rapida Globale (Cmd/Ctrl+K) */}
+      {showNavigation && (
+        <GlobalCommandPalette
+          isOpen={isCommandPaletteOpen}
+          onClose={handleCloseCommandPalette}
+          onSelectModule={handleSelectModule}
         />
       )}
 
