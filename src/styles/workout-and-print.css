@@ -1,0 +1,692 @@
+/* ============================================================================
+ * src/styles/workout-and-print.css
+ * Workout wizard, clinical cards, v3 workout cards (@container), periodization
+ * tables, prebuilt grid, workout player rows, report actions, and A4 @media print.
+ * ============================================================================ */
+
+.wizard-container {
+    max-width: 700px;
+    margin: 0 auto;
+    background-color: var(--bg-surface);
+    padding: 2.5rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+}
+.btn-generate {
+    width: 100%;
+    max-width: 300px;
+    padding: 1rem;
+    font-size: 1.1rem;
+    /* Reuse btn-primary styles but make it bigger */
+    background-color: var(--primary);
+    color: white;
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-weight: 700;
+    box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.4);
+    transition: all 0.2s;
+}
+.btn-generate:hover {
+    background-color: var(--primary-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 15px 20px -3px rgba(59, 130, 246, 0.5);
+}
+.clinical-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+@media (min-width: 768px) {
+    .clinical-grid {
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+}
+.clinical-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1.25rem;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+.clinical-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary);
+    background: var(--bg-surface-hover);
+}
+.clinical-card.selected {
+    background: rgba(59, 130, 246, 0.15);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary);
+}
+.clinical-card.selected::after {
+    content: '?';
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    background: var(--primary);
+    color: white;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+.btn-generate.pulse {
+    animation: pulse-soft 2s infinite;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+    border-color: transparent;
+}
+.clinical-alert {
+    background: rgba(239, 68, 68, 0.1);
+    border-left: 4px solid var(--danger);
+    padding: 1rem;
+    margin: 1.5rem 0;
+    border-radius: var(--radius-sm);
+}
+.clinical-alert h4 { color: var(--danger); margin-bottom: 0.5rem; }
+.clinical-alert ul { padding-left: 1.5rem; color: var(--text-secondary); }
+.day-card {
+    background: rgba(15, 23, 42, 0.4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+.day-header {
+    background: rgba(255,255,255,0.03);
+    padding: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+}
+.ex-note { font-size: 0.8rem; color: var(--warning); display: block; margin-top: 0.25rem; }
+.clinical-section-v3 {
+    margin-top: 1.5rem;
+}
+.btn-generate-v3 {
+    background-color: #10b981;
+    color: white;
+    width: 100%;
+    height: 48px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-top: 2rem;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(16, 185, 129, 0.2);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.btn-generate-v3:hover {
+    background-color: #059669;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(16, 185, 129, 0.3);
+}
+.btn-generate-v3:disabled {
+    background-color: #d1d5db;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    color: #9ca3af;
+}
+.report-actions-v3 {
+    display: flex;
+    gap: 1rem;
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #374151;
+    justify-content: flex-end;
+}
+.report-actions-v3.report-actions-top {
+    margin-top: 1.25rem;
+    margin-bottom: 2rem;
+    padding-top: 0;
+    border-top: none;
+}
+@media (max-width: 600px) {
+    .report-actions-v3 {
+            flex-direction: column;
+}
+    .report-actions-v3 button {
+            width: 100%;
+}
+}
+.btn-pdf-export,
+.btn-close-report {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+}
+.btn-pdf-export {
+    background-color: #3b82f6; /* T7 Blue */
+    color: #ffffff;
+    box-shadow: 0 4px 6px rgba(59, 130, 246, 0.2);
+}
+.btn-pdf-export:hover {
+    background-color: #2563eb;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(59, 130, 246, 0.3);
+}
+.btn-close-report {
+    background-color: #374151; /* Dark Gray */
+    color: #f3f4f6;
+    border: 1px solid #4b5563;
+}
+.btn-close-report:hover {
+    background-color: #4b5563;
+    color: #ffffff;
+    border-color: #6b7280;
+}
+.print-only-dossier {
+    display: none !important;
+}
+@page {
+    size: A4 portrait;
+    margin: 10mm 12mm 12mm 12mm;
+}
+@media print {
+    *,
+    *::before,
+    *::after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            box-shadow: none !important;
+            text-shadow: none !important;
+}
+    body,
+    html {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            padding: 0 !important;
+}
+    header,
+    nav,
+    .bottom-nav,
+    #bottom-nav,
+    .report-actions-v3,
+    .report-actions-top,
+    .report-actions-bottom,
+    .phase-selector-section,
+    .screen-only-program-view,
+    .btn-ex-detail,
+    .ex-action-btn,
+    button,
+    input,
+    select,
+    .workout-wizard-container > .section-header,
+    .workout-wizard-container > div:first-of-type,
+    .workout-wizard-container > section:nth-of-type(2) {
+            display: none !important;
+}
+    .app-container,
+    .workout-wizard-container {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            width: 100% !important;
+            max-width: 100% !important;
+}
+    .print-only-dossier {
+            display: block !important;
+            width: 100% !important;
+}
+    .prog-table,
+    .ex-interactive-table,
+    table {
+            display: table !important;
+            width: 100% !important;
+            border-collapse: collapse !important;
+            margin-bottom: 8pt !important;
+}
+    .prog-table thead,
+    .ex-interactive-table thead,
+    thead {
+            display: table-header-group !important;
+}
+    .prog-table tbody,
+    .ex-interactive-table tbody,
+    tbody {
+            display: table-row-group !important;
+}
+    .prog-table tr,
+    tr {
+            display: table-row !important;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+}
+    .prog-table td,
+    .prog-table th,
+    .ex-interactive-table td,
+    .ex-interactive-table th,
+    td,
+    th {
+            display: table-cell !important;
+            padding: 4pt 6pt !important;
+            border: 0.75pt solid #cbd5e1 !important;
+            vertical-align: middle !important;
+            color: #0f172a !important;
+}
+    th {
+            background-color: #f1f5f9 !important;
+            font-weight: 700 !important;
+}
+    .prog-table td::before,
+    .ex-interactive-table td::before,
+    td::before {
+            content: none !important;
+            display: none !important;
+}
+    .master-header {
+            border-bottom: 2pt solid #0f172a !important;
+            padding-bottom: 6pt !important;
+            margin-bottom: 10pt !important;
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: flex-end !important;
+}
+    .master-header h1 {
+            font-size: 15pt !important;
+            font-weight: 800 !important;
+            margin: 0 !important;
+            color: #0f172a !important;
+            letter-spacing: -0.02em !important;
+}
+    .master-header .sub-title {
+            font-size: 8.5pt !important;
+            color: #475569 !important;
+            margin-top: 2pt !important;
+}
+    .master-header .doc-meta {
+            font-size: 8pt !important;
+            color: #64748b !important;
+            text-align: right !important;
+}
+    .passport-card {
+            background: #f8fafc !important;
+            border: 1pt solid #cbd5e1 !important;
+            border-radius: 3pt !important;
+            padding: 7pt 9pt !important;
+            margin-bottom: 10pt !important;
+            display: grid !important;
+            grid-template-columns: repeat(3, 1fr) !important;
+            gap: 5pt 10pt !important;
+            font-size: 8.5pt !important;
+            break-inside: avoid !important;
+}
+    .passport-item strong {
+            color: #334155 !important;
+}
+    .section-title {
+            font-size: 10pt !important;
+            font-weight: 700 !important;
+            color: #0f172a !important;
+            border-bottom: 1pt solid #cbd5e1 !important;
+            padding-bottom: 2pt !important;
+            margin: 9pt 0 5pt 0 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.03em !important;
+}
+    .rationale-grid {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 6pt !important;
+            margin-bottom: 8pt !important;
+}
+    .rationale-box {
+            border: 0.75pt solid #cbd5e1 !important;
+            border-radius: 3pt !important;
+            background: #f8fafc !important;
+            padding: 5pt 7pt !important;
+            font-size: 8pt !important;
+            break-inside: avoid !important;
+}
+    .rationale-box .r-title {
+            font-size: 7.5pt !important;
+            font-weight: 700 !important;
+            color: #1e40af !important;
+            text-transform: uppercase !important;
+            display: block !important;
+            margin-bottom: 2pt !important;
+}
+    .clinical-alert-box {
+            border: 1pt solid #d97706 !important;
+            background: #fffbeb !important;
+            border-radius: 3pt !important;
+            padding: 6pt 8pt !important;
+            margin-bottom: 8pt !important;
+            font-size: 8pt !important;
+            color: #92400e !important;
+            break-inside: avoid !important;
+}
+    .phase-banner {
+            background: #0f172a !important;
+            color: #ffffff !important;
+            padding: 5pt 8pt !important;
+            border-radius: 3pt !important;
+            margin: 10pt 0 7pt 0 !important;
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            break-after: avoid !important;
+            page-break-after: avoid !important;
+}
+    .phase-banner h2 {
+            font-size: 9.5pt !important;
+            font-weight: 800 !important;
+            margin: 0 !important;
+            letter-spacing: 0.02em !important;
+            color: #ffffff !important;
+}
+    .phase-banner .phase-meta {
+            font-size: 8pt !important;
+            color: #93c5fd !important;
+}
+    .day-card,
+    .clinical-alerts-v2 {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+            margin-bottom: 8pt !important;
+            border: 0.75pt solid #cbd5e1 !important;
+            background: #ffffff !important;
+}
+    .day-card {
+            padding: 6pt 8pt 4pt 8pt !important;
+            border-radius: 3pt !important;
+}
+    .day-header {
+            border-bottom: 0.75pt solid #e2e8f0 !important;
+            padding-bottom: 3pt !important;
+            margin-bottom: 4pt !important;
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: baseline !important;
+}
+    .day-title {
+            font-size: 9pt !important;
+            font-weight: 700 !important;
+            color: #0f172a !important;
+}
+    .day-focus {
+            font-size: 8pt !important;
+            color: #475569 !important;
+}
+    .aux-routine {
+            font-size: 7.5pt !important;
+            color: #475569 !important;
+            background: #f8fafc !important;
+            border: 0.5pt solid #e2e8f0 !important;
+            border-radius: 2pt !important;
+            padding: 2.5pt 5pt !important;
+            margin-bottom: 4pt !important;
+}
+    .badge-cat {
+            display: inline-block !important;
+            font-size: 7pt !important;
+            font-weight: 600 !important;
+            padding: 1pt 3pt !important;
+            border-radius: 2pt !important;
+            background: #e2e8f0 !important;
+            color: #334155 !important;
+}
+    .ex-note {
+            font-size: 7pt !important;
+            color: #64748b !important;
+            margin-top: 1pt !important;
+}
+    .log-box {
+            font-family: monospace !important;
+            font-size: 7.5pt !important;
+            color: #64748b !important;
+            background: #f8fafc !important;
+            border: 0.5pt dashed #cbd5e1 !important;
+            border-radius: 2pt !important;
+            padding: 2pt 4pt !important;
+            text-align: center !important;
+            white-space: nowrap !important;
+}
+    .bib-section {
+            margin-top: 8pt !important;
+            border-top: 1pt solid #cbd5e1 !important;
+            padding-top: 6pt !important;
+            break-inside: avoid !important;
+}
+    .bib-grid {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 3pt 8pt !important;
+            font-size: 7.25pt !important;
+            color: #475569 !important;
+            margin-top: 4pt !important;
+            line-height: 1.3 !important;
+}
+    .dossier-footer {
+            border-top: 0.75pt solid #cbd5e1 !important;
+            padding-top: 4pt !important;
+            margin-top: 10pt !important;
+            font-size: 7pt !important;
+            color: #94a3b8 !important;
+            display: flex !important;
+            justify-content: space-between !important;
+}
+    .page-break {
+            break-after: page !important;
+            page-break-after: always !important;
+}
+}
+@media (max-width: 768px) {
+    .report-actions-v3 {
+            flex-direction: column !important;
+            gap: 0.75rem !important;
+}
+    .report-actions-v3 button {
+            width: 100% !important;
+}
+}
+.workout-wizard-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.t7-workout-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+    container-name: workout-card;
+    background: var(--t7-bg-surface-1);
+    border: 1px solid var(--t7-border-subtle);
+    border-radius: var(--t7-radius-md);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    transition: border-color var(--duration-fast) ease;
+}
+.t7-workout-card:hover {
+    border-color: var(--t7-border-default);
+}
+.t7-workout-card--clinical {
+    border-color: rgba(240, 180, 41, 0.38);
+}
+.t7-workout-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+@container workout-card (min-width: 310px) {
+    .t7-workout-metrics-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+}
+@container workout-card (min-width: 470px) {
+    .t7-workout-metrics-grid {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+}
+.t7-metric-cell {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 0.5rem 0.35rem;
+    background: var(--t7-bg-surface-2);
+    border: 1px solid var(--t7-border-subtle);
+    border-radius: var(--t7-radius-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+}
+.t7-metric-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--t7-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+.t7-metric-value {
+    font-size: clamp(0.84rem, 2.5cqi, 0.96rem);
+    font-weight: 700;
+    color: var(--t7-text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+.t7-coach-note {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0.7rem;
+    background: var(--t7-bg-surface-2);
+    border: 1px solid var(--t7-border-subtle);
+    border-left: 2px solid var(--t7-status-caution);
+    border-radius: var(--t7-radius-sm);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--t7-text-secondary);
+}
+.t7-table-scroll-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--t7-border-subtle);
+    border-radius: var(--t7-radius-sm);
+    background: var(--t7-bg-surface-1);
+}
+.t7-timeline-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    table-layout: auto;
+}
+.t7-timeline-table thead tr {
+    background: var(--t7-bg-surface-2);
+}
+.t7-timeline-table th {
+    padding: 0.65rem 0.85rem;
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--t7-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid var(--t7-border-default);
+    white-space: nowrap;
+}
+.t7-timeline-table td {
+    padding: 0.75rem 0.85rem;
+    font-size: 0.825rem;
+    color: var(--t7-text-primary);
+    border-bottom: 1px solid var(--t7-border-subtle);
+    vertical-align: top;
+}
+.t7-timeline-table tbody tr:last-child td {
+    border-bottom: none;
+}
+.t7-timeline-table tbody tr:hover {
+    background: var(--t7-bg-surface-2);
+}
+.t7-col-nowrap {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.t7-col-focus {
+    min-width: 260px;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.45;
+    color: var(--t7-text-secondary);
+}
+.t7-prebuilt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+.t7-prebuilt-grid > * {
+    min-width: 0;
+}
+.t7-player-set-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+}
+.t7-player-set-label {
+    min-width: 52px;
+}
+.t7-player-set-field {
+    min-width: 0;
+}
+@media (max-width: 560px) {
+    .t7-player-set-row {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 0.55rem;
+}
+    .t7-player-set-label {
+            grid-column: 1 / 2;
+            grid-row: 1;
+            min-width: 0;
+}
+    .t7-player-set-check {
+            grid-column: 2 / 3;
+            grid-row: 1;
+            justify-self: end;
+}
+}

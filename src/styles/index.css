@@ -1,0 +1,9 @@
+/* ============================================================================
+ * src/styles/index.css
+ * Master stylesheet entry point — preserves exact CSS cascade order.
+ * ============================================================================ */
+
+@import './tokens-and-base.css';
+@import './shell-and-layout.css';
+@import './catalog-and-modals.css';
+@import './workout-and-print.css';
