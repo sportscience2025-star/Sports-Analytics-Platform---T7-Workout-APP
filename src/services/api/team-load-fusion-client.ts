@@ -15,6 +15,7 @@ import {
   type TierLevel,
 } from '../../types/tier';
 import { readApiEnvironment } from './api-client';
+import { getApiAuthCallbacks } from './auth-context-registry';
 import {
   API_BASE_PATH,
   API_ERROR_CODE_FORBIDDEN,
@@ -279,7 +280,8 @@ export class TeamLoadFusionClient {
     this.baseUrl = options.baseUrl ?? env.apiBaseUrl;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : undefined);
-    this.getAuthToken = options.getAuthToken;
+    this.getAuthToken =
+      options.getAuthToken ?? (() => getApiAuthCallbacks().getAuthToken?.());
     this.cloudEnabled = options.cloudEnabled ?? env.useCloudBackend;
   }
 

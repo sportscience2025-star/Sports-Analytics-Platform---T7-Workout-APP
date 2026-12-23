@@ -87,6 +87,11 @@ export const CLINICAL_STAFF_ROLES: readonly UserRole[] = Object.freeze([
   'dietitian'
 ]);
 
+/** Ruoli sanitari abilitati a detenere una licenza clinica (iscrizione albo professionale). */
+export const LICENSED_CLINICAL_ROLES: readonly UserRole[] = Object.freeze([
+  ...CLINICAL_STAFF_ROLES
+]);
+
 export const ORTHOPEDIC_REHAB_ROLES: readonly UserRole[] = Object.freeze([
   'team_doctor',
   'sports_doctor',

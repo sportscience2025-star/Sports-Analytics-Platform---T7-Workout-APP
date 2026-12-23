@@ -25,6 +25,7 @@ import {
   type UserRole,
 } from '../../types/tier';
 import { readApiEnvironment } from '../api/api-client';
+import { getApiAuthCallbacks } from '../api/auth-context-registry';
 import {
   AUTH_SCHEME_BEARER,
   DEFAULT_API_TIMEOUT_MS,
@@ -39,6 +40,7 @@ import {
   type AuthTokenProvider,
   type ClubTenantIdProvider,
   type FetchLike,
+  type UnauthorizedRefreshHandler,
 } from '../api/http-engine-adapter';
 import { syncQueueService, type SyncQueueService } from '../storage/sync-queue';
 
@@ -95,6 +97,7 @@ export interface UnifiedExportServiceOptions {
   readonly useCloudBackend?: boolean;
   readonly getAuthToken?: AuthTokenProvider;
   readonly getClubTenantId?: ClubTenantIdProvider;
+  readonly onUnauthorized?: UnauthorizedRefreshHandler;
   readonly fetchFn?: FetchLike;
   readonly timeoutMs?: number;
   readonly isOnlineFn?: () => boolean;
@@ -193,6 +196,7 @@ const EXCEL_NUMFMT_SEC = '0 "s"';
 
 const HTTP_SUCCESS_STATUS_MIN = 200;
 const HTTP_SUCCESS_STATUS_MAX = 299;
+const HTTP_STATUS_UNAUTHORIZED = 401;
 const BLOB_REVOKE_DELAY_MS = 1000;
 const DEFAULT_OFFLINE_USER_ID = 'offline_export_user';
 const DEFAULT_OFFLINE_CLUB_ID = 'offline_club_pending';
@@ -1152,6 +1156,7 @@ export class UnifiedExportService {
   private readonly useCloudBackend: boolean;
   private readonly getAuthToken?: AuthTokenProvider;
   private readonly getClubTenantId?: ClubTenantIdProvider;
+  private readonly onUnauthorized?: UnauthorizedRefreshHandler;
   private readonly fetchFn?: FetchLike;
   private readonly timeoutMs: number;
   private readonly isOnlineFn: () => boolean;
@@ -1169,8 +1174,13 @@ export class UnifiedExportService {
       options.useCloudBackend !== undefined
         ? options.useCloudBackend
         : env.useCloudBackend || options.apiBaseUrl !== undefined || options.fetchFn !== undefined;
-    this.getAuthToken = options.getAuthToken;
-    this.getClubTenantId = options.getClubTenantId;
+    this.getAuthToken =
+      options.getAuthToken ?? (() => getApiAuthCallbacks().getAuthToken?.());
+    this.getClubTenantId =
+      options.getClubTenantId ?? (() => getApiAuthCallbacks().getClubTenantId?.());
+    this.onUnauthorized =
+      options.onUnauthorized ??
+      (() => getApiAuthCallbacks().onUnauthorized?.() ?? Promise.resolve(null));
     this.fetchFn =
       options.fetchFn ??
       (typeof globalThis.fetch === TYPEOF_FUNCTION
@@ -1430,12 +1440,25 @@ export class UnifiedExportService {
           headers[HEADER_AUTHORIZATION] = `${AUTH_SCHEME_BEARER} ${rawToken.trim()}`;
         }
 
-        const response = await this.fetchFn(url, {
+        let response = await this.fetchFn(url, {
           method: HTTP_METHOD_POST,
           headers,
           body: JSON.stringify(cloudPayload),
           signal: controller.signal,
         });
+
+        if (response.status === HTTP_STATUS_UNAUTHORIZED && this.onUnauthorized) {
+          const refreshedToken = await this.onUnauthorized();
+          if (typeof refreshedToken === 'string' && refreshedToken.trim().length > 0) {
+            headers[HEADER_AUTHORIZATION] = `${AUTH_SCHEME_BEARER} ${refreshedToken.trim()}`;
+            response = await this.fetchFn(url, {
+              method: HTTP_METHOD_POST,
+              headers,
+              body: JSON.stringify(cloudPayload),
+              signal: controller.signal,
+            });
+          }
+        }
 
         const isSuccess2xx =
           response.status >= HTTP_SUCCESS_STATUS_MIN &&

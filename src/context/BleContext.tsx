@@ -37,6 +37,7 @@ import {
 } from '../types';
 import { sanitizeNumeric, clampToRange } from '../utils/metrology-guard';
 import { readStorageSafe, writeStorageSafe } from '../utils/storage-safe';
+import { resolveDefaultSimulatorEnabled } from '../utils/rbac-policy';
 
 // ============================================================================
 // COSTANTI HARDWARE, TEMPISTICHE, GATT UUID E CINEMATICA (REGOLA 02)
@@ -586,6 +587,10 @@ export const BleProvider: React.FC<BleProviderProps> = ({
   const devicesRef = useRef<readonly BleDeviceInfo[]>(devices);
   devicesRef.current = devices;
 
+  const isSimulatorAllowed = useMemo<boolean>(() => {
+    return resolveDefaultSimulatorEnabled() || autoStartSimulator === true;
+  }, [autoStartSimulator]);
+
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [isSimulatorActive, setIsSimulatorActive] = useState<boolean>(() => {
@@ -594,6 +599,9 @@ export const BleProvider: React.FC<BleProviderProps> = ({
     }
     if (typeof autoStartSimulator === 'boolean') {
       return autoStartSimulator;
+    }
+    if (!resolveDefaultSimulatorEnabled()) {
+      return false;
     }
     return readStorageSafe(STORAGE_KEY_BLE_SIMULATOR) === 'true';
   });
@@ -1248,12 +1256,17 @@ export const BleProvider: React.FC<BleProviderProps> = ({
   /**
    * Attiva o disattiva il simulatore locale a 10 Hz persistendone lo stato in localStorage.
    * Connette automaticamente i dispositivi simulati consentiti dal Tier quando attivato e li disconnette quando spento.
+   * In produzione (`resolveDefaultSimulatorEnabled() === false`), l'attivazione e bloccata salvo `autoStartSimulator={true}`.
    * @param active Stato target opzionale; se omesso inverte lo stato corrente
    * @returns void
    */
   const toggleSimulator = useCallback(
     (active?: boolean): void => {
       const nextState = typeof active === 'boolean' ? active : !isSimulatorActiveRef.current;
+
+      if (nextState && !isSimulatorAllowed) {
+        return;
+      }
 
       if (nextState && !isBleEnabledForTier(allowedTier)) {
         setConnectionError(MSG_ERR_TIER1_BLE_BLOCKED);
@@ -1294,7 +1307,7 @@ export const BleProvider: React.FC<BleProviderProps> = ({
         }
       }
     },
-    [allowedTier, cancelDeviceTransition]
+    [allowedTier, cancelDeviceTransition, isSimulatorAllowed]
   );
 
   // Applica il gating del Tier in caso di cambio dinamico del piano di abbonamento

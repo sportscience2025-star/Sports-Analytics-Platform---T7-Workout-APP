@@ -13,7 +13,7 @@
 
 import {
   DataSiloPartition,
-  NUTRITION_PRESCRIPTION_ROLES,
+  LICENSED_CLINICAL_ROLES,
   SILO1_CONSUMER,
   SILO1_PRO,
   SILO2_CLUB_BUNKER,
@@ -109,17 +109,18 @@ export function isValidRole(value: unknown): value is UserRole {
 }
 
 /**
- * Verifica l'idoneita legale a possedere una licenza clinica per prescrizione nutrizionale (Art. 348 c.p.).
+ * Verifica l'idoneita legale a detenere una licenza clinica professionale (medici, fisioterapisti, nutrizionisti, dietisti).
+ * La prescrizione nutrizionale resta strettamente vincolata a `canPrescribeNutrition` / `NUTRITION_PRESCRIPTION_ROLES` (Art. 348 c.p.).
  *
  * @param tier - Livello di abbonamento attivo
  * @param role - Ruolo RBAC dell'utente
- * @returns true solo per Tier >= 2 e professioni sanitarie/nutrizionali abilitate
+ * @returns true solo per Tier >= 2 e professioni sanitarie abilitate in `LICENSED_CLINICAL_ROLES`
  */
 export function canHoldClinicalLicense(tier: TierLevel, role: UserRole): boolean {
   if (tier === TIER_LEVEL_CONSUMER) {
     return false;
   }
-  return NUTRITION_PRESCRIPTION_ROLES.includes(role);
+  return LICENSED_CLINICAL_ROLES.includes(role);
 }
 
 /**

@@ -9,10 +9,11 @@
  * Conforme ad ADR-01 (Thin Client), Regola 01 (zero emoji, strict TS) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
+import { LoadingSkeleton } from '../../components/common';
 import {
   ACCENT_CYAN,
   MIN_TOUCH_TARGET_PX,
@@ -22,12 +23,8 @@ import {
   TEXT_SECONDARY_CONTRAST,
   getCommonFocusStyle,
 } from '../../components/common/ui-state-utils';
-import { WorkoutWizardView } from '../../components/wizard/WorkoutWizardView';
 import type { FormattedExercise } from '../../types/program';
 import type { MacrocycleTier2Response } from '../../services/api/contracts';
-import { AnamnesticTriageWizard } from './AnamnesticTriageWizard';
-import { TeamMicrocycleMDXView } from './TeamMicrocycleMDXView';
-import { ReadinessDashboardView } from '../readiness';
 import {
   PrebuiltProgramsCatalog,
   resolvePresetForDailyWorkout,
@@ -35,6 +32,32 @@ import {
   type PrebuiltProgramPreset,
 } from './PrebuiltProgramsCatalog';
 import { WorkoutPlayerView } from './WorkoutPlayerView';
+
+const LAZY_SUBTAB_SKELETON_ROWS = 4;
+
+const LazyWorkoutWizardView = lazy(() =>
+  import('../../components/wizard/WorkoutWizardView').then((module) => ({
+    default: module.WorkoutWizardView,
+  }))
+);
+
+const LazyAnamnesticTriageWizard = lazy(() =>
+  import('./AnamnesticTriageWizard').then((module) => ({
+    default: module.AnamnesticTriageWizard,
+  }))
+);
+
+const LazyTeamMicrocycleMDXView = lazy(() =>
+  import('./TeamMicrocycleMDXView').then((module) => ({
+    default: module.TeamMicrocycleMDXView,
+  }))
+);
+
+const LazyReadinessDashboardView = lazy(() =>
+  import('../readiness').then((module) => ({
+    default: module.ReadinessDashboardView,
+  }))
+);
 
 export type ProgrammingWorkspaceMode =
   | 'catalog'
@@ -477,19 +500,27 @@ export const ProgrammingView: React.FC<ProgrammingViewProps> = ({
           siloPartition={dataSilo}
         />
       ) : mode === 'anamnestic' ? (
-        <AnamnesticTriageWizard
-          initialMacrocycle={savedAnamnesticMacrocycle}
-          onMacrocycleGenerated={setSavedAnamnesticMacrocycle}
-          onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
-        />
+        <Suspense fallback={<LoadingSkeleton rows={LAZY_SUBTAB_SKELETON_ROWS} />}>
+          <LazyAnamnesticTriageWizard
+            initialMacrocycle={savedAnamnesticMacrocycle}
+            onMacrocycleGenerated={setSavedAnamnesticMacrocycle}
+            onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
+          />
+        </Suspense>
       ) : mode === 'mdx_team' && isTier3 ? (
-        <TeamMicrocycleMDXView
-          onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
-        />
+        <Suspense fallback={<LoadingSkeleton rows={LAZY_SUBTAB_SKELETON_ROWS} />}>
+          <LazyTeamMicrocycleMDXView
+            onLaunchSessionInPlayer={handleLaunchAnamnesticSessionInPlayer}
+          />
+        </Suspense>
       ) : mode === 'readiness' && isTier3 ? (
-        <ReadinessDashboardView />
+        <Suspense fallback={<LoadingSkeleton rows={LAZY_SUBTAB_SKELETON_ROWS} />}>
+          <LazyReadinessDashboardView />
+        </Suspense>
       ) : (
-        <WorkoutWizardView />
+        <Suspense fallback={<LoadingSkeleton rows={LAZY_SUBTAB_SKELETON_ROWS} />}>
+          <LazyWorkoutWizardView />
+        </Suspense>
       )}
     </div>
   );

@@ -37,6 +37,11 @@ export const TIER_FOCUS_RING_OUTLINE = '2px solid #38bdf8';
 export const TIER_FOCUS_RING_SHADOW = '0 0 0 3px rgba(56, 189, 248, 0.35)';
 
 export const TIER_OPTIONS: readonly TierLevel[] = Object.freeze(['tier1', 'tier2', 'tier3']);
+export const DEFAULT_ROLE_BY_TIER: Readonly<Record<TierLevel, UserRole>> = Object.freeze({
+  tier1: 'athlete',
+  tier2: 'sc_coach',
+  tier3: 'head_coach'
+});
 
 export interface TierStyleConfig {
   label: string;
@@ -113,6 +118,7 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
   const {
     isOpen,
     toggle,
+    close,
     containerRef,
     triggerRef
   } = useDismissiblePopover({
@@ -121,14 +127,24 @@ export const TierBadgeSwitcher: React.FC<TierBadgeSwitcherProps> = ({
   });
 
   /**
-   * Applica il livello Tier selezionato nel contesto RBAC mantenendo aperto il popover per testare ruoli/licenza.
+   * Applica il livello Tier selezionato nel contesto RBAC, imposta un ruolo predefinito coerente
+   * per il piano scelto e chiude il popover.
    * @param targetTier Livello abbonamento scelto dall'utente
    */
   const handleSelectTier = useCallback(
     (targetTier: TierLevel): void => {
+      const targetAllowedRoles = ALLOWED_ROLES_BY_TIER[targetTier];
+      const nextRole: UserRole =
+        targetTier === 'tier1'
+          ? DEFAULT_ROLE_BY_TIER.tier1
+          : role === 'athlete' || !targetAllowedRoles.includes(role)
+            ? DEFAULT_ROLE_BY_TIER[targetTier]
+            : role;
       setTier(targetTier);
+      setRole(nextRole);
+      close(false);
     },
-    [setTier]
+    [role, setTier, setRole, close]
   );
 
   /**

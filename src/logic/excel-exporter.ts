@@ -7,7 +7,7 @@
  * Rispetta la Regola 01 (Zero emoji spontanee) e Regola R1 (Zero any, TypeScript strict).
  */
 
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
 import type { WorkoutProgram } from '../types/program';
 
 const EXCEL_NUMFMT_KG = '0.0 "kg"';
@@ -122,6 +122,8 @@ export async function exportProgramToExcel(
   program: WorkoutProgram,
   customFileName?: string
 ): Promise<void> {
+  const excelMod = await import('exceljs');
+  const ExcelJS = excelMod.default ?? excelMod;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'T7 Workout App';
   workbook.lastModifiedBy = 'T7 Workout App';

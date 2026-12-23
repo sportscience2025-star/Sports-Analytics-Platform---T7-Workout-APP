@@ -224,7 +224,7 @@ assert.strictEqual(normalizeRoleForTier(TIER_LEVEL_CONSUMER, 'team_doctor'), 'at
 assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_CONSUMER, 'athlete'), false);
 assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_CONSUMER, 'clinical_nutritionist'), false);
 assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_PRO, 'sc_coach'), false);
-assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_PRO, 'physiotherapist'), false);
+assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_PRO, 'physiotherapist'), true);
 assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_PRO, 'clinical_nutritionist'), true);
 assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_PRO, 'dietitian'), true);
 assert.strictEqual(canHoldClinicalLicense(TIER_LEVEL_PRO, 'sports_doctor'), true);

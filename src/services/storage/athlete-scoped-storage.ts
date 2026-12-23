@@ -44,9 +44,18 @@ const SESSION_AND_LEGACY_LOCAL_KEYS: readonly string[] = Object.freeze([
   't7_active_context',
   't7_simulated_tier',
   't7_simulated_role',
+  't7_simulated_clinical_license',
+  't7_ble_simulator_active',
   LEGACY_FAVORITES_STORAGE_KEY,
   LEGACY_CUSTOM_EXERCISES_STORAGE_KEY,
 ]);
+
+const SESSION_LOCAL_STORAGE_PREFIXES: readonly string[] = Object.freeze([
+  't7_current_program:',
+  't7_last_export:',
+]);
+
+const RAG_INDEXEDDB_NAME = 't7_rag_db';
 
 /** Parametri di scoping multi-tenant per atleta e partizione Silo */
 export interface AthleteStorageScope {
@@ -734,7 +743,8 @@ export class AthleteScopedStorageService {
   }
 
   /**
-   * Pulisce integralmente cache in-memory e tutti i 4 store IndexedDB canonici al logout o cambio utente,
+   * Pulisce integralmente cache in-memory, tutti i 4 store IndexedDB canonici, il database RAG ausiliario
+   * (`t7_rag_db`) e le chiavi di sessione/prefisso in `localStorage` al logout o cambio utente,
    * emettendo FAVORITES_UPDATED_EVENT per azzerare i badge UI montati (F-02 / GDPR Art. 9).
    *
    * @returns Promise risolta al termine della pulizia
@@ -748,6 +758,7 @@ export class AthleteScopedStorageService {
       this.engine.clear(STORE_WORKOUT_SESSIONS),
       this.engine.clear(STORE_STUDY_NOTES),
       this.engine.clear(STORE_OFFLINE_QUEUE),
+      deleteIndexedDbDatabaseSafe(RAG_INDEXEDDB_NAME),
     ]);
     if (typeof window !== TYPEOF_WINDOW && window.localStorage) {
       for (const key of SESSION_AND_LEGACY_LOCAL_KEYS) {
@@ -757,9 +768,53 @@ export class AthleteScopedStorageService {
           // Ignora eventuali restrizioni di accesso a localStorage in contesti sandbox/privati
         }
       }
+      try {
+        const prefixedKeysToRemove: string[] = [];
+        for (let i = 0; i < window.localStorage.length; i += 1) {
+          const key = window.localStorage.key(i);
+          if (
+            key !== null &&
+            SESSION_LOCAL_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))
+          ) {
+            prefixedKeysToRemove.push(key);
+          }
+        }
+        for (const key of prefixedKeysToRemove) {
+          try {
+            window.localStorage.removeItem(key);
+          } catch {
+            // Ignora eventuali restrizioni di accesso a localStorage su singola chiave
+          }
+        }
+      } catch {
+        // Ignora eventuali restrizioni di enumerazione localStorage in contesti sandbox/privati
+      }
     }
     dispatchSessionPurgedFavoritesEvent();
   }
+}
+
+/**
+ * Elimina in sicurezza un database IndexedDB ausiliario (es. `t7_rag_db`) senza bloccare il logout.
+ * Protetta contro ambienti Node/SSR privi di `indexedDB` o rifiuti/blocchi del browser.
+ *
+ * @param dbName - Nome del database IndexedDB da eliminare
+ * @returns Promise risolta al completamento o in caso di indisponibilità di IndexedDB
+ */
+function deleteIndexedDbDatabaseSafe(dbName: string): Promise<void> {
+  if (typeof indexedDB === TYPEOF_WINDOW || typeof indexedDB.deleteDatabase !== 'function') {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    try {
+      const request = indexedDB.deleteDatabase(dbName);
+      request.onsuccess = (): void => resolve();
+      request.onerror = (): void => resolve();
+      request.onblocked = (): void => resolve();
+    } catch {
+      resolve();
+    }
+  });
 }
 
 /** Istanza singleton del servizio di persistenza athlete-scoped */

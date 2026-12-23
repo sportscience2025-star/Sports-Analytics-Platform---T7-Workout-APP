@@ -6,8 +6,6 @@
  * Rispetta la Regola 01 (Zero emoji) e Regola R1 (Zero any, TypeScript strict).
  */
 
-import ExcelJS from 'exceljs';
-
 export interface ParsedDocument {
   id: string;
   fileName: string;
@@ -62,6 +60,8 @@ export function parseTextDocument(content: string, fileName: string = 'documento
  * @returns Testo strutturato estratto da tutti i fogli di lavoro
  */
 export async function extractTextFromExcelBuffer(buffer: ArrayBuffer): Promise<string> {
+  const excelMod = await import('exceljs');
+  const ExcelJS = excelMod.default ?? excelMod;
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
   const textParts: string[] = [];

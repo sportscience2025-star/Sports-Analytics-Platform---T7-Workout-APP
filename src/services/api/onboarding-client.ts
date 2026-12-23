@@ -43,6 +43,7 @@ import {
   type AuthTokenProvider,
   type FetchLike,
 } from './http-engine-adapter';
+import { getApiAuthCallbacks } from './auth-context-registry';
 import { CLOUD_BACKEND_FLAG_ENABLED, readApiEnvironment } from './api-client';
 
 // ============================================================================
@@ -679,7 +680,8 @@ export class HttpOnboardingClient implements ConsumerOnboardingClient {
     readonly fetchFn?: FetchLike;
   }) {
     this.baseUrl = options.baseUrl;
-    this.getAuthToken = options.getAuthToken;
+    this.getAuthToken =
+      options.getAuthToken ?? (() => getApiAuthCallbacks().getAuthToken?.());
     this.timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
     this.fetchFn =
       options.fetchFn ??

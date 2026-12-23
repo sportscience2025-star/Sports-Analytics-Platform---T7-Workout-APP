@@ -26,6 +26,7 @@ import {
 import { allExercises, getExerciseById } from '../../data/exercises';
 import { syncQueueService, type SyncQueueService } from '../storage/sync-queue';
 import { readApiEnvironment } from './api-client';
+import { getApiAuthCallbacks } from './auth-context-registry';
 import {
   API_BASE_PATH,
   API_ERROR_CODE_FORBIDDEN,
@@ -1433,7 +1434,8 @@ export class TeamMicrocycleClient {
     this.baseUrl = (options.baseUrl ?? env.apiBaseUrl).replace(/\/+$/, '');
     this.cloudEnabled = options.cloudEnabled ?? env.useCloudBackend;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
-    this.getAuthToken = options.getAuthToken;
+    this.getAuthToken =
+      options.getAuthToken ?? (() => getApiAuthCallbacks().getAuthToken?.());
     this.fetchImpl =
       options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : undefined);
     this.syncQueue = options.syncQueue ?? syncQueueService;

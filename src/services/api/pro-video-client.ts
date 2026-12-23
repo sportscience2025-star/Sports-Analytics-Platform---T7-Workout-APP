@@ -50,6 +50,7 @@ import {
   type AuthTokenProvider,
   type FetchLike,
 } from './http-engine-adapter';
+import { getApiAuthCallbacks } from './auth-context-registry';
 import { readApiEnvironment } from './api-client';
 import { computeAuditSha256Hex } from './onboarding-client';
 
@@ -405,7 +406,8 @@ export class ProVideoClient {
     this.baseUrl = (options.baseUrl ?? env.apiBaseUrl).replace(/\/+$/, '');
     this.cloudEnabled = options.cloudEnabled ?? env.useCloudBackend;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
-    this.getAuthToken = options.getAuthToken;
+    this.getAuthToken =
+      options.getAuthToken ?? (() => getApiAuthCallbacks().getAuthToken?.());
     this.fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : undefined);
   }
 

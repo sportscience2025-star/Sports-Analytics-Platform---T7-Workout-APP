@@ -31,6 +31,7 @@ import {
   type UnauthorizedRefreshHandler,
 } from './http-engine-adapter';
 import { mapHttpStatusToGatewayError } from './contracts';
+import { getApiAuthCallbacks } from './auth-context-registry';
 
 // ============================================================================
 // COSTANTI DI CONFIGURAZIONE CLIENT E SYNC DRAIN WORKER
@@ -157,9 +158,13 @@ export function createEngineClient(
   if (useCloud && resolvedBaseUrl.length > 0) {
     return new HttpEngineAdapter({
       baseUrl: resolvedBaseUrl,
-      getAuthToken: options.getAuthToken,
-      getClubTenantId: options.getClubTenantId,
-      onUnauthorized: options.onUnauthorized,
+      getAuthToken:
+        options.getAuthToken ?? (() => getApiAuthCallbacks().getAuthToken?.()),
+      getClubTenantId:
+        options.getClubTenantId ?? (() => getApiAuthCallbacks().getClubTenantId?.()),
+      onUnauthorized:
+        options.onUnauthorized ??
+        (() => getApiAuthCallbacks().onUnauthorized?.() ?? Promise.resolve(null)),
       timeoutMs: options.timeoutMs,
       fetchFn: options.fetchFn,
     });
@@ -253,7 +258,8 @@ export class SyncDrainWorker {
     const env = readApiEnvironment();
     this.syncQueue = options.syncQueue ?? syncQueueService;
     this.baseUrl = (options.baseUrl ?? env.apiBaseUrl).trim();
-    this.getAuthToken = options.getAuthToken;
+    this.getAuthToken =
+      options.getAuthToken ?? (() => getApiAuthCallbacks().getAuthToken?.());
     this.fetchFn =
       options.fetchFn ??
       (typeof globalThis.fetch === TYPEOF_FUNCTION

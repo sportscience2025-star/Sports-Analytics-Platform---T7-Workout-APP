@@ -21,7 +21,13 @@ import { useTier } from './hooks/useTier';
 import { useAthleteContext } from './hooks/useAthleteContext';
 import { useFavorites } from './hooks/useFavorites';
 import { isAuthorizedForTeamAlerts } from './features/home/home-mock-data';
-import { createEngineClient, EngineApiProvider } from './services/api';
+import { createEngineClient, SyncDrainWorker } from './services/api/api-client';
+import { EngineApiProvider } from './services/api/useEngineApi';
+import {
+  clearApiAuthCallbacks,
+  registerApiAuthCallbacks,
+  type ApiAuthCallbacks
+} from './services/api/auth-context-registry';
 import {
   GlobalNavigationShell,
   TierUpgradeModal,
@@ -1229,7 +1235,8 @@ export const T7AppShell: React.FC = () => {
 
 /**
  * Bridge React che collega AuthContext (JWT Bearer, tenant Club e silent refresh su HTTP 401)
- * all'adapter API esposto tramite EngineApiProvider (F-01 / ADR-01).
+ * all'adapter API esposto tramite EngineApiProvider, registra i callback nel registro globale
+ * per i client singleton e avvia il SyncDrainWorker offline-first (F-01 / ADR-01).
  * @param props Figli React da avvolgere nel contesto API autenticato
  * @returns EngineApiProvider configurato con i callback auth piu recenti tramite ref
  */
@@ -1238,17 +1245,41 @@ const AuthBoundApiProvider: React.FC<{ readonly children: React.ReactNode }> = (
   const authRef = useRef(auth);
   authRef.current = auth;
 
+  const authCallbacks = useMemo<ApiAuthCallbacks>(
+    () => ({
+      getAuthToken: () => authRef.current.getValidAccessToken(),
+      getClubTenantId: () => authRef.current.claims?.tenantId,
+      onUnauthorized: async () => {
+        const refreshed = await authRef.current.refreshSession();
+        return refreshed?.accessToken ?? null;
+      }
+    }),
+    []
+  );
+
+  // Registrazione immediata tramite ref per rendere disponibili i callback auth fin dal primo render
+  registerApiAuthCallbacks(authCallbacks);
+
+  useEffect(() => {
+    registerApiAuthCallbacks(authCallbacks);
+    const syncWorker = new SyncDrainWorker({
+      getAuthToken: () => authRef.current.getValidAccessToken()
+    });
+    syncWorker.start();
+    return () => {
+      syncWorker.stop();
+      clearApiAuthCallbacks();
+    };
+  }, [authCallbacks]);
+
   const adapter = useMemo(
     () =>
       createEngineClient({
-        getAuthToken: () => authRef.current.getValidAccessToken(),
-        getClubTenantId: () => authRef.current.claims?.tenantId,
-        onUnauthorized: async () => {
-          const refreshed = await authRef.current.refreshSession();
-          return refreshed?.accessToken ?? null;
-        }
+        getAuthToken: authCallbacks.getAuthToken,
+        getClubTenantId: authCallbacks.getClubTenantId,
+        onUnauthorized: authCallbacks.onUnauthorized
       }),
-    []
+    [authCallbacks]
   );
 
   return <EngineApiProvider adapter={adapter}>{children}</EngineApiProvider>;

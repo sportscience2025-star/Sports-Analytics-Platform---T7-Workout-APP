@@ -6,9 +6,11 @@
  * Conforme ad ADR-03 (Rigore Metrologico SI), Regola 01 (zero emoji, solo SVG) e Regola 02.
  */
 
-import React, { useState, useCallback, useId } from 'react';
+import React, { useState, useCallback, useId, useContext } from 'react';
 import { useBle } from '../../hooks/useBle';
 import { isDeviceAllowedForTier } from '../../context/BleContext';
+import { TierContext } from '../../context/TierContext';
+import { resolveDefaultSimulatorEnabled } from '../../utils/rbac-policy';
 import { useDismissiblePopover, isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
 import { BleDeviceInfo, BleDeviceType } from '../../types';
 import {
@@ -63,6 +65,8 @@ export const BLE_DEVICE_TYPE_LABELS: Readonly<Record<BleExtendedDeviceType, stri
 export interface BleStatusPillProps {
   /** Permette di aprire il popover al primo render per test statici. */
   defaultOpen?: boolean;
+  /** Abilita i pulsanti di simulazione BLE (default da TierContext se presente, altrimenti da ambiente runtime). */
+  simulatorEnabled?: boolean;
 }
 
 /**
@@ -76,12 +80,18 @@ export function getBleDeviceTypeLabel(deviceType: BleExtendedDeviceType): string
 
 /**
  * Pillola di stato BLE nella GlobalHeader con popover diagnostico e telemetria SI a 10 Hz.
- * @param props Proprieta opzionali del componente (es. `defaultOpen`)
+ * @param props Proprietà opzionali del componente (`defaultOpen`, `simulatorEnabled`)
  * @returns Elemento React con trigger BLE e pannello di controllo dispositivi
  */
 export const BleStatusPill: React.FC<BleStatusPillProps> = ({
-  defaultOpen = false
+  defaultOpen = false,
+  simulatorEnabled
 }) => {
+  const tierContext = useContext(TierContext);
+  const isSimulatorUiEnabled =
+    typeof simulatorEnabled === 'boolean'
+      ? simulatorEnabled
+      : (tierContext?.simulatorEnabled ?? resolveDefaultSimulatorEnabled());
   const {
     devices,
     connectedDevices,
@@ -509,57 +519,61 @@ export const BleStatusPill: React.FC<BleStatusPillProps> = ({
             </div>
           )}
 
-          {/* Azioni rapide di testing / simulazione */}
+          {/* Azioni rapide di testing / simulazione (solo quando abilitate) e scansione BLE */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            <button
-              type="button"
-              disabled={!isBleAllowedForTier}
-              aria-disabled={!isBleAllowedForTier ? 'true' : undefined}
-              onClick={handleToggleSimulator}
-              onFocus={(e) => handleControlFocus('btn-sim', e)}
-              onBlur={() => handleControlBlur('btn-sim')}
-              style={{
-                width: '100%',
-                minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
-                padding: '0.45rem 0.6rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                backgroundColor: isSimulatorActive ? 'rgba(245, 158, 11, 0.22)' : 'rgba(56, 189, 248, 0.16)',
-                color: isSimulatorActive ? '#fbbf24' : '#38bdf8',
-                border: '1px solid rgba(56, 189, 248, 0.25)',
-                borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
-                opacity: !isBleAllowedForTier ? BLE_DISABLED_OPACITY : 1,
-                cursor: !isBleAllowedForTier ? 'not-allowed' : 'pointer',
-                ...getFocusStyle('btn-sim')
-              }}
-            >
-              {isSimulatorActive ? 'Arresta modalità di prova' : 'Avvia modalità di prova 10 Hz'}
-            </button>
+            {isSimulatorUiEnabled && (
+              <>
+                <button
+                  type="button"
+                  disabled={!isBleAllowedForTier}
+                  aria-disabled={!isBleAllowedForTier ? 'true' : undefined}
+                  onClick={handleToggleSimulator}
+                  onFocus={(e) => handleControlFocus('btn-sim', e)}
+                  onBlur={() => handleControlBlur('btn-sim')}
+                  style={{
+                    width: '100%',
+                    minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
+                    padding: '0.45rem 0.6rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    backgroundColor: isSimulatorActive ? 'rgba(245, 158, 11, 0.22)' : 'rgba(56, 189, 248, 0.16)',
+                    color: isSimulatorActive ? '#fbbf24' : '#38bdf8',
+                    border: '1px solid rgba(56, 189, 248, 0.25)',
+                    borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
+                    opacity: !isBleAllowedForTier ? BLE_DISABLED_OPACITY : 1,
+                    cursor: !isBleAllowedForTier ? 'not-allowed' : 'pointer',
+                    ...getFocusStyle('btn-sim')
+                  }}
+                >
+                  {isSimulatorActive ? 'Arresta modalità di prova' : 'Avvia modalità di prova 10 Hz'}
+                </button>
 
-            <button
-              type="button"
-              disabled={!isBleAllowedForTier}
-              aria-disabled={!isBleAllowedForTier ? 'true' : undefined}
-              onClick={handleGenerateMockRep}
-              onFocus={(e) => handleControlFocus('btn-mock-rep', e)}
-              onBlur={() => handleControlBlur('btn-mock-rep')}
-              style={{
-                width: '100%',
-                minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
-                padding: '0.45rem 0.6rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                backgroundColor: 'rgba(16, 185, 129, 0.16)',
-                color: '#34d399',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
-                opacity: !isBleAllowedForTier ? BLE_DISABLED_OPACITY : 1,
-                cursor: !isBleAllowedForTier ? 'not-allowed' : 'pointer',
-                ...getFocusStyle('btn-mock-rep')
-              }}
-            >
-              Genera ripetizione di prova
-            </button>
+                <button
+                  type="button"
+                  disabled={!isBleAllowedForTier}
+                  aria-disabled={!isBleAllowedForTier ? 'true' : undefined}
+                  onClick={handleGenerateMockRep}
+                  onFocus={(e) => handleControlFocus('btn-mock-rep', e)}
+                  onBlur={() => handleControlBlur('btn-mock-rep')}
+                  style={{
+                    width: '100%',
+                    minHeight: `${BLE_ACTION_MIN_HEIGHT_PX}px`,
+                    padding: '0.45rem 0.6rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                    color: '#34d399',
+                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    borderRadius: `${BLE_BORDER_RADIUS_BUTTON_PX}px`,
+                    opacity: !isBleAllowedForTier ? BLE_DISABLED_OPACITY : 1,
+                    cursor: !isBleAllowedForTier ? 'not-allowed' : 'pointer',
+                    ...getFocusStyle('btn-mock-rep')
+                  }}
+                >
+                  Genera ripetizione di prova
+                </button>
+              </>
+            )}
 
             <button
               type="button"

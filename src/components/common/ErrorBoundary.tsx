@@ -6,6 +6,9 @@
  */
 
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
+import { athleteScopedStorage } from '../../services/storage/athlete-scoped-storage';
+
+const MIN_TOUCH_TARGET_PX = 44;
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -15,6 +18,7 @@ interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
   errorInfo: ErrorInfo | null;
+  confirmResetPending: boolean;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -24,6 +28,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       hasError: false,
       error: null,
       errorInfo: null,
+      confirmResetPending: false,
     };
   }
 
@@ -32,7 +37,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
    * @param error - Errore generato
    */
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
-    return { hasError: true, error };
+    return { hasError: true, error, confirmResetPending: false };
   }
 
   /**
@@ -49,21 +54,35 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
    * Resetta lo stato dell'ErrorBoundary e ricarica l'applicazione.
    */
   private handleReset = (): void => {
-    this.setState({ hasError: false, error: null, errorInfo: null });
+    this.setState({ hasError: false, error: null, errorInfo: null, confirmResetPending: false });
     window.location.reload();
   };
 
   /**
-   * Cancella il localStorage in caso di dati corrotti e riavvia l'app.
+   * Annulla la richiesta di ripristino dei dati locali tornando alle azioni principali.
+   */
+  private handleCancelHardReset = (): void => {
+    this.setState({ confirmResetPending: false });
+  };
+
+  /**
+   * Gestisce il ripristino in 2 passaggi: prima richiede conferma esplicita,
+   * poi svuota lo storage di sessione tramite athleteScopedStorage e riavvia l'app.
    */
   private handleHardReset = (): void => {
-    try {
-      localStorage.clear();
-      sessionStorage.clear();
-    } catch (e) {
-      console.warn('[T7 ErrorBoundary] Impossibile cancellare storage:', e);
+    if (!this.state.confirmResetPending) {
+      this.setState({ confirmResetPending: true });
+      return;
     }
-    window.location.href = window.location.pathname;
+
+    void athleteScopedStorage
+      .purgeSessionStorage()
+      .catch((e: unknown) => {
+        console.warn('[T7 ErrorBoundary] Impossibile ripristinare lo storage di sessione:', e);
+      })
+      .finally(() => {
+        window.location.href = window.location.pathname;
+      });
   };
 
   render(): ReactNode {
@@ -110,7 +129,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                   Si è verificato un errore imprevisto
                 </h2>
                 <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8' }}>
-                  T7 Workout Analytics Crash Recovery
+                  Ripristino applicazione dopo errore imprevisto
                 </p>
               </div>
             </div>
@@ -130,38 +149,91 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               {this.state.error?.message || 'Errore sconosciuto'}
             </div>
 
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                onClick={this.handleReset}
-                style={{
-                  padding: '0.625rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: '#6366f1',
-                  color: '#ffffff',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  cursor: 'pointer'
-                }}
-              >
-                Ricarica Applicazione
-              </button>
-              <button
-                onClick={this.handleHardReset}
-                style={{
-                  padding: '0.625rem 1.25rem',
-                  borderRadius: '8px',
-                  border: '1px solid #334155',
-                  backgroundColor: 'transparent',
-                  color: '#94a3b8',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  cursor: 'pointer'
-                }}
-              >
-                Ripristino Dati & Cache
-              </button>
-            </div>
+            {this.state.confirmResetPending ? (
+              <div style={{
+                backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                border: '1px solid rgba(220, 38, 38, 0.45)',
+                borderRadius: '10px',
+                padding: '1rem'
+              }}>
+                <p style={{ margin: '0 0 0.875rem 0', fontSize: '0.875rem', color: '#fecaca', lineHeight: 1.5 }}>
+                  Confermi il ripristino? I dati di sessione locali dell&apos;applicazione verranno rimossi prima del riavvio.
+                </p>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={this.handleHardReset}
+                    style={{
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.625rem 1.25rem',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: '#dc2626',
+                      color: '#ffffff',
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Conferma ripristino
+                  </button>
+                  <button
+                    type="button"
+                    onClick={this.handleCancelHardReset}
+                    style={{
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.625rem 1.25rem',
+                      borderRadius: '8px',
+                      border: '1px solid #475569',
+                      backgroundColor: 'transparent',
+                      color: '#e2e8f0',
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Annulla
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={this.handleReset}
+                  style={{
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    padding: '0.625rem 1.25rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: '#6366f1',
+                    color: '#ffffff',
+                    fontWeight: 600,
+                    fontSize: '0.875rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Ricarica applicazione
+                </button>
+                <button
+                  type="button"
+                  onClick={this.handleHardReset}
+                  style={{
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    padding: '0.625rem 1.25rem',
+                    borderRadius: '8px',
+                    border: '1px solid #334155',
+                    backgroundColor: 'transparent',
+                    color: '#94a3b8',
+                    fontWeight: 600,
+                    fontSize: '0.875rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Ripristino dati e cache
+                </button>
+              </div>
+            )}
           </div>
         </div>
       );
