@@ -38,6 +38,26 @@ export interface WizardSessionCardProps {
 }
 
 /**
+ * Formatta l'etichetta di carico della card esercizio preservando lo zero esplicito (es. 0% o 0kg).
+ *
+ * @param loadPct1RM - Carico percentuale su 1RM (può essere 0)
+ * @param loadKg - Carico assoluto in chilogrammi (può essere 0)
+ * @returns Stringa formattata (`0%`, `75%`, `60kg`) oppure `'Auto'` se assente
+ */
+function formatExerciseLoadLabel(
+  loadPct1RM: number | undefined,
+  loadKg: number | undefined
+): string {
+  if (loadPct1RM !== null && loadPct1RM !== undefined && Number.isFinite(loadPct1RM)) {
+    return `${loadPct1RM}%`;
+  }
+  if (loadKg !== null && loadKg !== undefined && Number.isFinite(loadKg)) {
+    return `${loadKg}kg`;
+  }
+  return 'Auto';
+}
+
+/**
  * Renderizza una card seduta completa con warm-up, lista esercizi con 6 box metrici e defaticamento.
  *
  * @param props - Fase, dati seduta e callback di modifica/sostituzione/rimozione
@@ -284,7 +304,7 @@ export const WizardSessionCard: React.FC<WizardSessionCardProps> = ({
                     className="t7-metric-value"
                     style={{ color: 'var(--t7-status-optimal, #16C784)' }}
                   >
-                    {ex.loadPct1RM ? `${ex.loadPct1RM}%` : ex.loadKg ? `${ex.loadKg}kg` : 'Auto'}
+                    {formatExerciseLoadLabel(ex.loadPct1RM, ex.loadKg)}
                   </span>
                 </div>
               </div>

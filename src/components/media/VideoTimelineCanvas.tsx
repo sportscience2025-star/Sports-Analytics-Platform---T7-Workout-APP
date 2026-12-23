@@ -50,6 +50,12 @@ const SPLIT_BADGE_BASE_STYLE: React.CSSProperties = {
   pointerEvents: 'none'
 };
 
+/** Richiesta esterna di posizionamento temporale della testina video. */
+export interface VideoTimelineSeekRequest {
+  readonly id: number;
+  readonly timeSec: number;
+}
+
 /** Proprieta del componente `VideoTimelineCanvas`. */
 export interface VideoTimelineCanvasProps {
   src: string;
@@ -60,6 +66,7 @@ export interface VideoTimelineCanvasProps {
   initialSplitPct?: number;
   initialGoniometerActive?: boolean;
   angleDisplayOverride?: number | null;
+  seekRequest?: VideoTimelineSeekRequest | null;
   onMediaDimensionsChange?: (dims: { readonly width: number; readonly height: number }) => void;
   showSplitToggle?: boolean;
   showGoniometerToggle?: boolean;
@@ -87,7 +94,7 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
   const {
     src, poster, fps = DEFAULT_VIDEO_FPS, muted = true,
     initialSplitMode = false, initialSplitPct = DEFAULT_SPLIT_PCT,
-    initialGoniometerActive = false, angleDisplayOverride, onMediaDimensionsChange,
+    initialGoniometerActive = false, angleDisplayOverride, seekRequest, onMediaDimensionsChange,
     showSplitToggle = true, showGoniometerToggle = true, showFilmstrip = true,
     filmstripFrameCount = MAX_FILMSTRIP_FRAMES, filmstripThumbnails,
     eventMarkers = [], stickmanLandmarks = [], stickmanEdges = [],
@@ -99,6 +106,7 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const draggingVertexIndexRef = useRef<number | null>(null);
+  const lastHandledSeekIdRef = useRef<number | null>(null);
 
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [videoDims, setVideoDims] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -109,6 +117,38 @@ export function VideoTimelineCanvas(props: VideoTimelineCanvasProps): React.Reac
   const [goniometerPoints, setGoniometerPoints] = useState<NormalizedPoint2D[]>([]);
 
   const stepper = useVideoFrameStepper({ videoRef, fps, onFrameChange });
+
+  // Resetta i punti del goniometro e le dimensioni intrinseche al cambio sorgente video
+  useEffect(() => {
+    draggingVertexIndexRef.current = null;
+    setGoniometerPoints([]);
+    setVideoDims({ width: 0, height: 0 });
+  }, [src]);
+
+  // Esegue il seek esterno sul tag <video> una sola volta per ogni seekRequest.id valido
+  useEffect(() => {
+    if (!seekRequest || !Number.isFinite(seekRequest.timeSec)) {
+      return;
+    }
+    if (lastHandledSeekIdRef.current === seekRequest.id) {
+      return;
+    }
+    lastHandledSeekIdRef.current = seekRequest.id;
+    const safeTime = Math.max(0, seekRequest.timeSec);
+    const video = videoRef.current;
+    const clampedTime =
+      video && Number.isFinite(video.duration) && video.duration > 0
+        ? Math.min(video.duration, safeTime)
+        : safeTime;
+    if (video) {
+      try {
+        video.currentTime = clampedTime;
+      } catch {
+        // Ignora eventuali errori di seek prima del caricamento metadati
+      }
+    }
+    stepper.seekToTime(clampedTime);
+  }, [seekRequest, stepper.seekToTime]);
 
   const letterboxRect = useMemo<LetterboxRect>(
     () => computeLetterboxRect(videoDims.width, videoDims.height, viewportSize.width, viewportSize.height),

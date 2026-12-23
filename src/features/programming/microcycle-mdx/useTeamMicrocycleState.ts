@@ -216,10 +216,11 @@ export function useTeamMicrocycleState({
     setSelectedWeekNumber((prev) => Math.min(prev, safeTotal));
   }, []);
 
+  /** Prepara il feedback di condivisione scheda senza esporre ID o ancore tecniche interne. */
   const handleShareAthleteCard = useCallback((): void => {
     const targetName = sanitizeDisplayText(athleteFullName, 'Atleta Selezionato');
     setShareFeedback(
-      `Scheda ${activeDay.dayCode} (${activeDay.dayLabel}) preparata per ${targetName} con collegamento video 4K #catalog-elite-4k (ID esercizio: ${activeDay.video4kExerciseId}).`
+      `Scheda ${activeDay.dayCode} (${activeDay.dayLabel}) preparata per ${targetName} con collegamento al video 4K.`
     );
   }, [athleteFullName, activeDay]);
 

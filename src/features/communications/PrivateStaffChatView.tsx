@@ -41,6 +41,8 @@ import { formatItalianDateTime, formatUserRoleLabel } from '../roster/role-label
 export const COMMUNICATIONS_MAX_WIDTH_PX = 1280;
 export const COMMUNICATIONS_PADDING_CSS = '1.25rem';
 const COMMUNICATIONS_BLOCKED_ROLES: readonly UserRole[] = Object.freeze(['athlete', 'researcher']);
+const DISABLED_SEND_BUTTON_OPACITY = 0.5;
+const DISABLED_SEND_BUTTON_BG = SURFACE_SUBTLE_BG;
 
 export interface PrivateStaffChatViewProps {
   /** Override stato 4-stati UI per test deterministici. */
@@ -83,6 +85,8 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
 
   const [isInboxOpen, setIsInboxOpen] = useState<boolean>(defaultInboxOpen);
   const [composerBody, setComposerBody] = useState<string>('');
+
+  const isSendDisabled = comm.isSubmitting || composerBody.trim().length === 0;
 
   const resolvedState: ViewStateStatus =
     viewStateOverride ?? (comm.channels.length === 0 ? 'empty' : 'populated');
@@ -360,16 +364,19 @@ export const PrivateStaffChatView: React.FC<PrivateStaffChatViewProps> = ({
                 />
                 <button
                   type="submit"
-                  disabled={comm.isSubmitting || composerBody.trim().length === 0}
+                  disabled={isSendDisabled}
                   style={{
                     minHeight: `${MIN_TOUCH_TARGET_PX}px`,
                     padding: '0 1.15rem',
                     borderRadius: '10px',
-                    border: 'none',
-                    backgroundColor: ACCENT_INDIGO,
-                    color: TEXT_PRIMARY_CONTRAST,
+                    border: isSendDisabled ? `1px solid ${SURFACE_BORDER_SUBTLE}` : 'none',
+                    backgroundColor: isSendDisabled ? DISABLED_SEND_BUTTON_BG : ACCENT_INDIGO,
+                    color: isSendDisabled ? TEXT_MUTED_SAFE : TEXT_PRIMARY_CONTRAST,
                     fontWeight: 700,
-                    cursor: comm.isSubmitting || composerBody.trim().length === 0 ? 'not-allowed' : 'pointer',
+                    opacity: isSendDisabled ? DISABLED_SEND_BUTTON_OPACITY : 1,
+                    boxShadow: 'none',
+                    cursor: isSendDisabled ? 'not-allowed' : 'pointer',
+                    transition: 'background-color 0.15s ease, opacity 0.15s ease',
                   }}
                 >
                   {comm.isSubmitting ? 'Invio...' : 'Invia Messaggio Cifrato'}

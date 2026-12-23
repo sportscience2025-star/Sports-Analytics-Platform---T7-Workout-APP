@@ -134,6 +134,7 @@ export const VectorTelestratorOverlay: React.FC<VectorTelestratorOverlayProps> =
           <VideoTimelineCanvas
             src={streamSrc}
             poster={poster}
+            seekRequest={ctrl.seekRequest}
             showSplitToggle={true}
             showGoniometerToggle={true}
             showFilmstrip={true}

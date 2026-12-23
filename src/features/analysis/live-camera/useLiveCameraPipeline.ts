@@ -52,7 +52,7 @@ export interface UseLiveCameraPipelineReturn {
   readonly isShareModalOpen: boolean;
   readonly setIsShareModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   readonly stopLivePipeline: () => void;
-  readonly handleStartLiveCamera: () => Promise<void>;
+  readonly handleStartLiveCamera: (overrideFacingMode?: 'environment' | 'user') => Promise<void>;
   readonly handleStartSimulatedPoseWorker: () => void;
   readonly handleEvaluateAndSaveSession: () => Promise<void>;
 }
@@ -261,79 +261,89 @@ export function useLiveCameraPipeline(): UseLiveCameraPipelineReturn {
 
   /**
    * Avvia lo stream live WebRTC (`ideal` 60fps -> fallback 30fps) o segnala assenza fotocamera.
+   *
+   * @param overrideFacingMode Direzione fotocamera opzionale da usare al posto dello stato corrente
    */
-  const handleStartLiveCamera = async (): Promise<void> => {
-    stopLivePipeline();
-    const requestId = cameraRequestIdRef.current;
-    setCameraError(null);
-    setSaveError(null);
+  const handleStartLiveCamera = useCallback(
+    async (overrideFacingMode?: 'environment' | 'user'): Promise<void> => {
+      const targetFacingMode: 'environment' | 'user' =
+        overrideFacingMode === 'environment' || overrideFacingMode === 'user'
+          ? overrideFacingMode
+          : facingMode;
 
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError(
-        'Fotocamera dal vivo non disponibile in questo browser: puoi avviare l\'anteprima simulata del movimento.'
-      );
-      return;
-    }
+      stopLivePipeline();
+      const requestId = cameraRequestIdRef.current;
+      setCameraError(null);
+      setSaveError(null);
 
-    const stopStreamTracks = (target: MediaStream): void => {
-      for (const track of target.getTracks()) {
-        track.stop();
-      }
-    };
-
-    let stream: MediaStream | null = null;
-    let resolvedFps = IDEAL_CAMERA_FPS_HIGH;
-
-    try {
-      stream = await navigator.mediaDevices.getUserMedia(
-        buildLiveCameraConstraints(facingMode, IDEAL_CAMERA_FPS_HIGH)
-      );
-    } catch {
-      try {
-        resolvedFps = IDEAL_CAMERA_FPS_FALLBACK;
-        stream = await navigator.mediaDevices.getUserMedia(
-          buildLiveCameraConstraints(facingMode, IDEAL_CAMERA_FPS_FALLBACK)
-        );
-      } catch (fallbackErr: unknown) {
-        if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
-          return;
-        }
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         setCameraError(
-          fallbackErr instanceof Error
-            ? `Accesso alla fotocamera negato o non disponibile: ${fallbackErr.message}`
-            : 'Accesso alla fotocamera non disponibile.'
+          'Fotocamera dal vivo non disponibile in questo browser: puoi avviare l\'anteprima simulata del movimento.'
         );
         return;
       }
-    }
 
-    if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
-      stopStreamTracks(stream);
-      return;
-    }
+      const stopStreamTracks = (target: MediaStream): void => {
+        for (const track of target.getTracks()) {
+          track.stop();
+        }
+      };
 
-    mediaStreamRef.current = stream;
-    setActiveFps(resolvedFps);
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream;
+      let stream: MediaStream | null = null;
+      let resolvedFps = IDEAL_CAMERA_FPS_HIGH;
+
       try {
-        await videoRef.current.play();
+        stream = await navigator.mediaDevices.getUserMedia(
+          buildLiveCameraConstraints(targetFacingMode, IDEAL_CAMERA_FPS_HIGH)
+        );
       } catch {
-        // Ignora blocchi autoplay su mobile se playsInline è gestito dal browser
+        try {
+          resolvedFps = IDEAL_CAMERA_FPS_FALLBACK;
+          stream = await navigator.mediaDevices.getUserMedia(
+            buildLiveCameraConstraints(targetFacingMode, IDEAL_CAMERA_FPS_FALLBACK)
+          );
+        } catch (fallbackErr: unknown) {
+          if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+            return;
+          }
+          setCameraError(
+            fallbackErr instanceof Error
+              ? `Accesso alla fotocamera negato o non disponibile: ${fallbackErr.message}`
+              : 'Accesso alla fotocamera non disponibile.'
+          );
+          return;
+        }
       }
-    }
 
-    if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
-      stopStreamTracks(stream);
-      if (mediaStreamRef.current === stream) {
-        mediaStreamRef.current = null;
+      if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+        stopStreamTracks(stream);
+        return;
       }
-      return;
-    }
 
-    setCameraMode('webrtc');
-    startPoseWorkerLoop(true);
-  };
+      mediaStreamRef.current = stream;
+      setActiveFps(resolvedFps);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        try {
+          await videoRef.current.play();
+        } catch {
+          // Ignora blocchi autoplay su mobile se playsInline è gestito dal browser
+        }
+      }
+
+      if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+        stopStreamTracks(stream);
+        if (mediaStreamRef.current === stream) {
+          mediaStreamRef.current = null;
+        }
+        return;
+      }
+
+      setCameraMode('webrtc');
+      startPoseWorkerLoop(true);
+    },
+    [facingMode, startPoseWorkerLoop, stopLivePipeline]
+  );
 
   /**
    * Avvia la pipeline Pose Worker on-device in modalita simulata senza fotocamera fisica.
@@ -385,10 +395,16 @@ export function useLiveCameraPipeline(): UseLiveCameraPipelineReturn {
 
   /**
    * Alterna tra fotocamera posteriore (`environment`) e frontale (`user`).
+   * Se lo stream WebRTC è attivo, lo riavvia chiudendo prima le tracce correnti.
    */
   const toggleFacingMode = useCallback((): void => {
-    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
-  }, []);
+    const nextFacingMode: 'environment' | 'user' =
+      facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextFacingMode);
+    if (cameraMode === 'webrtc' || mediaStreamRef.current !== null) {
+      void handleStartLiveCamera(nextFacingMode);
+    }
+  }, [cameraMode, facingMode, handleStartLiveCamera]);
 
   return {
     viewportRef,

@@ -13,7 +13,10 @@ import { SILO2_CLUB_BUNKER } from '../../../types/tier';
 import { useTier } from '../../../hooks/useTier';
 import { useOptionalAuth } from '../../../hooks/useAuth';
 import { useAthleteContext } from '../../../hooks/useAthleteContext';
-import type { TimelineEventMarker } from '../../../components/media/VideoTimelineCanvas';
+import type {
+  TimelineEventMarker,
+  VideoTimelineSeekRequest,
+} from '../../../components/media/VideoTimelineCanvas';
 import {
   computeJointAngleDeg,
   type NormalizedPoint2D,
@@ -71,6 +74,7 @@ export function useTelestratorController({
 
   const drawPadRef = useRef<HTMLDivElement | null>(null);
   const isFirstDocMountRef = useRef<boolean>(true);
+  const seekRequestSeqRef = useRef<number>(0);
 
   const [activeTool, setActiveTool] = useState<TelestratorToolType | null>('arrow');
   const [activeColor, setActiveColor] = useState<string>(HUD_COLOR_SWATCHES[0].hex);
@@ -81,6 +85,7 @@ export function useTelestratorController({
 
   const [currentTimeSec, setCurrentTimeSec] = useState<number>(0);
   const [currentFrame, setCurrentFrame] = useState<number>(0);
+  const [seekRequest, setSeekRequest] = useState<VideoTimelineSeekRequest | null>(null);
   const [pendingPoints, setPendingPoints] = useState<readonly NormalizedPoint2D[]>([]);
   const [goniometerLivePoints, setGoniometerLivePoints] = useState<readonly NormalizedPoint2D[]>([]);
   const [goniometerLiveAngle, setGoniometerLiveAngle] = useState<number | null>(null);
@@ -99,6 +104,7 @@ export function useTelestratorController({
     }
     setAnnotations([]);
     setPendingPoints([]);
+    setSeekRequest(null);
     setJsonBuffer('');
     setStatusMessage(null);
     setErrorMessage(null);
@@ -270,11 +276,14 @@ export function useTelestratorController({
     setStatusMessage('Livello annotazioni svuotato; fotogrammi video intatti.');
   };
 
-  /** Ancora la riproduzione e il filtro temporale al timestamp selezionato. */
+  /** Ancora la riproduzione video e il filtro temporale al timestamp selezionato. */
   const handleJumpToTimestamp = (timestampSec: number): void => {
-    setCurrentTimeSec(Math.max(0, timestampSec));
+    const safeTime = Math.max(0, timestampSec);
+    seekRequestSeqRef.current += 1;
+    setCurrentTimeSec(safeTime);
+    setSeekRequest({ id: seekRequestSeqRef.current, timeSec: safeTime });
     setFilterByTimestamp(true);
-    setStatusMessage(`Focus ancorato al timestamp ${formatTimestampSec(timestampSec)}.`);
+    setStatusMessage(`Focus ancorato al timestamp ${formatTimestampSec(safeTime)}.`);
   };
 
   /** Salva il documento vettoriale corrente nel repository cloud protetto o in coda offline. */
@@ -378,6 +387,7 @@ export function useTelestratorController({
     simulateOffline,
     currentTimeSec,
     currentFrame,
+    seekRequest,
     pendingPoints,
     goniometerLivePoints,
     goniometerLiveAngle,

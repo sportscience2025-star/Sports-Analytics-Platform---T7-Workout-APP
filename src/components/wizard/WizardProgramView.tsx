@@ -119,6 +119,7 @@ export const WizardProgramView: React.FC<WizardProgramViewProps> = ({
 
           <ProgramActionsBar
             position="top"
+            showReset={false}
             onExportExcel={() => onExportExcel(program)}
             onExportPdf={() => printWorkoutProgram(program)}
             onBackupJson={onBackupJson}

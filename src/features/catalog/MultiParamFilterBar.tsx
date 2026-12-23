@@ -10,6 +10,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { LockNavIcon } from '../../components/layout/navigation-config';
 import {
+  ACCENT_CYAN,
   ERROR_BORDER_COLOR,
   ERROR_SURFACE_BG,
   ERROR_TEXT_SAFE,
@@ -23,6 +24,7 @@ import {
   SURFACE_DARK_BG,
   TEXT_MUTED_SAFE,
   TEXT_PRIMARY_CONTRAST,
+  getCommonFocusStyle,
 } from '../../components/common/ui-state-utils';
 import {
   CatalogFilterDropdown,
@@ -86,6 +88,7 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
 }) => {
   const [openDropdown, setOpenDropdown] = useState<OpenDropdownKey>(null);
   const [muscleSearch, setMuscleSearch] = useState<string>('');
+  const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
 
   const muscleDropdownRef = useRef<HTMLDivElement>(null);
   const levelDropdownRef = useRef<HTMLDivElement>(null);
@@ -133,11 +136,27 @@ export const MultiParamFilterBar: React.FC<MultiParamFilterBarProps> = ({
         <input
           type="text"
           aria-label="Cerca esercizio per nome o pattern motorio"
-          className="search-input"
           placeholder="Cerca per nome o pattern motorio (es. Squat, Panca)..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          style={{ width: '100%', minHeight: `${MIN_TOUCH_TARGET_PX}px`, boxSizing: 'border-box', background: SURFACE_DARK_BG, border: `1px solid ${SURFACE_BORDER_SUBTLE}`, borderRadius: '0.375rem', padding: '0.55rem 0.75rem 0.55rem 2.25rem', color: TEXT_PRIMARY_CONTRAST, fontSize: '0.85rem' }}
+          onFocus={() => setIsSearchFocused(true)}
+          onBlur={() => setIsSearchFocused(false)}
+          style={{
+            width: '100%',
+            maxWidth: '100%',
+            minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+            boxSizing: 'border-box',
+            background: SURFACE_DARK_BG,
+            border: isSearchFocused
+              ? `1px solid ${ACCENT_CYAN}`
+              : `1px solid ${SURFACE_BORDER_SUBTLE}`,
+            borderRadius: '0.375rem',
+            padding: '0.55rem 0.75rem 0.55rem 2.25rem',
+            color: TEXT_PRIMARY_CONTRAST,
+            fontSize: '0.85rem',
+            transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+            ...getCommonFocusStyle(isSearchFocused),
+          }}
         />
       </div>
 

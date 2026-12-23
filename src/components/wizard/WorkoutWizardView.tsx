@@ -55,6 +55,9 @@ export const WorkoutWizardView: React.FC = () => {
     periodizationMethod,
     periodizationDetail,
     program,
+    activePhaseIndex,
+    setActivePhaseIndex,
+    isHydratingDraft,
     isGenerating,
     generateProgram,
     resetProgram,
@@ -64,7 +67,6 @@ export const WorkoutWizardView: React.FC = () => {
 
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('Tutte');
   const [conditionSearchText, setConditionSearchText] = useState<string>('');
-  const [activePhaseIndex, setActivePhaseIndex] = useState<number>(1);
   const [isExcelUpgradeOpen, setIsExcelUpgradeOpen] = useState<boolean>(false);
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
 
@@ -129,7 +131,7 @@ export const WorkoutWizardView: React.FC = () => {
     ? 'empty'
     : error
       ? 'error'
-      : isGenerating && !program
+      : (isGenerating || isHydratingDraft) && !program
         ? 'loading'
         : 'populated';
 

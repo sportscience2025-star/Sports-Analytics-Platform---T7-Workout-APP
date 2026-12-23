@@ -49,7 +49,7 @@ export const SUPPORTED_CALENDAR_TIMEZONES = Object.freeze([
 export const CALENDAR_STORAGE_KEY = 'season_calendar_events_v1';
 export const CALENDAR_UPDATED_EVENT = 't7:season-calendar-updated';
 export const DEFAULT_CALENDAR_CLUB_ID = 'club_bunker_default';
-export const MASKED_CLIENT_SLOT_TITLE = 'Slot Occupato (Privacy Tier 2)';
+export const MASKED_CLIENT_SLOT_TITLE = 'Slot occupato (Privato)';
 
 /** Payload evento CustomEvent emesso al salvataggio, aggiornamento o rimozione di eventi in calendario. */
 export interface CalendarUpdatedEventDetail {

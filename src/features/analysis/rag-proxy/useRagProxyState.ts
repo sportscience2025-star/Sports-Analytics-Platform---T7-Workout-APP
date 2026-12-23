@@ -122,6 +122,7 @@ export function useRagProxyState(): UseRagProxyStateReturn {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const isMountedRef = useRef<boolean>(true);
+  const scopeSeqRef = useRef<number>(0);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -165,6 +166,22 @@ export function useRagProxyState(): UseRagProxyStateReturn {
   const [vaultResult, setVaultResult] = useState<ClubVaultSaveResponse | null>(null);
   const [bridgeError, setBridgeError] = useState<string | null>(null);
 
+  // Resetta risposte, ricevute ed errori al cambio atleta, ruolo o partizione per evitare leak cross-atleta/RBAC
+  useEffect(() => {
+    scopeSeqRef.current += 1;
+    setRagResponse(null);
+    setPlanCheckResponse(null);
+    setUploadReceipt(null);
+    setBaselineResult(null);
+    setVaultResult(null);
+    setUploadError(null);
+    setRagError(null);
+    setBridgeError(null);
+    setAudioStatusNote(null);
+    setIsUploading(false);
+    setIsQuerying(false);
+  }, [athleteId, role, dataSilo]);
+
   const preferredAudioMime = useMemo(() => resolvePreferredAudioMimeType(), []);
   const selectedBaselineMeta = useMemo(
     () =>
@@ -177,12 +194,14 @@ export function useRagProxyState(): UseRagProxyStateReturn {
     planCheckResponse?.conflictAlert ?? ragResponse?.conflictAlert ?? null;
 
   /**
-   * Valida e carica un documento o file audio nel bunker cifrato del club.
+   * Valida e carica un documento o file audio nel bunker cifrato del club,
+   * azzerando sempre l'input file in `finally` per consentire il ricaricamento dello stesso file.
    *
    * @param event Evento change dell'input file
    */
   const handleFileSelected = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = event.target.files?.[0];
+    const inputElement = event.target;
+    const file = inputElement.files?.[0];
     if (!file) {
       return;
     }
@@ -192,10 +211,11 @@ export function useRagProxyState(): UseRagProxyStateReturn {
       setUploadError(
         'Formato file non supportato. Carica un documento PDF, Excel, Word, CSV oppure una nota vocale MP4/WebM.'
       );
-      event.target.value = '';
+      inputElement.value = '';
       return;
     }
 
+    const requestScopeSeq = scopeSeqRef.current;
     setIsUploading(true);
     setUploadError(null);
     try {
@@ -211,13 +231,22 @@ export function useRagProxyState(): UseRagProxyStateReturn {
         sizeBytes: file.size > 0 ? file.size : DEFAULT_UPLOAD_SIZE_BYTES,
         fileBlob: file,
       });
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setUploadReceipt(result.data);
     } catch (error: unknown) {
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setUploadError(
         error instanceof Error ? error.message : 'Errore durante l\'upload protetto del documento.'
       );
     } finally {
-      setIsUploading(false);
+      inputElement.value = '';
+      if (isMountedRef.current && scopeSeqRef.current === requestScopeSeq) {
+        setIsUploading(false);
+      }
     }
   };
 
@@ -268,6 +297,7 @@ export function useRagProxyState(): UseRagProxyStateReturn {
           mediaStreamRef.current = null;
         }
         mediaRecorderRef.current = null;
+        const requestScopeSeq = scopeSeqRef.current;
         const extension = preferredAudioMime === 'audio/mp4' ? 'm4a' : 'webm';
         const blob = new Blob(audioChunksRef.current, { type: preferredAudioMime });
         const sizeBytes = blob.size > 0 ? blob.size : DEFAULT_VOICE_SAMPLE_BYTES;
@@ -285,13 +315,13 @@ export function useRagProxyState(): UseRagProxyStateReturn {
             fileBlob: blob,
           })
           .then((res) => {
-            if (isMountedRef.current) {
+            if (isMountedRef.current && scopeSeqRef.current === requestScopeSeq) {
               setUploadReceipt(res.data);
               setAudioStatusNote('Nota vocale inviata per la trascrizione protetta.');
             }
           })
           .catch((err: unknown) => {
-            if (isMountedRef.current) {
+            if (isMountedRef.current && scopeSeqRef.current === requestScopeSeq) {
               setUploadError(
                 err instanceof Error ? err.message : 'Errore durante l\'invio della nota vocale.'
               );
@@ -321,6 +351,7 @@ export function useRagProxyState(): UseRagProxyStateReturn {
    * Interroga l'enclave RAG server-side con filtro ruolo e controllo conflitti.
    */
   const handleRunRagQuery = async (): Promise<void> => {
+    const requestScopeSeq = scopeSeqRef.current;
     setIsQuerying(true);
     setRagError(null);
     setPlanCheckResponse(null);
@@ -338,13 +369,21 @@ export function useRagProxyState(): UseRagProxyStateReturn {
         enableCoachStyleCloning,
         targetLanguage,
       });
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setRagResponse(response.data);
     } catch (error: unknown) {
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setRagError(
         error instanceof Error ? error.message : 'Errore durante l\'interrogazione dell\'archivio riservato.'
       );
     } finally {
-      setIsQuerying(false);
+      if (isMountedRef.current && scopeSeqRef.current === requestScopeSeq) {
+        setIsQuerying(false);
+      }
     }
   };
 
@@ -352,6 +391,7 @@ export function useRagProxyState(): UseRagProxyStateReturn {
    * Verifica in modo deterministico se la scheda proposta viola regole di conflitto del club.
    */
   const handleVerifyWorkoutPlan = async (): Promise<void> => {
+    const requestScopeSeq = scopeSeqRef.current;
     setIsQuerying(true);
     setRagError(null);
     try {
@@ -365,13 +405,21 @@ export function useRagProxyState(): UseRagProxyStateReturn {
         exerciseName: proposedExerciseName,
         proposedEccentricLoadKg,
       });
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setPlanCheckResponse(response.data);
     } catch (error: unknown) {
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setRagError(
         error instanceof Error ? error.message : 'Errore durante il controllo conflitti scheda.'
       );
     } finally {
-      setIsQuerying(false);
+      if (isMountedRef.current && scopeSeqRef.current === requestScopeSeq) {
+        setIsQuerying(false);
+      }
     }
   };
 
@@ -379,6 +427,7 @@ export function useRagProxyState(): UseRagProxyStateReturn {
    * Sincronizza la metrica stagionale di riferimento verso il modulo Programmazione.
    */
   const handleSyncBaseline = async (): Promise<void> => {
+    const requestScopeSeq = scopeSeqRef.current;
     setBridgeError(null);
     try {
       const res = await crossModuleBaselineBridge.syncSeasonalBaseline({
@@ -392,8 +441,14 @@ export function useRagProxyState(): UseRagProxyStateReturn {
         metricValue: baselineValue,
         unit: selectedBaselineMeta.unit,
       });
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setBaselineResult(res.data);
     } catch (error: unknown) {
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setBridgeError(
         error instanceof Error ? error.message : 'Errore sincronizzazione riferimento stagionale.'
       );
@@ -404,6 +459,7 @@ export function useRagProxyState(): UseRagProxyStateReturn {
    * Salva una clip corretta nell'archivio esercizi riservato del club.
    */
   const handleSaveVaultClip = async (): Promise<void> => {
+    const requestScopeSeq = scopeSeqRef.current;
     setBridgeError(null);
     try {
       const res = await clubVaultExerciseSaver.saveClipToVault({
@@ -422,8 +478,14 @@ export function useRagProxyState(): UseRagProxyStateReturn {
           },
         ],
       });
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setVaultResult(res.data);
     } catch (error: unknown) {
+      if (!isMountedRef.current || scopeSeqRef.current !== requestScopeSeq) {
+        return;
+      }
       setBridgeError(
         error instanceof Error ? error.message : 'Errore salvataggio nell\'archivio esercizi del club.'
       );

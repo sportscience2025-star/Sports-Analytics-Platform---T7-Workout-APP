@@ -5,7 +5,7 @@
  * Dipende da: React, useTier, useDismissiblePopover, anamnestic-periodization-client, UnifiedExportService, ./macrocycleConstants.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormattedExercise, PhaseBlueprint, WorkoutProgram, WorkoutSession } from '../../../types/program';
 import { TIER_LEVEL_CONSUMER } from '../../../types/tier';
 import { useTier } from '../../../hooks/useTier';
@@ -67,8 +67,14 @@ export function useMacrocycleController({
   const [substitutionError, setSubstitutionError] = useState<string | null>(null);
   const [repsDrafts, setRepsDrafts] = useState<Record<string, string>>({});
   const [focusedControlId, setFocusedControlId] = useState<string | null>(null);
+  const lastEmittedMacrocycleRef = useRef<MacrocycleTier2Response | null>(null);
 
   useEffect(() => {
+    // Salta il reset di fase/seduta/bozze quando il prop riflette una nostra modifica inline
+    if (macrocycle === lastEmittedMacrocycleRef.current) {
+      return;
+    }
+    lastEmittedMacrocycleRef.current = null;
     setLocalMacrocycle(macrocycle);
     setSelectedPhaseIndex(macrocycle.program.phases[0]?.phaseIndex ?? 1);
     setSelectedSessionIndex(0);
@@ -130,6 +136,7 @@ export function useMacrocycleController({
         program: updatedProgram,
         deloadWeekNumbers: computeProgramVolumeMetrics(updatedProgram).deloadWeekNumbers,
       };
+      lastEmittedMacrocycleRef.current = nextMacrocycle;
       setLocalMacrocycle(nextMacrocycle);
       onMacrocycleChange?.(nextMacrocycle);
     },

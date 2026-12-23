@@ -101,6 +101,7 @@ export function DeterministGoniometerView(): React.ReactElement {
             />
           ) : mediaSource.kind === 'video' ? (
             <VideoTimelineCanvas
+              key={mediaSource.url || 'goniometer-video'}
               src={mediaSource.url}
               fps={DEFAULT_VIDEO_FPS}
               showSplitToggle={false}

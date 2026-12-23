@@ -22,6 +22,8 @@ interface ProgramActionsBarProps {
   onBackupJson: () => void;
   onReset: () => void;
   onLockedExcelClick?: () => void;
+  /** Mostra il pulsante '+ Nuova Scheda' nella barra (default true; disattivabile se già presente nell'header). */
+  showReset?: boolean;
   position: 'top' | 'bottom';
 }
 
@@ -54,6 +56,7 @@ export const ProgramActionsBar: React.FC<ProgramActionsBarProps> = ({
   onBackupJson,
   onReset,
   onLockedExcelClick,
+  showReset = true,
   position,
 }) => {
   const { canExportExcel } = useTier();
@@ -151,19 +154,21 @@ export const ProgramActionsBar: React.FC<ProgramActionsBarProps> = ({
         Backup JSON
       </button>
 
-      <button
-        type="button"
-        onClick={onReset}
-        className="btn-close-report"
-        style={{
-          ...BASE_BTN_STYLE,
-          background: '#1e293b',
-          color: '#cbd5e1',
-          border: '1px solid #334155',
-        }}
-      >
-        + Nuova Scheda
-      </button>
+      {showReset && (
+        <button
+          type="button"
+          onClick={onReset}
+          className="btn-close-report"
+          style={{
+            ...BASE_BTN_STYLE,
+            background: '#1e293b',
+            color: '#cbd5e1',
+            border: '1px solid #334155',
+          }}
+        >
+          + Nuova Scheda
+        </button>
+      )}
     </div>
   );
 };

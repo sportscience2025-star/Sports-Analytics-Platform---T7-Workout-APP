@@ -8,7 +8,7 @@
  * Conforme ad ADR-01, ADR-02, Regola 01 (zero any, zero emoji) e Regola 02 (costanti in MAIUSCOLO).
  */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import ExcelJS from 'exceljs';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
@@ -326,10 +326,21 @@ export function useRag(): UseRagReturn {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [uploadFeedback, setUploadFeedback] = useState<RagUploadFeedback | null>(null);
   const [structuredAnswer, setStructuredAnswer] = useState<StructuredRagAnswer | null>(null);
+  const scopeSeqRef = useRef<number>(0);
 
   const clearUploadFeedback = useCallback((): void => {
     setUploadFeedback(null);
   }, []);
+
+  // Resetta risposta strutturata, feedback upload ed errori al cambio atleta o partizione
+  useEffect(() => {
+    scopeSeqRef.current += 1;
+    setStructuredAnswer(null);
+    setUploadFeedback(null);
+    setSearchError(null);
+    setIsSearching(false);
+    setIsIngesting(false);
+  }, [selectedAthlete?.id, dataSilo]);
 
   useEffect(() => {
     let cancelled = false;
@@ -372,10 +383,14 @@ export function useRag(): UseRagReturn {
         return false;
       }
 
+      const requestScopeSeq = scopeSeqRef.current;
       setIsIngesting(true);
       setUploadFeedback(null);
       try {
         const cleanText = await extractFileTextClientSide(file);
+        if (scopeSeqRef.current !== requestScopeSeq) {
+          return false;
+        }
         if (cleanText.length === 0) {
           setUploadFeedback({
             type: 'error',
@@ -404,6 +419,9 @@ export function useRag(): UseRagReturn {
         const baseDocs = Array.isArray(stored) ? stored : [];
         const nextDocs = [...baseDocs, newDoc];
         await athleteScopedStorage.setScopedValue(currentScope, SCOPED_RAG_DOCS_KEY, nextDocs);
+        if (scopeSeqRef.current !== requestScopeSeq) {
+          return false;
+        }
         setDocuments((prev) => (prev.some((d) => d.id === newDoc.id) ? prev : [...prev, newDoc]));
         setUploadFeedback({
           type: 'success',
@@ -411,13 +429,18 @@ export function useRag(): UseRagReturn {
         });
         return true;
       } catch {
+        if (scopeSeqRef.current !== requestScopeSeq) {
+          return false;
+        }
         setUploadFeedback({
           type: 'error',
           message: `Impossibile leggere il file "${file.name}". Verifica che il formato sia integro.`,
         });
         return false;
       } finally {
-        setIsIngesting(false);
+        if (scopeSeqRef.current === requestScopeSeq) {
+          setIsIngesting(false);
+        }
       }
     },
     [selectedAthlete?.id, dataSilo]
@@ -460,6 +483,7 @@ export function useRag(): UseRagReturn {
         return;
       }
 
+      const requestScopeSeq = scopeSeqRef.current;
       setIsSearching(true);
       setSearchError(null);
       try {
@@ -469,6 +493,9 @@ export function useRag(): UseRagReturn {
           athleteId: selectedAthlete?.id,
           siloPartition: dataSilo,
         });
+        if (scopeSeqRef.current !== requestScopeSeq) {
+          return;
+        }
         const chunkResults = apiResponse.data.results;
 
         const queryTokens = tokenizeQueryTerms(q);
@@ -571,11 +598,16 @@ export function useRag(): UseRagReturn {
           parametersAndMetrics,
         });
       } catch (err: unknown) {
+        if (scopeSeqRef.current !== requestScopeSeq) {
+          return;
+        }
         setSearchError(
           err instanceof Error ? err.message : 'Errore durante la ricerca RAG via API Gateway.'
         );
       } finally {
-        setIsSearching(false);
+        if (scopeSeqRef.current === requestScopeSeq) {
+          setIsSearching(false);
+        }
       }
     },
     [searchQuery, queryRag, selectedAthlete?.id, dataSilo, documents]

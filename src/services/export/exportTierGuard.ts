@@ -142,6 +142,13 @@ export class ExportTierDeniedError extends Error {
 // HELPER DI GATING, NOMI FILE E NORMALIZZAZIONE TABELLARE
 // ============================================================================
 
+/** Etichette leggibili dei piani di abbonamento per i messaggi mostrati all'utente */
+const TIER_HUMAN_LABELS: Readonly<Record<TierLevel, string>> = Object.freeze({
+  tier1: 'Base',
+  tier2: 'Pro',
+  tier3: 'Club',
+});
+
 /**
  * Verifica che il formato richiesto sia consentito per il Tier di abbonamento corrente.
  * Solleva ExportTierDeniedError con codice EXPORT_TIER_DENIED in caso di violazione.
@@ -155,12 +162,13 @@ export function assertExportFormatAllowed(tier: TierLevel, format: ExportFormat)
     return;
   }
 
-  const requiredTierLabel = format === 'pptx' ? 'Tier 3 Elite' : 'Tier 2 Pro o Tier 3 Elite';
+  const currentPlanLabel = TIER_HUMAN_LABELS[tier];
+  const requiredPlanLabel = format === 'pptx' ? 'Piano Club' : 'Piano Pro o Piano Club';
   const formatUpper = format.toUpperCase();
   throw new ExportTierDeniedError(
     tier,
     format,
-    `${EXPORT_TIER_DENIED_CODE}: Il piano ${tier.toUpperCase()} non consente l'esportazione in formato ${formatUpper}. Funzionalita riservata a ${requiredTierLabel}.`
+    `${EXPORT_TIER_DENIED_CODE}: Il Piano ${currentPlanLabel} non consente l'esportazione in formato ${formatUpper}. Funzionalità riservata a ${requiredPlanLabel}.`
   );
 }
 

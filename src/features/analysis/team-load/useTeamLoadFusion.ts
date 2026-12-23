@@ -10,6 +10,7 @@ import { useAthleteContext } from '../../../hooks/useAthleteContext';
 import { useTier } from '../../../hooks/useTier';
 import {
   teamLoadFusionClient,
+  type ColdStartFallbackLevel,
   type GpsVendorId,
   type TeamZScoreMicrocycleResponse,
 } from '../../../services/api/team-load-fusion-client';
@@ -33,6 +34,13 @@ import {
   DEFAULT_SPRINT_DISTANCE_M,
   DEFAULT_TOTAL_GPS_DISTANCE_M,
 } from './team-load-constants';
+
+/** Etichette italiane leggibili per la modalità di riferimento statistico del microciclo. */
+const BASELINE_MODE_LABELS: Readonly<Record<ColdStartFallbackLevel, string>> = Object.freeze({
+  INDIVIDUAL_HISTORICAL: 'Storico individuale (>= 28 giorni)',
+  CLUB_COHORT_WEIGHTED_MEDIAN: 'Media ponderata del reparto',
+  SILO3_BENCHMARK_BAND_20: 'Stima iniziale del profilo (banda ±20%)',
+});
 
 export interface UseTeamLoadFusionReturn {
   readonly athleteFullName: string;
@@ -195,6 +203,9 @@ export function useTeamLoadFusion(): UseTeamLoadFusionReturn {
     setIsExporting(true);
     try {
       const targetName = athleteFullName.trim() || 'Rosa Club';
+      const baselineLabel = fusionResult?.baselineMode
+        ? BASELINE_MODE_LABELS[fusionResult.baselineMode]
+        : 'N/D';
       const result = await unifiedExportService.export({
         format,
         filename: `team-load-fusion-${selectedAthlete?.id ?? 'club'}`,
@@ -203,7 +214,7 @@ export function useTeamLoadFusion(): UseTeamLoadFusionReturn {
         siloPartition: dataSilo,
         clubId: DEFAULT_CLUB_ID,
         title: `Carico squadra e recupero — ${targetName}`,
-        subtitle: `Sorgente GPS: ${gpsVendor} | Riferimento: ${fusionResult?.baselineMode ?? 'N/D'}`,
+        subtitle: `Sorgente GPS: ${gpsVendor} | Riferimento: ${baselineLabel}`,
         headers: ['Metrica', 'Valore', 'Unità SI'],
         rows: [
           ['Indice di recupero combinato (Z)', fusionResult?.compositeReadinessZ ?? '--', 'SD'],

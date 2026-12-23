@@ -12,6 +12,7 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useAthleteContext } from '../../hooks/useAthleteContext';
 import { useTier } from '../../hooks/useTier';
 import { useEngineApi } from '../../services/api/useEngineApi';
+import { athleteScopedStorage } from '../../services/storage/athlete-scoped-storage';
 import type { EngineExecutionSource } from '../../services/api/contracts';
 import type { PeriodizationMethod, WorkoutProgram } from '../../types/program';
 import type {
@@ -31,8 +32,22 @@ const DEFAULT_FALLBACK_ATHLETE_NAME = 'Atleta Attivo';
 const DEFAULT_SPORT = 'Preparazione Atletica';
 const DEFAULT_WEEKS = 12;
 const DEFAULT_DAYS = 3;
+const DEFAULT_ACTIVE_PHASE_INDEX = 1;
 const LINEAR_MAX_WEEKS = 10;
 const BLOCK_MIN_WEEKS = 12;
+
+/** Chiave logica persistita in athleteScopedStorage per la bozza di Scheda Rapida. */
+export const WIZARD_DRAFT_STORAGE_KEY = 't7_wizard_draft_v1';
+
+/** Stato bozza persistito per `{ athleteId, siloPartition }` nella vista WorkoutWizardView. */
+export interface WizardDraftState {
+  readonly formData: AthleteFormData;
+  readonly selectedConditionIds: readonly string[];
+  readonly program: WorkoutProgram | null;
+  readonly activePhaseIndex: number;
+  readonly hasManualReset: boolean;
+  readonly updatedAt: string;
+}
 
 export interface AthleteFormData {
   athleteName: string;
@@ -145,6 +160,9 @@ export interface UseProgrammingReturn {
   periodizationDetail: PeriodizationDetailInfo;
 
   program: WorkoutProgram | null;
+  activePhaseIndex: number;
+  setActivePhaseIndex: (phaseIndex: number) => void;
+  isHydratingDraft: boolean;
   isGenerating: boolean;
   generateProgram: () => Promise<void>;
   resetProgram: () => void;
@@ -200,6 +218,61 @@ function resolveInitialPatientType(athlete: Athlete | null): AthleteFormData['pa
 }
 
 /**
+ * Costruisce lo stato iniziale del form parametri a partire dall'atleta selezionato.
+ *
+ * @param athlete - Profilo atleta attivo o null
+ * @param athleteName - Nome risolto dell'atleta
+ * @returns Oggetto `AthleteFormData` con valori predefiniti coerenti
+ */
+function buildDefaultFormData(
+  athlete: Athlete | null,
+  athleteName: string
+): AthleteFormData {
+  return {
+    athleteName,
+    patientType: resolveInitialPatientType(athlete),
+    level: 'Intermedio',
+    goal: 'Forza',
+    sport: DEFAULT_SPORT,
+    durationWeeks: DEFAULT_WEEKS,
+    daysPerWeek: DEFAULT_DAYS,
+  };
+}
+
+/**
+ * Valida la struttura minima di una bozza `WizardDraftState` letta dallo storage scoped.
+ *
+ * @param candidate - Valore deserializzato dallo storage
+ * @returns true se la bozza è integra e utilizzabile per ripristinare lo stato del wizard
+ */
+function isValidWizardDraftState(candidate: unknown): candidate is WizardDraftState {
+  if (!candidate || typeof candidate !== 'object') {
+    return false;
+  }
+  const draft = candidate as Partial<WizardDraftState>;
+  if (!draft.formData || typeof draft.formData !== 'object') {
+    return false;
+  }
+  const form = draft.formData as Partial<AthleteFormData>;
+  const hasValidForm =
+    typeof form.athleteName === 'string' &&
+    typeof form.sport === 'string' &&
+    typeof form.durationWeeks === 'number' &&
+    Number.isFinite(form.durationWeeks) &&
+    typeof form.daysPerWeek === 'number' &&
+    Number.isFinite(form.daysPerWeek);
+  const hasValidConditions =
+    Array.isArray(draft.selectedConditionIds) &&
+    draft.selectedConditionIds.every((id) => typeof id === 'string');
+  const hasValidProgram =
+    draft.program === null ||
+    (typeof draft.program === 'object' &&
+      draft.program !== null &&
+      Array.isArray((draft.program as WorkoutProgram).phases));
+  return hasValidForm && hasValidConditions && hasValidProgram;
+}
+
+/**
  * Custom Hook per la Programmazione & Periodizzazione connesso ad API Gateway (`useEngineApi`),
  * `AthleteContext` e `TierContext`.
  *
@@ -212,16 +285,17 @@ export function useProgramming(): UseProgrammingReturn {
     useEngineApi();
 
   const resolvedAthleteName = athleteFullName.trim() || DEFAULT_FALLBACK_ATHLETE_NAME;
+  const resolvedAthleteId = selectedAthlete?.id ?? null;
 
-  const [formData, setFormData] = useState<AthleteFormData>(() => ({
-    athleteName: resolvedAthleteName,
-    patientType: resolveInitialPatientType(selectedAthlete),
-    level: 'Intermedio',
-    goal: 'Forza',
-    sport: DEFAULT_SPORT,
-    durationWeeks: DEFAULT_WEEKS,
-    daysPerWeek: DEFAULT_DAYS,
-  }));
+  const storageScope = useMemo(
+    () => ({ athleteId: resolvedAthleteId, siloPartition: dataSilo }),
+    [resolvedAthleteId, dataSilo]
+  );
+  const scopeKey = resolvedAthleteId ? `${dataSilo}::${resolvedAthleteId}` : null;
+
+  const [formData, setFormData] = useState<AthleteFormData>(() =>
+    buildDefaultFormData(selectedAthlete, resolvedAthleteName)
+  );
 
   const [selectedConditionIds, setSelectedConditionIds] = useState<string[]>([]);
   const [riskProfile, setRiskProfile] = useState<RiskAnalysisProfile>(EMPTY_RISK_PROFILE);
@@ -230,35 +304,119 @@ export function useProgramming(): UseProgrammingReturn {
     () => new Set()
   );
   const [program, setProgram] = useState<WorkoutProgram | null>(null);
+  const [activePhaseIndex, setActivePhaseIndex] = useState<number>(DEFAULT_ACTIVE_PHASE_INDEX);
+  const [hasManualReset, setHasManualReset] = useState<boolean>(false);
+  const [hydratedScopeKey, setHydratedScopeKey] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const lastSyncedAthleteIdRef = useRef<string | null>(selectedAthlete?.id ?? null);
-  const hasAutoGeneratedForAthleteRef = useRef<string | null>(null);
+  const lastSyncedScopeKeyRef = useRef<string | null>(scopeKey);
+  const hasAutoGeneratedForScopeRef = useRef<string | null>(null);
 
-  // Sincronizza nome atleta, tipologia clinica e resetta stato clinico al cambio atleta
+  // Reset immediato stato locale al cambio atleta o partizione Silo per prevenire overwrite cross-scope
   useEffect(() => {
-    const currentId = selectedAthlete?.id ?? null;
-    if (currentId !== lastSyncedAthleteIdRef.current) {
-      lastSyncedAthleteIdRef.current = currentId;
-      hasAutoGeneratedForAthleteRef.current = null;
-      setSelectedConditionIds([]);
-      setRiskProfile(EMPTY_RISK_PROFILE);
-      setActiveConditions([]);
-      setExcludedExerciseIds(new Set());
-      setProgram(null);
-      setError(null);
+    if (scopeKey === lastSyncedScopeKeyRef.current) {
+      return;
     }
-    if (selectedAthlete) {
-      const nextName = athleteFullName.trim() || DEFAULT_FALLBACK_ATHLETE_NAME;
-      const nextPatientType = resolveInitialPatientType(selectedAthlete);
-      setFormData((prev) => ({
-        ...prev,
-        athleteName: nextName,
-        patientType: nextPatientType,
-      }));
+    lastSyncedScopeKeyRef.current = scopeKey;
+    hasAutoGeneratedForScopeRef.current = null;
+    setHydratedScopeKey(null);
+    setFormData(buildDefaultFormData(selectedAthlete, resolvedAthleteName));
+    setSelectedConditionIds([]);
+    setRiskProfile(EMPTY_RISK_PROFILE);
+    setActiveConditions([]);
+    setExcludedExerciseIds(new Set());
+    setProgram(null);
+    setActivePhaseIndex(DEFAULT_ACTIVE_PHASE_INDEX);
+    setHasManualReset(false);
+    setError(null);
+  }, [scopeKey, selectedAthlete, resolvedAthleteName]);
+
+  // Ripristino asincrono della bozza persistita per { athleteId, siloPartition } al montaggio o cambio scope
+  useEffect(() => {
+    if (!selectedAthlete || !scopeKey) {
+      setHydratedScopeKey(null);
+      return;
     }
-  }, [selectedAthlete, athleteFullName]);
+
+    let cancelled = false;
+    const targetScopeKey = scopeKey;
+
+    const hydrateDraft = async (): Promise<void> => {
+      try {
+        const savedDraft = await athleteScopedStorage.getScopedValue<WizardDraftState>(
+          storageScope,
+          WIZARD_DRAFT_STORAGE_KEY
+        );
+        if (cancelled) {
+          return;
+        }
+        if (isValidWizardDraftState(savedDraft)) {
+          const restoredName =
+            savedDraft.formData.athleteName.trim().length > 0
+              ? savedDraft.formData.athleteName
+              : resolvedAthleteName;
+          setFormData({
+            ...savedDraft.formData,
+            athleteName: restoredName,
+          });
+          setSelectedConditionIds([...savedDraft.selectedConditionIds]);
+          setProgram(savedDraft.program);
+          setActivePhaseIndex(
+            typeof savedDraft.activePhaseIndex === 'number' &&
+              Number.isFinite(savedDraft.activePhaseIndex) &&
+              savedDraft.activePhaseIndex >= 1
+              ? savedDraft.activePhaseIndex
+              : DEFAULT_ACTIVE_PHASE_INDEX
+          );
+          const restoredManualReset = Boolean(savedDraft.hasManualReset);
+          setHasManualReset(restoredManualReset);
+          if (savedDraft.program !== null || restoredManualReset) {
+            hasAutoGeneratedForScopeRef.current = targetScopeKey;
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setHydratedScopeKey(targetScopeKey);
+        }
+      }
+    };
+
+    void hydrateDraft();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAthlete, storageScope, scopeKey, resolvedAthleteName]);
+
+  // Salvataggio automatico della bozza nello storage scoped solo dopo idratazione dello scope attivo
+  useEffect(() => {
+    if (!selectedAthlete || !scopeKey || hydratedScopeKey !== scopeKey) {
+      return;
+    }
+    const draftPayload: WizardDraftState = {
+      formData,
+      selectedConditionIds,
+      program,
+      activePhaseIndex,
+      hasManualReset,
+      updatedAt: new Date().toISOString(),
+    };
+    void athleteScopedStorage.setScopedValue<WizardDraftState>(
+      storageScope,
+      WIZARD_DRAFT_STORAGE_KEY,
+      draftPayload
+    );
+  }, [
+    selectedAthlete,
+    storageScope,
+    scopeKey,
+    hydratedScopeKey,
+    formData,
+    selectedConditionIds,
+    program,
+    activePhaseIndex,
+    hasManualReset,
+  ]);
 
   const setAthleteName = useCallback((athleteName: string) => {
     setFormData((prev) => ({ ...prev, athleteName }));
@@ -394,10 +552,11 @@ export function useProgramming(): UseProgrammingReturn {
    * In Tier 1 applica parametri base senza condizioni cliniche avanzate.
    */
   const generateProgram = useCallback(async (): Promise<void> => {
-    if (!selectedAthlete) {
+    if (!selectedAthlete || !scopeKey) {
       return;
     }
-    hasAutoGeneratedForAthleteRef.current = selectedAthlete.id;
+    hasAutoGeneratedForScopeRef.current = scopeKey;
+    setHasManualReset(false);
     setIsGenerating(true);
     setError(null);
 
@@ -452,6 +611,7 @@ export function useProgramming(): UseProgrammingReturn {
     }
   }, [
     selectedAthlete,
+    scopeKey,
     isTier1,
     selectedConditions,
     selectedConditionIds,
@@ -462,28 +622,34 @@ export function useProgramming(): UseProgrammingReturn {
     apiGenerateProgram,
   ]);
 
-  // Genera automaticamente il programma iniziale una sola volta per atleta attivo (senza loop su errori o reset manuale)
+  // Genera automaticamente il programma iniziale una sola volta per scope attivo dopo idratazione (senza sovrascrivere bozze o reset manuali)
   useEffect(() => {
-    const currentAthleteId = selectedAthlete?.id ?? null;
     if (
-      !currentAthleteId ||
+      !scopeKey ||
+      hydratedScopeKey !== scopeKey ||
+      hasManualReset ||
       program !== null ||
       isGenerating ||
       error !== null ||
-      hasAutoGeneratedForAthleteRef.current === currentAthleteId
+      hasAutoGeneratedForScopeRef.current === scopeKey
     ) {
       return;
     }
-    hasAutoGeneratedForAthleteRef.current = currentAthleteId;
+    hasAutoGeneratedForScopeRef.current = scopeKey;
     void generateProgram();
-  }, [selectedAthlete, program, isGenerating, error, generateProgram]);
+  }, [scopeKey, hydratedScopeKey, hasManualReset, program, isGenerating, error, generateProgram]);
 
   /**
-   * Azzera il programma generato senza riattivare la rigenerazione automatica per l'atleta corrente.
+   * Azzera il programma generato senza riattivare la rigenerazione automatica per lo scope corrente.
    */
   const resetProgram = useCallback(() => {
+    if (scopeKey) {
+      hasAutoGeneratedForScopeRef.current = scopeKey;
+    }
+    setHasManualReset(true);
     setProgram(null);
-  }, []);
+    setActivePhaseIndex(DEFAULT_ACTIVE_PHASE_INDEX);
+  }, [scopeKey]);
 
   const updateProgram = useCallback(
     (updated: WorkoutProgram | ((prev: WorkoutProgram | null) => WorkoutProgram | null)) => {
@@ -491,6 +657,8 @@ export function useProgramming(): UseProgrammingReturn {
     },
     []
   );
+
+  const isHydratingDraft = Boolean(scopeKey && hydratedScopeKey !== scopeKey);
 
   return {
     selectedAthlete,
@@ -524,6 +692,9 @@ export function useProgramming(): UseProgrammingReturn {
     periodizationDetail,
 
     program,
+    activePhaseIndex,
+    setActivePhaseIndex,
+    isHydratingDraft,
     isGenerating,
     generateProgram,
     resetProgram,
