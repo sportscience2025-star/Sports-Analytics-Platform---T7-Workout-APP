@@ -32,17 +32,13 @@ import {
 } from './constants';
 import { indexedDBService } from './indexeddb';
 import { DataSiloPartition, SILO2_CLUB_BUNKER } from '../../types/tier';
+import { generateUuidV4 } from '../../utils/uuid';
 
-const TYPEOF_UNDEFINED = 'undefined';
-const TYPEOF_FUNCTION = 'function';
 const RETRY_EXPONENT_BASE = 2;
 const MIN_RETRY_COUNT = 0;
 const STATUS_PENDING = 'pending' as const;
 const STATUS_SYNCING = 'syncing' as const;
 const STATUS_FAILED = 'failed' as const;
-
-const UUID_FALLBACK_TEMPLATE = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx';
-const UUID_HEX_RADIX = 16;
 
 const ERROR_USER_ID_REQUIRED = 'userId obbligatorio per accodare una transazione offline';
 const ERROR_CLUB_ID_REQUIRED_SILO2 = 'clubId obbligatorio per transazioni nel Silo 2 (silo2_club_bunker)';
@@ -59,23 +55,6 @@ export interface EnqueueTransactionParams {
   readonly siloPartition: DataSiloPartition;
   readonly clubId?: string;
   readonly userId: string;
-}
-
-/**
- * Genera un identificatore univoco UUID v4 compatibile con browser, Web Worker e test runner.
- *
- * @returns Stringa UUID v4 univoca
- */
-function generateUuid(): string {
-  if (typeof crypto !== TYPEOF_UNDEFINED && typeof crypto.randomUUID === TYPEOF_FUNCTION) {
-    return crypto.randomUUID();
-  }
-  // Fallback pseudocasuale per ambienti privi di crypto.randomUUID
-  return UUID_FALLBACK_TEMPLATE.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * UUID_HEX_RADIX) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(UUID_HEX_RADIX);
-  });
 }
 
 /**
@@ -131,9 +110,9 @@ export class SyncQueueService {
       throw new Error(ERROR_CLUB_ID_REQUIRED_SILO2);
     }
 
-    const transactionId = generateUuid();
+    const transactionId = generateUuidV4();
     const trimmedKey = params.idempotencyKey?.trim();
-    const idempotencyKey = trimmedKey && trimmedKey.length > 0 ? trimmedKey : generateUuid();
+    const idempotencyKey = trimmedKey && trimmedKey.length > 0 ? trimmedKey : generateUuidV4();
     const now = new Date().toISOString();
 
     const record: QueuedTransaction = {

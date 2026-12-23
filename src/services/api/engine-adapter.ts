@@ -25,12 +25,10 @@ import type {
   VbtAnalysisResponse,
 } from './contracts';
 
+import { generateUuidV4 } from '../../utils/uuid';
+
 const TYPEOF_UNDEFINED = 'undefined';
 const TYPEOF_FUNCTION = 'function';
-const UUID_V4_TEMPLATE = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx';
-const UUID_HEX_RADIX = 16;
-const UUID_VARIANT_MASK = 0x3;
-const UUID_VARIANT_PREFIX = 0x8;
 const LATENCY_DECIMAL_FACTOR = 100;
 
 /**
@@ -91,24 +89,10 @@ export interface T7EngineAdapter {
 }
 
 /**
- * Genera un identificatore UUID v4 conforme a RFC 4122 utilizzabile come requestId o Idempotency-Key.
- * Supporta sia browser/Web Crypto API sia ambienti Node/TSX senza dipendenze esterne.
- *
- * @returns Stringa UUID v4 univoca in formato canonico 8-4-4-4-12
+ * Re-export canonico della funzione `generateUuidV4` da `src/utils/uuid.ts`
+ * per mantenere piena compatibilità con tutti i chiamanti esistenti.
  */
-export function generateUuidV4(): string {
-  if (typeof crypto !== TYPEOF_UNDEFINED && typeof crypto.randomUUID === TYPEOF_FUNCTION) {
-    return crypto.randomUUID();
-  }
-  return UUID_V4_TEMPLATE.replace(/[xy]/g, (char) => {
-    const randomNibble = Math.floor(Math.random() * UUID_HEX_RADIX);
-    const value =
-      char === 'x'
-        ? randomNibble
-        : (randomNibble & UUID_VARIANT_MASK) | UUID_VARIANT_PREFIX;
-    return value.toString(UUID_HEX_RADIX);
-  });
-}
+export { generateUuidV4 };
 
 /**
  * Restituisce un timestamp ad alta risoluzione in millisecondi per il tracciamento della latenza.
