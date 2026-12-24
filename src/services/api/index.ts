@@ -32,3 +32,4 @@ export * from './pro-sources-client';
 export * from './elite-sources-client';
 export * from './favorites-client';
 export * from './pro-favorites-client';
+export * from './enterprise-favorites-client';

@@ -30,6 +30,7 @@ import type { CanonicalModuleItem } from '../../components/layout/navigation-con
 import type { Exercise } from '../../types/exercise';
 import { BookmarkToggleBtn } from './BookmarkToggleBtn';
 import { ProFavoritesView } from './ProFavoritesView';
+import { EnterpriseFavoritesView } from './EnterpriseFavoritesView';
 
 type FavoriteKindFilter = 'all' | 'exercises' | 'programs';
 
@@ -86,7 +87,7 @@ export function formatFavoritesCountLabel(exerciseCount: number, programCount: n
  */
 export const FavoritesView: React.FC = () => {
   const { selectedAthlete, athleteFullName } = useAthleteContext();
-  const { isTier1 } = useTier();
+  const { isTier1, isTier3 } = useTier();
   const {
     isFavorite,
     toggleFavorite,
@@ -210,6 +211,10 @@ export const FavoritesView: React.FC = () => {
       : favoritesCount === 0 || !hasVisibleContent
         ? 'empty'
         : 'populated';
+
+  if (isTier3) {
+    return <EnterpriseFavoritesView />;
+  }
 
   if (!isTier1) {
     return (
