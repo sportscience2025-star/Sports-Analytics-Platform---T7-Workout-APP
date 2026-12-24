@@ -12,6 +12,7 @@ import React from 'react';
 import type { ScientificSourceRecord } from '../../types/sources';
 import { buildDoiUrl } from '../../data/sources';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { PremiumSynthesisCard } from './PremiumSynthesisCard';
 
 export interface PaperDetailModalProps {
   paper: ScientificSourceRecord | null;
@@ -19,6 +20,8 @@ export interface PaperDetailModalProps {
   onClose: () => void;
   /** Flag Tier 1 per forzare sola lettura ed escludere schede sintesi premium / CEBM (default true). */
   isTier1?: boolean;
+  /** Callback opzionale per aprire la pubblicazione nell'Area Studio digitale offline (Piano Pro+). */
+  onOpenInStudyArea?: (paper: ScientificSourceRecord) => void;
 }
 
 const MODAL_BACKDROP_BG = 'rgba(8, 12, 22, 0.88)';
@@ -36,6 +39,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
   isOpen,
   onClose,
   isTier1 = true,
+  onOpenInStudyArea,
 }) => {
   const isDialogActive = Boolean(isOpen && paper);
   const { dialogRef, titleId, descriptionId } = useModalDialog({
@@ -397,6 +401,11 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
             </div>
           ) : (
             <>
+              <PremiumSynthesisCard
+                source={paper}
+                onOpenInStudyArea={onOpenInStudyArea}
+              />
+
               {hasKeyFindings && (
                 <div>
                   <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#38bdf8', margin: '0 0 0.45rem 0', textTransform: 'uppercase' }}>

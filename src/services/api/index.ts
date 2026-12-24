@@ -28,3 +28,4 @@ export * from './team-microcycle-client';
 export * from './team-load-fusion-client';
 export * from './role-based-rag-client';
 export * from './readiness-client';
+export * from './pro-sources-client';

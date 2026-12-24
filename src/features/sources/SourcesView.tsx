@@ -20,6 +20,8 @@ import { TierUpgradeModal } from '../../components/layout/TierUpgradeModal';
 import type { CanonicalModuleItem } from '../../components/layout/navigation-config';
 import type { ScientificSourceRecord } from '../../types/sources';
 import { PaperDetailModal } from './PaperDetailModal';
+import { StudyAreaDigitalDesk } from './StudyAreaDigitalDesk';
+import { ScientificCommissionSubmissionModal } from './ScientificCommissionSubmissionModal';
 import {
   DEFAULT_SOURCES_FILTER_STATE,
   SourcesFilterBar,
@@ -27,6 +29,8 @@ import {
   filterScientificSources,
   type SourcesFilterState,
 } from './SourcesFilterBar';
+
+type SourcesWorkspaceMode = 'archive' | 'study_area';
 
 const PAGE_SIZE = 18;
 const MAX_CARD_MUSCLE_CHIPS = 2;
@@ -89,6 +93,9 @@ export const SourcesView: React.FC = () => {
   const [page, setPage] = useState<number>(1);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState<boolean>(false);
   const [missingPaperNotice, setMissingPaperNotice] = useState<string | null>(null);
+  const [workspaceMode, setWorkspaceMode] = useState<SourcesWorkspaceMode>('archive');
+  const [activeStudySource, setActiveStudySource] = useState<ScientificSourceRecord | null>(null);
+  const [isCommissionModalOpen, setIsCommissionModalOpen] = useState<boolean>(false);
 
   // In Tier 1 espone esclusivamente le fonti Open Access verificate in sola lettura (NO AI, NO RAG)
   const tierScopedSources = useMemo<ScientificSourceRecord[]>(() => {
@@ -167,6 +174,16 @@ export const SourcesView: React.FC = () => {
     }
   }, []);
 
+  const handleOpenInStudyArea = useCallback((paper: ScientificSourceRecord): void => {
+    setActiveStudySource(paper);
+    setSelectedSource(null);
+    setWorkspaceMode('study_area');
+    if (typeof window !== 'undefined' && extractPaperIdFromHash(window.location.hash) !== null) {
+      clearPaperQueryFromHash();
+    }
+  }, []);
+
+  const effectiveWorkspaceMode: SourcesWorkspaceMode = isTier1 ? 'archive' : workspaceMode;
   const viewState = filteredSources.length === 0 ? 'empty' : 'populated';
 
   return (
@@ -281,7 +298,7 @@ export const SourcesView: React.FC = () => {
             background: 'rgba(16, 185, 129, 0.08)',
             border: '1px solid rgba(16, 185, 129, 0.28)',
             borderRadius: '0.75rem',
-            padding: '0.8rem 1.15rem',
+            padding: '0.85rem 1.15rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -289,11 +306,94 @@ export const SourcesView: React.FC = () => {
             gap: '0.75rem',
           }}
         >
-          <span style={{ fontSize: '0.82rem', color: '#34d399', fontWeight: 700 }}>
+          <span style={{ fontSize: '0.82rem', color: '#34d399', fontWeight: 700, flex: '1 1 260px' }}>
             Archivio completo sbloccato: tutte le {scientificSources.length} fonti peer-reviewed con metadati CEBM, PMID e sintesi applicative attive.
           </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+            <div role="tablist" aria-label="Modalità consultazione fonti" style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveWorkspaceMode === 'archive'}
+                onClick={() => setWorkspaceMode('archive')}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '0.5rem',
+                  border:
+                    effectiveWorkspaceMode === 'archive'
+                      ? '1px solid rgba(56, 189, 248, 0.65)'
+                      : '1px solid rgba(148, 163, 184, 0.3)',
+                  background:
+                    effectiveWorkspaceMode === 'archive'
+                      ? 'rgba(56, 189, 248, 0.18)'
+                      : 'rgba(15, 23, 42, 0.7)',
+                  color: effectiveWorkspaceMode === 'archive' ? '#e0f2fe' : '#cbd5e1',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  boxSizing: 'border-box',
+                }}
+              >
+                Archivio fonti
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveWorkspaceMode === 'study_area'}
+                onClick={() => setWorkspaceMode('study_area')}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '0.5rem',
+                  border:
+                    effectiveWorkspaceMode === 'study_area'
+                      ? '1px solid rgba(56, 189, 248, 0.65)'
+                      : '1px solid rgba(148, 163, 184, 0.3)',
+                  background:
+                    effectiveWorkspaceMode === 'study_area'
+                      ? 'rgba(56, 189, 248, 0.18)'
+                      : 'rgba(15, 23, 42, 0.7)',
+                  color: effectiveWorkspaceMode === 'study_area' ? '#e0f2fe' : '#cbd5e1',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  boxSizing: 'border-box',
+                }}
+              >
+                Area studio offline
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsCommissionModalOpen(true)}
+              style={{
+                minHeight: '44px',
+                padding: '0.45rem 0.95rem',
+                borderRadius: '0.5rem',
+                border: '1px solid rgba(99, 102, 241, 0.5)',
+                background: 'rgba(99, 102, 241, 0.18)',
+                color: '#c7d2fe',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxSizing: 'border-box',
+              }}
+            >
+              Proponi alla Commissione
+            </button>
+          </div>
         </section>
       </FeatureGate>
+
+      {effectiveWorkspaceMode === 'study_area' && !isTier1 ? (
+        <StudyAreaDigitalDesk
+          activeSource={activeStudySource}
+          onUpgradeClick={() => setIsUpgradeModalOpen(true)}
+          onBackToArchive={() => setWorkspaceMode('archive')}
+        />
+      ) : (
+        <>
 
       {/* Avviso discreto se un deep-link ?paper= punta a uno studio non disponibile */}
       {missingPaperNotice && (
@@ -607,6 +707,8 @@ export const SourcesView: React.FC = () => {
           </nav>
         )}
       </ViewStateContainer>
+        </>
+      )}
 
       {/* Modale Dettaglio Paper */}
       <PaperDetailModal
@@ -614,7 +716,16 @@ export const SourcesView: React.FC = () => {
         isOpen={selectedSource !== null}
         isTier1={isTier1}
         onClose={handleClosePaperModal}
+        onOpenInStudyArea={isTier1 ? undefined : handleOpenInStudyArea}
       />
+
+      {/* Modale Commissione Scientifica T7 (solo Piano Pro / Club, montata all'apertura) */}
+      {!isTier1 && isCommissionModalOpen && (
+        <ScientificCommissionSubmissionModal
+          isOpen={isCommissionModalOpen}
+          onClose={() => setIsCommissionModalOpen(false)}
+        />
+      )}
 
       {/* Modale Upgrade per Tier 1 */}
       <TierUpgradeModal

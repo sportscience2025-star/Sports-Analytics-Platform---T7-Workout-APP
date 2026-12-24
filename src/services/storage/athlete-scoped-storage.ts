@@ -12,13 +12,14 @@ import { DataSiloPartition, SILO1_CONSUMER } from '../../types/tier';
 import { readStorageSafe } from '../../utils/storage-safe';
 import {
   INDEX_FAVORITES_USER_ID,
+  INDEX_NOTES_SOURCE_ID,
   STORE_FAVORITES_CACHE,
   STORE_OFFLINE_QUEUE,
   STORE_STUDY_NOTES,
   STORE_WORKOUT_SESSIONS,
 } from './constants';
 import { indexedDBService } from './indexeddb';
-import type { FavoritesCacheRecord, IStorageEngine } from './types';
+import type { FavoritesCacheRecord, IStorageEngine, StudyNoteRecord } from './types';
 
 // ============================================================================
 // COSTANTI DI SCOPING, MIGRAZIONE E SINCRONIZZAZIONE (REGOLA 02)
@@ -740,6 +741,92 @@ export class AthleteScopedStorageService {
       favoritesMigratedCount,
       customExercisesMigratedCount,
     };
+  }
+
+  /**
+   * Recupera gli appunti scientifici e le mappe concettuali dell'Area Studio per lo scope attivo
+   * dallo store canonico `STORE_STUDY_NOTES` (singolo database IndexedDB `t7_workout_offline_db`).
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }` del professionista/atleta attivo
+   * @param sourceId - Identificativo opzionale dello studio per filtrare solo le note correlate
+   * @returns Elenco di `StudyNoteRecord` ordinati per data di aggiornamento decrescente
+   */
+  public async getStudyNotes(
+    scope?: AthleteStorageScope,
+    sourceId?: string
+  ): Promise<StudyNoteRecord[]> {
+    const normalized = normalizeAthleteScope(scope);
+    const scopeUserKey = buildScopeUserKey(normalized);
+    const normalizedSourceId = typeof sourceId === 'string' ? sourceId.trim() : '';
+
+    const rawRecords =
+      normalizedSourceId.length > 0
+        ? await this.engine.getByIndex(STORE_STUDY_NOTES, INDEX_NOTES_SOURCE_ID, normalizedSourceId)
+        : await this.engine.getAll(STORE_STUDY_NOTES);
+
+    return rawRecords
+      .filter(
+        (rec) =>
+          rec.userId === scopeUserKey &&
+          rec.siloPartition === normalized.siloPartition
+      )
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /**
+   * Salva o aggiorna un appunto dell'Area Studio nello store canonico `STORE_STUDY_NOTES`,
+   * imponendo lo scope utente/partizione corrente per isolamento multi-tenant (ADR-02).
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }` del professionista attivo
+   * @param note - Record `StudyNoteRecord` da persistere offline
+   * @returns Record salvato con campi di scope normalizzati
+   */
+  public async saveStudyNote(
+    scope: AthleteStorageScope | undefined,
+    note: StudyNoteRecord
+  ): Promise<StudyNoteRecord> {
+    const normalized = normalizeAthleteScope(scope);
+    const scopeUserKey = buildScopeUserKey(normalized);
+    const nowIso = new Date().toISOString();
+    const scopedNote: StudyNoteRecord = {
+      ...note,
+      userId: scopeUserKey,
+      siloPartition: normalized.siloPartition,
+      athleteId: note.athleteId ?? normalized.athleteId,
+      createdAt: note.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+    await this.engine.set(STORE_STUDY_NOTES, scopedNote);
+    return scopedNote;
+  }
+
+  /**
+   * Elimina un appunto dell'Area Studio verificando che appartenga allo scope attivo.
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }` del professionista attivo
+   * @param noteId - Identificativo univoco dell'appunto da rimuovere
+   * @returns `true` se il record apparteneva allo scope ed è stato rimosso, `false` altrimenti
+   */
+  public async deleteStudyNote(
+    scope: AthleteStorageScope | undefined,
+    noteId: string
+  ): Promise<boolean> {
+    const normalizedId = noteId.trim();
+    if (!normalizedId) {
+      return false;
+    }
+    const normalized = normalizeAthleteScope(scope);
+    const scopeUserKey = buildScopeUserKey(normalized);
+    const existing = await this.engine.get(STORE_STUDY_NOTES, normalizedId);
+    if (
+      existing === null ||
+      existing.userId !== scopeUserKey ||
+      existing.siloPartition !== normalized.siloPartition
+    ) {
+      return false;
+    }
+    await this.engine.delete(STORE_STUDY_NOTES, normalizedId);
+    return true;
   }
 
   /**

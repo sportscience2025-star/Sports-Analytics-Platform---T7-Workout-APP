@@ -19,7 +19,7 @@
 5. [Macro-Sezione 5: Catalogo Esercizi & Avatar 3D Multi-Tier (Colonna 2 / Flow 2A, 2B, 2C)](#macro-sezione-5-catalogo-esercizi--avatar-3d-multi-tier-colonna-2--flow-2a-2b-2c) — `TASK-017` `[x]`, `TASK-018` `[x]`, `TASK-019` `[x]`, `TASK-019B` `[x]`
 6. [Macro-Sezione 6: Programmazione, Workout Player & Readiness (Colonna 3 / Flow 3A, 3B, 3C)](#macro-sezione-6-programmazione-workout-player--readiness-colonna-3--flow-3a-3b-3c) — `TASK-020` `[x]`, `TASK-021` `[x]`, `TASK-022` `[x]`, `TASK-023` `[x]`
 7. [Macro-Sezione 7: Data Analisi, Video Biomeccanica, VBT & Telemetria (Colonna 4 / Flow 4A, 4B, 4C)](#macro-sezione-7-data-analisi-video-biomeccanica-vbt--telemetria-colonna-4--flow-4a-4b-4c) — `TASK-024`..`TASK-029` `[x]`
-8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031`..`TASK-032` `[ ]`
+8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031` `[x]`, `TASK-032` `[ ]`
 9. [Macro-Sezione 9: Preferiti Multi-Tier (Colonna 6 / Flow 6A, 6B, 6C)](#macro-sezione-9-preferiti-multi-tier-colonna-6--flow-6a-6b-6c) — `TASK-033`..`TASK-035` `[ ]`, `TASK-035B` `[ ]`
 10. [Macro-Sezione 10: Diario Nutrizione e Stile di Vita (Colonna 7 / Flow NUT-1A, 2B, 3C)](#macro-sezione-10-diario-nutrizione-e-stile-di-vita-colonna-7--flow-nut-1a-2b-3c) — `TASK-036`..`TASK-038` `[ ]`, `TASK-038B` `[ ]`
 11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039`..`TASK-042` `[ ]`
@@ -599,7 +599,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Nessuna chiamata a modelli AI; visualizzazione in sola lettura in Tier 1. Cablaggio immediato in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Tutti i 322 paper ricercabili con latenza `< 50 ms` e gating Open Access Tier 1. `py test_check.py` superato.
 
-### [ ] TASK-031: Premium Synthesis, Commissione & In-App Offline Study Area (FLOW-5B #11 - Tier 2)
+### [x] TASK-031: Premium Synthesis, Commissione & In-App Offline Study Area (FLOW-5B #11 - Tier 2)
 - **Dipendenze:** Richiede: `TASK-003`, `TASK-030`, `TASK-010C`, `TASK-010D`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione della libreria scientifica professionale per preparatori e fisioterapisti P.IVA:
   - Accesso gratuito alle **Schede Tecniche di Sintesi** relative a studi internazionali a pagamento/privati (metodologia, risultati chiave, applicazioni pratiche e link DOI nel pieno rispetto del copyright);
@@ -958,3 +958,4 @@
 | 2026-12-14 | **TASK-028** | Team GPS/HRV Fusion, Dual-Role Weighting & Fallback Cold Start (FLOW-4C #16 - Tier 3) | Integrato su `main` | `bd3ce1c` | `TeamLoadFusionView`, `DualRoleWeightingPanel`, `ColdStartCohortBadge` e `team-load-fusion-client` |
 | 2026-12-14 | **TASK-029** | Cross-Module Baseline Bridge & Private Role-Based RAG (FLOW-4C #16 - Tier 3) | Integrato su `main` | `36f643a` | `CrossModuleBaselineBridge`, `RoleBasedRagProxyPanel`, `ConflictAlertBanner` e `role-based-rag-client` |
 | 2026-12-14 | **TASK-030** | Open Access Scientific Archive (FLOW-5A #05 - Tier 1) | Integrato su `main` | `5c9ebbe` | Archivio scientifico open access, record unificato e filtro multi-facet (`SourcesView`, `SourcesFilterBar`, `PaperDetailModal`) |
+| 2026-12-24 | **TASK-031** | Premium Synthesis, Commissione & In-App Offline Study Area (FLOW-5B #11 - Tier 2) | Superato (100%) | pending | `pro-sources-client`, `STORE_STUDY_NOTES` su `AthleteScopedStorage`, `useStudyArea`, `PremiumSynthesisCard`, `StudyAreaDigitalDesk`, `ScientificCommissionSubmissionModal`, cablaggio `SourcesView`/`PaperDetailModal`, `tests/sources-study-area-task031.test.ts`, SW `v146` |
