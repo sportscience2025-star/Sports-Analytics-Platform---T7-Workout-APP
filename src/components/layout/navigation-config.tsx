@@ -312,6 +312,10 @@ export function resolveModuleFromHash(hash: string): AppModuleId {
       return 'inbox';
     case 'readiness':
       return 'readiness';
+    case 'riabilitazione':
+    case 'physio':
+    case 'physio_rehab':
+      return 'physio_rehab';
     default:
       return 'cockpit';
   }

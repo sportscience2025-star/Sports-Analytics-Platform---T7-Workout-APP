@@ -21,6 +21,7 @@ export const ROSTER_MODULE_ID: AppModuleId = 'roster';
 export const INBOX_MODULE_ID: AppModuleId = 'inbox';
 export const CALENDAR_MODULE_ID: AppModuleId = 'calendar';
 export const READINESS_MODULE_ID: AppModuleId = 'readiness';
+export const PHYSIO_REHAB_MODULE_ID: AppModuleId = 'physio_rehab';
 
 export const RAG_REQUIRED_TIER: TierLevel = 'tier3';
 export const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
@@ -31,6 +32,7 @@ export const ROSTER_HASH = '#roster';
 export const COMMUNICATIONS_HASH = '#comunicazioni';
 export const CALENDAR_HASH = '#calendario';
 export const READINESS_HASH = '#readiness';
+export const PHYSIO_REHAB_HASH = '#riabilitazione';
 export const WORKOUT_PLAYER_HASH = '#workout-player';
 export const DASHBOARD_LEGACY_HASH = '#cockpit';
 export const DEFAULT_PLAYER_BACK_LABEL = 'Torna al Catalogo';
@@ -53,7 +55,10 @@ const RETURN_ORIGIN_MODULE_MAP: Readonly<Record<string, AppModuleId>> = Object.f
   sources: 'sources',
   fonti: 'sources',
   readiness: READINESS_MODULE_ID,
-  roster: ROSTER_MODULE_ID
+  roster: ROSTER_MODULE_ID,
+  riabilitazione: PHYSIO_REHAB_MODULE_ID,
+  physio: PHYSIO_REHAB_MODULE_ID,
+  physio_rehab: PHYSIO_REHAB_MODULE_ID
 });
 
 export const SUSPENSE_SKELETON_ROWS = 4;
@@ -556,6 +561,8 @@ function resolveHashForModule(moduleId: AppModuleId): string | undefined {
       return CALENDAR_HASH;
     case READINESS_MODULE_ID:
       return READINESS_HASH;
+    case PHYSIO_REHAB_MODULE_ID:
+      return PHYSIO_REHAB_HASH;
     default:
       return undefined;
   }

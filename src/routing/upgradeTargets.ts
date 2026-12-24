@@ -10,6 +10,7 @@ import type { AppModuleId } from '../types';
 import { CanonicalModuleItem, getCanonicalModuleById } from '../components/layout';
 import {
   COMMUNICATIONS_HASH,
+  PHYSIO_REHAB_HASH,
   READINESS_HASH,
   ROSTER_HASH
 } from './hashRouter';
@@ -41,6 +42,20 @@ export const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleI
       'Chat cifrata 1:1 tra preparatore e atleta con archivio protetto',
       'Workflow di approvazione condivisa e notifiche prioritarie',
       'Canali staff multidisciplinari inclusi nel Piano Club'
+    ])
+  },
+  physio_rehab: {
+    id: 'physio_rehab',
+    label: 'Riabilitazione fisioterapica VAS e ROM',
+    shortLabel: 'Riabilitazione',
+    hash: PHYSIO_REHAB_HASH,
+    description: 'Monitoraggio dolore VAS, progressione ROM in gradi e protocolli clinici del ginocchio.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Serie longitudinali scala VAS 0-10 pre e post seduta',
+      'Confronto ROM articolare in gradi collegato al goniometro',
+      'Protocolli clinici riabilitativi ginocchio e progressione RTP'
     ])
   },
   catalog_pro_video: {
