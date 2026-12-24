@@ -38,8 +38,14 @@ import {
 import { SupplementsEvidenceGuide } from './SupplementsEvidenceGuide';
 import { BodyCompositionBiaView } from './BodyCompositionBiaView';
 import { FfmMealPlanner } from './FfmMealPlanner';
+import { evaluateDynamicEnergyAvailability } from './DynamicEnergyAvailabilityEngine';
+import { dopingBatchVerifier, type DopingBatchVerifyResponse } from './DopingBatchVerifier';
+import { computeMdxCarbPeriodization, type MdxDayCode } from './MdxNutritionSync';
+import { RedFlagsHumanInTheLoopModal } from './RedFlagsHumanInTheLoopModal';
+import { NutritionalRagChatbot } from './NutritionalRagChatbot';
+import { SILO2_CLUB_BUNKER } from '../../types/tier';
 
-type NutritionTabId = 'metrics' | 'guides' | 'bmr' | 'sweat' | 'supplements' | 'bia' | 'planner';
+type NutritionTabId = 'metrics' | 'guides' | 'bmr' | 'sweat' | 'supplements' | 'bia' | 'planner' | 'elite';
 
 const BODY_METRICS_KV_KEY = 'nutrition_body_metrics_v1';
 const MIN_TOUCH_TARGET_PX = 44;
@@ -59,13 +65,22 @@ const PRO_TAB_OPTIONS: ReadonlyArray<{ readonly id: NutritionTabId; readonly lab
     { id: 'planner', label: 'Pianificatore Pro' },
   ]);
 
+const ELITE_TAB_OPTIONS: ReadonlyArray<{ readonly id: NutritionTabId; readonly label: string }> =
+  Object.freeze([
+    { id: 'elite', label: 'Nutrizione Club' },
+  ]);
+
 /**
  * Vista master del modulo Diario Nutrizione e Stile di Vita.
  */
 export const NutritionView: React.FC = () => {
   const { selectedAthlete } = useAthleteContext();
-  const { tier, dataSilo, isTier1 } = useTier();
-  const visibleTabs = isTier1 ? BASE_TAB_OPTIONS : [...BASE_TAB_OPTIONS, ...PRO_TAB_OPTIONS];
+  const { tier, dataSilo, isTier1, isTier3 } = useTier();
+  const visibleTabs = isTier1
+    ? BASE_TAB_OPTIONS
+    : isTier3
+      ? [...BASE_TAB_OPTIONS, ...PRO_TAB_OPTIONS, ...ELITE_TAB_OPTIONS]
+      : [...BASE_TAB_OPTIONS, ...PRO_TAB_OPTIONS];
   const athleteId = selectedAthlete?.id ?? 'default';
 
   const [activeTab, setActiveTab] = useState<NutritionTabId>('metrics');
@@ -90,6 +105,55 @@ export const NutritionView: React.FC = () => {
   const [swDurationMin, setSwDurationMin] = useState<string>('90');
   const [swResult, setSwResult] = useState<HydrationSweatResult | null>(null);
   const [swError, setSwError] = useState<string | null>(null);
+
+  // Stato pannello Nutrizione Club (EA/REDs, MD-X, Antidoping proxy)
+  const [mdxDay, setMdxDay] = useState<MdxDayCode>('MD-1');
+  const [batchName, setBatchName] = useState<string>('Creatina monoidrato');
+  const [batchCode, setBatchCode] = useState<string>('LOT-IS-2026-001');
+  const [batchResult, setBatchResult] = useState<DopingBatchVerifyResponse | null>(null);
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const [isRedFlagModalOpen, setIsRedFlagModalOpen] = useState<boolean>(false);
+  const [eaOverrideMessage, setEaOverrideMessage] = useState<string | null>(null);
+
+  const eliteEaSample = evaluateDynamicEnergyAvailability({
+    ffmKg: 64,
+    hasValidatedBodyComp: true,
+    samples: [
+      { dateIso: '2026-12-22', energyIntakeKcal: 2650, exerciseEnergyExpenditureKcal: 820, reeTrainingKcal: 90 },
+      { dateIso: '2026-12-23', energyIntakeKcal: 2550, exerciseEnergyExpenditureKcal: 900, reeTrainingKcal: 100 },
+      { dateIso: '2026-12-24', energyIntakeKcal: 2450, exerciseEnergyExpenditureKcal: 980, reeTrainingKcal: 100 },
+    ],
+  });
+
+  const mdxPlan = computeMdxCarbPeriodization({
+    athleteId,
+    mdxDay,
+    bodyMassKg: 75,
+    ffmKg: 64,
+    totalDistanceM: 8400,
+    highSpeedRunningM: 650,
+  });
+
+  const handleVerifyBatch = useCallback(
+    async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+      event.preventDefault();
+      setBatchError(null);
+      try {
+        const res = await dopingBatchVerifier.verifyBatch({
+          tier,
+          siloPartition: isTier3 ? SILO2_CLUB_BUNKER : dataSilo,
+          clubId: 'active_club',
+          supplementName: batchName,
+          batchNumber: batchCode,
+        });
+        setBatchResult(res.data);
+      } catch (err: unknown) {
+        setBatchResult(null);
+        setBatchError(err instanceof Error ? err.message : 'Impossibile verificare il lotto.');
+      }
+    },
+    [batchCode, batchName, dataSilo, isTier3, tier]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -520,6 +584,137 @@ export const NutritionView: React.FC = () => {
           {activeTab === 'supplements' && <SupplementsEvidenceGuide />}
           {activeTab === 'bia' && !isTier1 && <BodyCompositionBiaView />}
           {activeTab === 'planner' && !isTier1 && <FfmMealPlanner />}
+          {activeTab === 'elite' && isTier3 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+              <section style={{ background: '#111827', border: '1px solid #1f293d', borderRadius: '0.75rem', padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
+                      Disponibilità energetica dinamica (EA) e periodizzazione MD-X
+                    </h3>
+                    <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+                      Media mobile 3 giorni: <strong style={{ color: '#38bdf8' }}>{eliteEaSample.rolling3dEa ?? '-'} kcal/kg FFM</strong> · {eliteEaSample.message}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsRedFlagModalOpen(true)}
+                    style={{
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.45rem 0.95rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid rgba(245, 158, 11, 0.5)',
+                      background: 'rgba(245, 158, 11, 0.16)',
+                      color: '#fcd34d',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    Verifica clinica Red Flag
+                  </button>
+                </div>
+                {eaOverrideMessage && (
+                  <div role="status" style={{ fontSize: '0.8rem', color: '#6ee7b7' }}>
+                    {eaOverrideMessage}
+                  </div>
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
+                    <span>Giornata microciclo</span>
+                    <select value={mdxDay} onChange={(e) => setMdxDay(e.target.value as MdxDayCode)} style={fieldStyle}>
+                      {(['MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD', 'MD+1', 'MD+2'] as MdxDayCode[]).map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <span style={{ fontSize: '0.8rem', color: '#e2e8f0' }}>
+                    Target carboidrati: <strong>{mdxPlan.dailyCarbsGrams} g</strong> ({mdxPlan.carbGramsPerKg} g/kg) · Liquidi: <strong>{mdxPlan.fluidTargetLiters} L</strong>
+                  </span>
+                </div>
+              </section>
+
+              <section style={{ background: '#111827', border: '1px solid #1f293d', borderRadius: '0.75rem', padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
+                  Verifica antidoping per lotto
+                </h3>
+                <form
+                  onSubmit={(e) => {
+                    void handleVerifyBatch(e);
+                  }}
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'flex-end' }}
+                >
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.74rem', color: '#cbd5e1', flex: '1 1 200px' }}>
+                    <span>Integratore</span>
+                    <input type="text" value={batchName} onChange={(e) => setBatchName(e.target.value)} style={fieldStyle} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.74rem', color: '#cbd5e1', width: '180px' }}>
+                    <span>Numero di lotto</span>
+                    <input type="text" value={batchCode} onChange={(e) => setBatchCode(e.target.value)} style={fieldStyle} />
+                  </label>
+                  <button
+                    type="submit"
+                    style={{
+                      minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                      padding: '0.45rem 1rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid rgba(56, 189, 248, 0.55)',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      color: '#e0f2fe',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    Verifica lotto
+                  </button>
+                </form>
+                {batchError && <div role="alert" style={{ color: '#fda4af', fontSize: '0.8rem' }}>{batchError}</div>}
+                {batchResult && (
+                  <div
+                    role="status"
+                    style={{
+                      fontSize: '0.8rem',
+                      color:
+                        batchResult.status === 'CERTIFIED_CLEAN'
+                          ? '#6ee7b7'
+                          : batchResult.status === 'FLAGGED_CONTAMINATION'
+                            ? '#fda4af'
+                            : '#fcd34d',
+                    }}
+                  >
+                    {batchResult.message}
+                    {batchResult.certifyingBody ? ` (${batchResult.certifyingBody})` : ''}
+                  </div>
+                )}
+              </section>
+
+              <NutritionalRagChatbot />
+
+              <RedFlagsHumanInTheLoopModal
+                isOpen={isRedFlagModalOpen}
+                payload={{
+                  id: 'rf_ea_reds',
+                  athleteName: selectedAthlete ? `${selectedAthlete.name} ${selectedAthlete.surname}` : 'Atleta',
+                  severity: 'hard_stop',
+                  rtpColor: 'red',
+                  operationalSummary: eliteEaSample.message,
+                  motorLimitations: ['Valutazione clinica richiesta prima di carichi ad alta densità.'],
+                  authorizingClinicianLabel: 'Staff Sanitario',
+                  restrictedClinicalDetail: 'Valori ormonali ed ematici riservati.',
+                }}
+                sensitiveClinicalTriggers={['Segnale clinico ciclo mestruale da rivalutare', 'Esami ematici ferritina/vitamina D']}
+                onClose={() => setIsRedFlagModalOpen(false)}
+                onConfirmClinicalOverride={(rationale) => {
+                  setEaOverrideMessage(`Sblocco clinico confermato dallo staff sanitario: ${rationale}`);
+                }}
+              />
+            </div>
+          )}
         </ViewStateContainer>
       </div>
     </FeatureGate>

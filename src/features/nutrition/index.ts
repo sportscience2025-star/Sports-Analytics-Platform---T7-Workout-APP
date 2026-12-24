@@ -13,3 +13,8 @@ export * from './LegalRoleGatekeeper';
 export * from './BodyCompositionBiaView';
 export * from './FfmMealPlanner';
 export * from './SupplementSafetyFilter';
+export * from './DynamicEnergyAvailabilityEngine';
+export * from './DopingBatchVerifier';
+export * from './MdxNutritionSync';
+export * from './RedFlagsHumanInTheLoopModal';
+export * from './NutritionalRagChatbot';
