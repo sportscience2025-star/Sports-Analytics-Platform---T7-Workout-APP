@@ -25,6 +25,7 @@ export const PHYSIO_REHAB_MODULE_ID: AppModuleId = 'physio_rehab';
 export const RESEARCH_HUB_MODULE_ID: AppModuleId = 'research_hub';
 export const PROFILE_MODULE_ID: AppModuleId = 'profile';
 export const DEVICES_MODULE_ID: AppModuleId = 'devices';
+export const SUBSCRIPTIONS_MODULE_ID: AppModuleId = 'subscriptions';
 
 export const RAG_REQUIRED_TIER: TierLevel = 'tier3';
 export const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
@@ -39,6 +40,7 @@ export const PHYSIO_REHAB_HASH = '#riabilitazione';
 export const RESEARCH_HUB_HASH = '#ricerca';
 export const PROFILE_HASH = '#profilo';
 export const DEVICES_HASH = '#dispositivi';
+export const SUBSCRIPTIONS_HASH = '#abbonamenti';
 export const WORKOUT_PLAYER_HASH = '#workout-player';
 export const DASHBOARD_LEGACY_HASH = '#cockpit';
 export const DEFAULT_PLAYER_BACK_LABEL = 'Torna al Catalogo';
@@ -73,7 +75,11 @@ const RETURN_ORIGIN_MODULE_MAP: Readonly<Record<string, AppModuleId>> = Object.f
   dispositivi: DEVICES_MODULE_ID,
   devices: DEVICES_MODULE_ID,
   hardware: DEVICES_MODULE_ID,
-  sensori: DEVICES_MODULE_ID
+  sensori: DEVICES_MODULE_ID,
+  abbonamenti: SUBSCRIPTIONS_MODULE_ID,
+  subscriptions: SUBSCRIPTIONS_MODULE_ID,
+  billing: SUBSCRIPTIONS_MODULE_ID,
+  store: SUBSCRIPTIONS_MODULE_ID
 });
 
 export const SUSPENSE_SKELETON_ROWS = 4;
@@ -463,6 +469,21 @@ export function isDevicesHash(hash: string): boolean {
 }
 
 /**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta al pannello Abbonamenti & Store T7.
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde al modulo abbonamenti
+ */
+export function isSubscriptionsHash(hash: string): boolean {
+  const base = stripHashQuery(hash);
+  return (
+    base === SUBSCRIPTIONS_HASH ||
+    base === '#subscriptions' ||
+    base === '#billing' ||
+    base === '#store'
+  );
+}
+
+/**
  * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Calendario (#calendario).
  * @param hash Hash URL corrente
  * @returns true se l'hash corrisponde a `#calendario` o `#calendar`
@@ -614,6 +635,8 @@ function resolveHashForModule(moduleId: AppModuleId): string | undefined {
       return PROFILE_HASH;
     case DEVICES_MODULE_ID:
       return DEVICES_HASH;
+    case SUBSCRIPTIONS_MODULE_ID:
+      return SUBSCRIPTIONS_HASH;
     default:
       return undefined;
   }
