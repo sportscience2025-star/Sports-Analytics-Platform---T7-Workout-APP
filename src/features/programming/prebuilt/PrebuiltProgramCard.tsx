@@ -19,6 +19,7 @@ import {
   sanitizeDisplayText,
 } from '../../../components/common/ui-state-utils';
 import { formatNumericValue, NARROW_NO_BREAK_SPACE } from '../../../utils/number-format';
+import { BookmarkToggleBtn } from '../../favorites/BookmarkToggleBtn';
 import type { PrebuiltProgramPreset } from './prebuiltTypes';
 
 export interface PrebuiltProgramCardProps {
@@ -28,6 +29,10 @@ export interface PrebuiltProgramCardProps {
   readonly isExporting: boolean;
   /** ID del controllo attualmente focalizzato da tastiera. */
   readonly focusedId: string | null;
+  /** True se la scheda è salvata nei preferiti lineari. */
+  readonly isFavorite?: boolean;
+  /** Callback opzionale per salvare/rimuovere la scheda nei preferiti. */
+  readonly onToggleFavorite?: (programId: string) => void;
   /** Callback avvio sessione nel Workout Player. */
   readonly onStart: (program: PrebuiltProgramPreset) => void;
   /** Callback esportazione PDF statico Read-Only. */
@@ -48,6 +53,8 @@ export const PrebuiltProgramCard: React.FC<PrebuiltProgramCardProps> = ({
   program,
   isExporting,
   focusedId,
+  isFavorite = false,
+  onToggleFavorite,
   onStart,
   onExportPdf,
   onControlFocus,
@@ -90,17 +97,28 @@ export const PrebuiltProgramCard: React.FC<PrebuiltProgramCardProps> = ({
           >
             {program.category} • {program.levelLabel}
           </span>
-          <span
-            style={{
-              fontSize: '0.74rem',
-              color: TEXT_SECONDARY_CONTRAST,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {program.frequencyPerWeek}x/sett •{' '}
-            {formatNumericValue(program.estimatedDurationMin, 0)}
-            {NARROW_NO_BREAK_SPACE}min
-          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span
+              style={{
+                fontSize: '0.74rem',
+                color: TEXT_SECONDARY_CONTRAST,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {program.frequencyPerWeek}x/sett •{' '}
+              {formatNumericValue(program.estimatedDurationMin, 0)}
+              {NARROW_NO_BREAK_SPACE}min
+            </span>
+            {onToggleFavorite && (
+              <BookmarkToggleBtn
+                isSaved={isFavorite}
+                itemLabel={safeTitle}
+                itemType="program"
+                compact
+                onToggle={() => onToggleFavorite(program.id)}
+              />
+            )}
+          </div>
         </div>
 
         <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: TEXT_PRIMARY_CONTRAST }}>

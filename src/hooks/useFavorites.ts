@@ -1,8 +1,9 @@
 /**
  * src/hooks/useFavorites.ts
- * Custom Hook per la gestione reattiva degli Esercizi Preferiti e degli Esercizi Custom
- * isolati per `{ athleteId, siloPartition }` su IndexedDB (`athleteScopedStorage`).
- * Blocca salvataggio e visualizzazione di esercizi custom nel piano Tier 1 (`isTier1`).
+ * Custom Hook per la gestione reattiva dei Preferiti lineari (esercizi 3D e schede pre-confezionate)
+ * e degli Esercizi Custom isolati per `{ athleteId, siloPartition }` su IndexedDB (`athleteScopedStorage`).
+ * Blocca salvataggio e visualizzazione di esercizi custom nel Piano Base (`isTier1`).
+ * Sincronizza opzionalmente le mutazioni su `SyncQueueService` verso `/api/v1/favorites`.
  *
  * Conforme ad ADR-01, ADR-02, Regola 01 (zero any, zero emoji) e Regola 02 (costanti in MAIUSCOLO).
  */
@@ -19,6 +20,12 @@ import {
   normalizeAthleteScope,
   type ScopedFavoritesEventDetail,
 } from '../services/storage/athlete-scoped-storage';
+import type { SyncQueueService } from '../services/storage/sync-queue';
+import {
+  ENDPOINT_FAVORITES,
+  buildFavoriteIdempotencyKey,
+  type Tier1FavoriteResourceType,
+} from '../services/api/favorites-client';
 import type { Exercise } from '../types/exercise';
 import type { DataSiloPartition } from '../types/tier';
 
@@ -34,14 +41,19 @@ export interface UseFavoritesOptions {
   readonly athleteId?: string | null;
   /** Override opzionale della partizione Silo per collaudi standalone. */
   readonly siloPartition?: DataSiloPartition;
-  /** Override opzionale della modalita Tier 1 per bloccare esercizi custom nei test. */
+  /** Override opzionale della modalità Tier 1 per bloccare esercizi custom nei test. */
   readonly isTier1Override?: boolean;
   /** Istanza alternativa di `AthleteScopedStorageService` per test isolati. */
   readonly storageService?: AthleteScopedStorageService;
+  /** Coda offline opzionale per accodare mutazioni preferiti verso il gateway API. */
+  readonly syncQueue?: SyncQueueService;
 }
 
 export interface UseFavoritesReturn {
   favoriteIds: string[];
+  favoriteProgramIds: string[];
+  exerciseFavoritesCount: number;
+  programFavoritesCount: number;
   favoritesCount: number;
   customExercises: Exercise[];
   canAddCustomExercise: boolean;
@@ -52,9 +64,14 @@ export interface UseFavoritesReturn {
   toggleFavorite: (id: string) => void;
   addFavorite: (id: string) => void;
   removeFavorite: (id: string) => void;
+  isProgramFavorite: (programId: string) => boolean;
+  toggleProgramFavorite: (programId: string) => void;
+  addProgramFavorite: (programId: string) => void;
+  removeProgramFavorite: (programId: string) => void;
   addCustomExercise: (exercise: Exercise) => void;
   deleteCustomExercise: (id: string) => void;
   getFavoriteExercises: (allCatalogExercises: Exercise[]) => Exercise[];
+  getFavoritePrograms: <T extends { readonly id: string }>(allPrograms: readonly T[]) => T[];
 }
 
 /**
@@ -62,7 +79,7 @@ export interface UseFavoritesReturn {
  *
  * @param prev - Primo array di ID
  * @param next - Secondo array di ID
- * @returns true se gli array hanno lunghezza e elementi identici
+ * @returns `true` se gli array hanno lunghezza e elementi identici
  */
 function areStringArraysEqual(prev: readonly string[], next: readonly string[]): boolean {
   if (prev.length !== next.length) {
@@ -77,11 +94,12 @@ function areStringArraysEqual(prev: readonly string[], next: readonly string[]):
 }
 
 /**
- * Hook reattivo per interagire con i preferiti e gli esercizi custom dell'atleta attivo.
+ * Hook reattivo per interagire con i preferiti (esercizi 3D e schede pre-confezionate)
+ * e gli esercizi custom dell'atleta attivo.
  * Isola rigorosamente i dati per `{ athleteId, siloPartition }` su IndexedDB e sincronizza
- * istantaneamente il badge `favoritesCount` della GlobalNavigationShell al cambio atleta.
+ * istantaneamente il badge `favoritesCount` della `GlobalNavigationShell`.
  *
- * @param options - Override opzionali per test standalone o iniezione storage
+ * @param options - Override opzionali per test standalone o iniezione storage/coda
  * @returns Stato preferiti, flag permessi custom e azioni CRUD athlete-scoped
  */
 export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesReturn {
@@ -89,6 +107,7 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
   const tierContext = useContext(TierContext);
 
   const storage = options.storageService ?? athleteScopedStorage;
+  const syncQueue = options.syncQueue;
   const isTier1 = options.isTier1Override ?? (tierContext ? tierContext.isTier1 : false);
   const canAddCustomExercise = !isTier1;
 
@@ -112,6 +131,9 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() =>
     storage.getCachedFavorites(scope)
   );
+  const [favoriteProgramIds, setFavoriteProgramIds] = useState<string[]>(() =>
+    storage.getCachedFavoritePrograms(scope)
+  );
   const [customExercises, setCustomExercises] = useState<Exercise[]>(() =>
     canAddCustomExercise ? storage.getCachedCustomExercises(scope) : EMPTY_EXERCISES
   );
@@ -120,8 +142,48 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
   const favoriteIdsRef = useRef<string[]>(favoriteIds);
   favoriteIdsRef.current = favoriteIds;
 
+  const favoriteProgramIdsRef = useRef<string[]>(favoriteProgramIds);
+  favoriteProgramIdsRef.current = favoriteProgramIds;
+
   const customExercisesRef = useRef<Exercise[]>(customExercises);
   customExercisesRef.current = customExercises;
+
+  /**
+   * Accoda in modo non bloccante una mutazione preferito sulla `SyncQueueService` se configurata.
+   */
+  const enqueueMutation = useCallback(
+    (action: 'add' | 'remove', resourceType: Tier1FavoriteResourceType, resourceId: string): void => {
+      if (!syncQueue) {
+        return;
+      }
+      const idempotencyKey = buildFavoriteIdempotencyKey(
+        action,
+        scope.athleteId,
+        resourceType,
+        resourceId
+      );
+      const endpoint =
+        action === 'add'
+          ? ENDPOINT_FAVORITES
+          : `${ENDPOINT_FAVORITES}/${encodeURIComponent(`bm_${resourceType}_${resourceId}`)}`;
+      void syncQueue
+        .enqueue({
+          idempotencyKey,
+          endpoint,
+          method: action === 'add' ? 'POST' : 'DELETE',
+          payload: {
+            resource_type: resourceType,
+            resource_id: resourceId,
+          },
+          siloPartition: scope.siloPartition,
+          userId: scope.athleteId,
+        })
+        .catch(() => {
+          // Non blocca l'aggiornamento locale ottimistico
+        });
+    },
+    [scope.athleteId, scope.siloPartition, syncQueue]
+  );
 
   // Al cambio di atleta o Silo, carica subito la cache sincrona e idrata da IndexedDB
   useEffect(() => {
@@ -130,6 +192,10 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
     const cachedFavorites = storage.getCachedFavorites(scope);
     favoriteIdsRef.current = cachedFavorites;
     setFavoriteIds(cachedFavorites);
+
+    const cachedPrograms = storage.getCachedFavoritePrograms(scope);
+    favoriteProgramIdsRef.current = cachedPrograms;
+    setFavoriteProgramIds(cachedPrograms);
 
     if (canAddCustomExercise) {
       const cachedCustom = storage.getCachedCustomExercises(scope);
@@ -145,8 +211,9 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
     const hydrate = async (): Promise<void> => {
       try {
         await storage.migrateLegacyLocalStorage(scope);
-        const [storedFavorites, storedCustom] = await Promise.all([
+        const [storedFavorites, storedPrograms, storedCustom] = await Promise.all([
           storage.getFavorites(scope),
+          storage.getFavoritePrograms(scope),
           canAddCustomExercise ? storage.getCustomExercises(scope) : Promise.resolve(EMPTY_EXERCISES),
         ]);
 
@@ -157,6 +224,11 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
         favoriteIdsRef.current = storedFavorites;
         setFavoriteIds((prev) =>
           areStringArraysEqual(prev, storedFavorites) ? prev : storedFavorites
+        );
+
+        favoriteProgramIdsRef.current = storedPrograms;
+        setFavoriteProgramIds((prev) =>
+          areStringArraysEqual(prev, storedPrograms) ? prev : storedPrograms
         );
 
         const nextCustom = canAddCustomExercise ? storedCustom : EMPTY_EXERCISES;
@@ -196,6 +268,12 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
       favoriteIdsRef.current = latestFavs;
       setFavoriteIds((prev) => (areStringArraysEqual(prev, latestFavs) ? prev : latestFavs));
 
+      const latestPrograms = storage.getCachedFavoritePrograms(scope);
+      favoriteProgramIdsRef.current = latestPrograms;
+      setFavoriteProgramIds((prev) =>
+        areStringArraysEqual(prev, latestPrograms) ? prev : latestPrograms
+      );
+
       if (canAddCustomExercise) {
         const latestCustom = storage.getCachedCustomExercises(scope);
         customExercisesRef.current = latestCustom;
@@ -214,9 +292,6 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
 
   /**
    * Verifica se un determinato ID esercizio appartiene ai preferiti dell'atleta attivo.
-   *
-   * @param id - Identificativo dell'esercizio
-   * @returns true se presente nella lista preferiti corrente
    */
   const isFavorite = useCallback(
     (id: string): boolean => {
@@ -230,8 +305,6 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
 
   /**
    * Alterna lo stato di preferito per l'esercizio indicato nello scope attivo.
-   *
-   * @param id - Identificativo dell'esercizio da aggiungere o rimuovere
    */
   const toggleFavorite = useCallback(
     (id: string): void => {
@@ -240,21 +313,19 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
         return;
       }
       const prev = favoriteIdsRef.current;
-      const next = prev.includes(cleanId)
-        ? prev.filter((item) => item !== cleanId)
-        : [...prev, cleanId];
+      const alreadySaved = prev.includes(cleanId);
+      const next = alreadySaved ? prev.filter((item) => item !== cleanId) : [...prev, cleanId];
 
       favoriteIdsRef.current = next;
       setFavoriteIds(next);
       void storage.setFavorites(scope, next);
+      enqueueMutation(alreadySaved ? 'remove' : 'add', 'CATALOG_EXERCISE_3D', cleanId);
     },
-    [storage, scope]
+    [enqueueMutation, scope, storage]
   );
 
   /**
-   * Aggiunge un esercizio ai preferiti dello scope attivo se non gia presente.
-   *
-   * @param id - Identificativo dell'esercizio
+   * Aggiunge un esercizio ai preferiti dello scope attivo se non già presente.
    */
   const addFavorite = useCallback(
     (id: string): void => {
@@ -270,14 +341,13 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
       favoriteIdsRef.current = next;
       setFavoriteIds(next);
       void storage.setFavorites(scope, next);
+      enqueueMutation('add', 'CATALOG_EXERCISE_3D', cleanId);
     },
-    [storage, scope]
+    [enqueueMutation, scope, storage]
   );
 
   /**
    * Rimuove un esercizio dai preferiti dello scope attivo.
-   *
-   * @param id - Identificativo dell'esercizio
    */
   const removeFavorite = useCallback(
     (id: string): void => {
@@ -293,14 +363,91 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
       favoriteIdsRef.current = next;
       setFavoriteIds(next);
       void storage.setFavorites(scope, next);
+      enqueueMutation('remove', 'CATALOG_EXERCISE_3D', cleanId);
     },
-    [storage, scope]
+    [enqueueMutation, scope, storage]
   );
 
   /**
-   * Aggiunge un esercizio personalizzato nello scope attivo (bloccato in Tier 1).
-   *
-   * @param exercise - Oggetto Exercise personalizzato
+   * Verifica se una scheda pre-confezionata è salvata nei preferiti dello scope attivo.
+   */
+  const isProgramFavorite = useCallback(
+    (programId: string): boolean => {
+      if (!programId) {
+        return false;
+      }
+      return favoriteProgramIds.includes(programId);
+    },
+    [favoriteProgramIds]
+  );
+
+  /**
+   * Alterna il salvataggio di una scheda pre-confezionata nei preferiti dello scope attivo.
+   */
+  const toggleProgramFavorite = useCallback(
+    (programId: string): void => {
+      const cleanId = programId ? programId.trim() : '';
+      if (!cleanId) {
+        return;
+      }
+      const prev = favoriteProgramIdsRef.current;
+      const alreadySaved = prev.includes(cleanId);
+      const next = alreadySaved ? prev.filter((item) => item !== cleanId) : [...prev, cleanId];
+
+      favoriteProgramIdsRef.current = next;
+      setFavoriteProgramIds(next);
+      void storage.setFavoritePrograms(scope, next);
+      enqueueMutation(alreadySaved ? 'remove' : 'add', 'BASE_PROGRAM', cleanId);
+    },
+    [enqueueMutation, scope, storage]
+  );
+
+  /**
+   * Aggiunge una scheda pre-confezionata ai preferiti dello scope attivo.
+   */
+  const addProgramFavorite = useCallback(
+    (programId: string): void => {
+      const cleanId = programId ? programId.trim() : '';
+      if (!cleanId) {
+        return;
+      }
+      const prev = favoriteProgramIdsRef.current;
+      if (prev.includes(cleanId)) {
+        return;
+      }
+      const next = [...prev, cleanId];
+      favoriteProgramIdsRef.current = next;
+      setFavoriteProgramIds(next);
+      void storage.setFavoritePrograms(scope, next);
+      enqueueMutation('add', 'BASE_PROGRAM', cleanId);
+    },
+    [enqueueMutation, scope, storage]
+  );
+
+  /**
+   * Rimuove una scheda pre-confezionata dai preferiti dello scope attivo.
+   */
+  const removeProgramFavorite = useCallback(
+    (programId: string): void => {
+      const cleanId = programId ? programId.trim() : '';
+      if (!cleanId) {
+        return;
+      }
+      const prev = favoriteProgramIdsRef.current;
+      if (!prev.includes(cleanId)) {
+        return;
+      }
+      const next = prev.filter((item) => item !== cleanId);
+      favoriteProgramIdsRef.current = next;
+      setFavoriteProgramIds(next);
+      void storage.setFavoritePrograms(scope, next);
+      enqueueMutation('remove', 'BASE_PROGRAM', cleanId);
+    },
+    [enqueueMutation, scope, storage]
+  );
+
+  /**
+   * Aggiunge un esercizio personalizzato nello scope attivo (bloccato nel Piano Base).
    */
   const addCustomExercise = useCallback(
     (exercise: Exercise): void => {
@@ -318,9 +465,7 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
   );
 
   /**
-   * Elimina un esercizio personalizzato per ID nello scope attivo (bloccato in Tier 1).
-   *
-   * @param id - Identificativo dell'esercizio custom da rimuovere
+   * Elimina un esercizio personalizzato per ID nello scope attivo (bloccato nel Piano Base).
    */
   const deleteCustomExercise = useCallback(
     (id: string): void => {
@@ -339,10 +484,7 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
 
   /**
    * Restituisce l'elenco completo degli oggetti Exercise preferiti,
-   * combinando il catalogo di sistema e gli esercizi custom autorizzati dal Tier.
-   *
-   * @param allCatalogExercises - Elenco esercizi del catalogo di sistema
-   * @returns Elenco deduplicato degli esercizi preferiti dello scope attivo
+   * combinando il catalogo di sistema e gli esercizi custom autorizzati dal piano.
    */
   const getFavoriteExercises = useCallback(
     (allCatalogExercises: Exercise[]): Exercise[] => {
@@ -359,9 +501,39 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
     [favoriteIds, customExercises, canAddCustomExercise]
   );
 
+  /**
+   * Risolve le schede pre-confezionate salvate nei preferiti dello scope attivo senza duplicarne i dati.
+   */
+  const getFavoritePrograms = useCallback(
+    <T extends { readonly id: string }>(allPrograms: readonly T[]): T[] => {
+      if (favoriteProgramIds.length === 0) {
+        return [];
+      }
+      const lookup = new Map<string, T>();
+      for (const program of allPrograms) {
+        lookup.set(program.id, program);
+      }
+      const resolved: T[] = [];
+      for (const id of favoriteProgramIds) {
+        const match = lookup.get(id);
+        if (match) {
+          resolved.push(match);
+        }
+      }
+      return resolved;
+    },
+    [favoriteProgramIds]
+  );
+
+  const exerciseFavoritesCount = favoriteIds.length;
+  const programFavoritesCount = favoriteProgramIds.length;
+
   return {
     favoriteIds,
-    favoritesCount: favoriteIds.length,
+    favoriteProgramIds,
+    exerciseFavoritesCount,
+    programFavoritesCount,
+    favoritesCount: exerciseFavoritesCount + programFavoritesCount,
     customExercises: canAddCustomExercise ? customExercises : EMPTY_EXERCISES,
     canAddCustomExercise,
     athleteId: scope.athleteId,
@@ -371,8 +543,13 @@ export function useFavorites(options: UseFavoritesOptions = {}): UseFavoritesRet
     toggleFavorite,
     addFavorite,
     removeFavorite,
+    isProgramFavorite,
+    toggleProgramFavorite,
+    addProgramFavorite,
+    removeProgramFavorite,
     addCustomExercise,
     deleteCustomExercise,
     getFavoriteExercises,
+    getFavoritePrograms,
   };
 }

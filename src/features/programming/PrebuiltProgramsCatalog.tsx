@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { isKeyboardFocusTarget } from '../../hooks/useDismissiblePopover';
+import { useFavorites } from '../../hooks/useFavorites';
 import { EmptyState } from '../../components/common/EmptyState';
 import { exportPrebuiltProgramReadOnlyPdf } from './ReadOnlyPdfExport';
 import { SILO1_CONSUMER } from '../../types/tier';
@@ -58,6 +59,7 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
   siloPartition = SILO1_CONSUMER,
   programs = PREBUILT_PROGRAMS,
 }) => {
+  const { isProgramFavorite, toggleProgramFavorite } = useFavorites();
   const [searchInput, setSearchInput] = useState<string>('');
   const [debouncedQuery, setDebouncedQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<PrebuiltProgramCategory | 'Tutte'>(
@@ -197,6 +199,8 @@ export const PrebuiltProgramsCatalog: React.FC<PrebuiltProgramsCatalogProps> = (
               program={program}
               isExporting={exportingProgramId === program.id}
               focusedId={focusedId}
+              isFavorite={isProgramFavorite(program.id)}
+              onToggleFavorite={toggleProgramFavorite}
               onStart={onStartProgram}
               onExportPdf={(target) => {
                 void handleExportPdf(target);

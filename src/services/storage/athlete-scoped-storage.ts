@@ -34,6 +34,7 @@ export const FAVORITES_UPDATED_EVENT = 't7-favorites-updated';
 
 const SCOPE_KEY_SEPARATOR = '::';
 const RECORD_KIND_FAVORITE = 'fav';
+const RECORD_KIND_PROGRAM_FAVORITE = 'fav_program';
 const RECORD_KIND_CUSTOM_EXERCISE = 'custom_ex';
 const RECORD_KIND_SCOPED_KV = 'kv';
 const FOLDER_CUSTOM_EXERCISES = 'custom_exercises';
@@ -214,9 +215,11 @@ function dispatchSessionPurgedFavoritesEvent(): void {
 export class AthleteScopedStorageService {
   private readonly engine: IStorageEngine;
   private readonly favoritesCache = new Map<string, string[]>();
+  private readonly favoriteProgramsCache = new Map<string, string[]>();
   private readonly customExercisesCache = new Map<string, Exercise[]>();
   private readonly kvCache = new Map<string, unknown>();
   private readonly favoritesWriteQueues = new Map<string, Promise<void>>();
+  private readonly favoriteProgramsWriteQueues = new Map<string, Promise<void>>();
 
   /**
    * Inizializza il servizio associandolo al motore di persistenza IndexedDB/in-memory.
@@ -239,6 +242,17 @@ export class AthleteScopedStorageService {
   }
 
   /**
+   * Restituisce in modo sincrono l'ultimo snapshot in-memory degli ID scheda preferiti per lo scope indicato.
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }`
+   * @returns Array di ID scheda pre-confezionata memorizzati nella cache sincrona
+   */
+  public getCachedFavoritePrograms(scope?: AthleteStorageScope): string[] {
+    const key = buildScopeUserKey(scope);
+    return [...(this.favoriteProgramsCache.get(key) ?? [])];
+  }
+
+  /**
    * Restituisce in modo sincrono l'ultimo snapshot in-memory degli esercizi custom per lo scope indicato.
    *
    * @param scope - Scope `{ athleteId, siloPartition }`
@@ -254,8 +268,194 @@ export class AthleteScopedStorageService {
    */
   public clearInMemoryCache(): void {
     this.favoritesCache.clear();
+    this.favoriteProgramsCache.clear();
     this.customExercisesCache.clear();
     this.kvCache.clear();
+  }
+
+  /**
+   * Legge tutti gli ID scheda pre-confezionata preferiti isolati per `{ athleteId, siloPartition }`.
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }`
+   * @returns Array ordinato di ID scheda appartenenti esclusivamente allo scope richiesto
+   */
+  public async getFavoritePrograms(scope?: AthleteStorageScope): Promise<string[]> {
+    const normalized = normalizeAthleteScope(scope);
+    const scopeUserKey = buildScopeUserKey(normalized);
+
+    const records = await this.engine.getByIndex(
+      STORE_FAVORITES_CACHE,
+      INDEX_FAVORITES_USER_ID,
+      scopeUserKey
+    );
+
+    const programRecords = records
+      .filter(
+        (rec) =>
+          rec.siloPartition === normalized.siloPartition &&
+          rec.userId === scopeUserKey &&
+          rec.itemType === 'program' &&
+          rec.folderId !== FOLDER_MIGRATION
+      )
+      .sort((a, b) => a.orderIndex - b.orderIndex);
+
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    for (const rec of programRecords) {
+      if (rec.itemId && !seen.has(rec.itemId)) {
+        seen.add(rec.itemId);
+        ids.push(rec.itemId);
+      }
+    }
+
+    this.favoriteProgramsCache.set(scopeUserKey, ids);
+    return ids;
+  }
+
+  /**
+   * Sostituisce atomicamente la lista delle schede pre-confezionate preferite per `{ athleteId, siloPartition }`,
+   * serializzando le scritture concorrenti sullo stesso scope tramite coda Promise dedicata.
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }`
+   * @param programIds - Elenco completo degli ID scheda preferiti da salvare
+   */
+  public setFavoritePrograms(
+    scope: AthleteStorageScope | undefined,
+    programIds: readonly string[]
+  ): Promise<void> {
+    const normalized = normalizeAthleteScope(scope);
+    const scopeUserKey = buildScopeUserKey(normalized);
+
+    const deduplicated: string[] = [];
+    const nextSet = new Set<string>();
+    for (const rawId of programIds) {
+      const id = typeof rawId === 'string' ? rawId.trim() : '';
+      if (id.length > 0 && !nextSet.has(id)) {
+        nextSet.add(id);
+        deduplicated.push(id);
+      }
+    }
+
+    this.favoriteProgramsCache.set(scopeUserKey, deduplicated);
+
+    const previousWrite =
+      this.favoriteProgramsWriteQueues.get(scopeUserKey) ?? Promise.resolve();
+    const queuedWrite = previousWrite
+      .catch(() => undefined)
+      .then(() =>
+        this.persistFavoriteProgramsAtomic(normalized, scopeUserKey, deduplicated, nextSet)
+      );
+
+    const trackedWrite = queuedWrite
+      .then(
+        () => undefined,
+        () => undefined
+      )
+      .finally(() => {
+        if (this.favoriteProgramsWriteQueues.get(scopeUserKey) === trackedWrite) {
+          this.favoriteProgramsWriteQueues.delete(scopeUserKey);
+        }
+      });
+
+    this.favoriteProgramsWriteQueues.set(scopeUserKey, trackedWrite);
+    return queuedWrite;
+  }
+
+  /**
+   * Esegue la sostituzione fisica dei puntatori di schede preferite in `STORE_FAVORITES_CACHE` per uno scope.
+   */
+  private async persistFavoriteProgramsAtomic(
+    normalized: NormalizedAthleteScope,
+    scopeUserKey: string,
+    deduplicated: readonly string[],
+    nextSet: ReadonlySet<string>
+  ): Promise<void> {
+    const existingRecords = await this.engine.getByIndex(
+      STORE_FAVORITES_CACHE,
+      INDEX_FAVORITES_USER_ID,
+      scopeUserKey
+    );
+
+    const existingProgramRecords = existingRecords.filter(
+      (rec) =>
+        rec.siloPartition === normalized.siloPartition &&
+        rec.userId === scopeUserKey &&
+        rec.itemType === 'program' &&
+        rec.folderId !== FOLDER_MIGRATION
+    );
+
+    for (const oldRec of existingProgramRecords) {
+      if (!nextSet.has(oldRec.itemId)) {
+        await this.engine.delete(STORE_FAVORITES_CACHE, oldRec.bookmarkId);
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    for (let index = 0; index < deduplicated.length; index++) {
+      const itemId = deduplicated[index];
+      const record: FavoritesCacheRecord = {
+        bookmarkId: buildScopedBookmarkId(normalized, RECORD_KIND_PROGRAM_FAVORITE, itemId),
+        userId: scopeUserKey,
+        itemType: 'program',
+        itemId,
+        title: itemId,
+        tags: [],
+        orderIndex: index,
+        siloPartition: normalized.siloPartition,
+        cachedAt: nowIso,
+      };
+      await this.engine.set(STORE_FAVORITES_CACHE, record);
+    }
+
+    dispatchScopedFavoritesEvent(normalized);
+  }
+
+  /**
+   * Aggiunge un ID scheda ai preferiti dello scope indicato se non già presente.
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }`
+   * @param programId - ID scheda da aggiungere
+   * @returns Elenco aggiornato degli ID scheda preferiti nello scope
+   */
+  public async addFavoriteProgram(
+    scope: AthleteStorageScope | undefined,
+    programId: string
+  ): Promise<string[]> {
+    const cleanId = programId.trim();
+    if (!cleanId) {
+      return this.getFavoritePrograms(scope);
+    }
+    const current = await this.getFavoritePrograms(scope);
+    if (current.includes(cleanId)) {
+      return current;
+    }
+    const next = [...current, cleanId];
+    await this.setFavoritePrograms(scope, next);
+    return next;
+  }
+
+  /**
+   * Rimuove un ID scheda dai preferiti dello scope indicato.
+   *
+   * @param scope - Scope `{ athleteId, siloPartition }`
+   * @param programId - ID scheda da rimuovere
+   * @returns Elenco aggiornato degli ID scheda preferiti nello scope
+   */
+  public async removeFavoriteProgram(
+    scope: AthleteStorageScope | undefined,
+    programId: string
+  ): Promise<string[]> {
+    const cleanId = programId.trim();
+    if (!cleanId) {
+      return this.getFavoritePrograms(scope);
+    }
+    const current = await this.getFavoritePrograms(scope);
+    if (!current.includes(cleanId)) {
+      return current;
+    }
+    const next = current.filter((id) => id !== cleanId);
+    await this.setFavoritePrograms(scope, next);
+    return next;
   }
 
   /**
@@ -838,6 +1038,7 @@ export class AthleteScopedStorageService {
    */
   public async purgeSessionStorage(): Promise<void> {
     this.favoritesCache.clear();
+    this.favoriteProgramsCache.clear();
     this.customExercisesCache.clear();
     this.kvCache.clear();
     await Promise.all([

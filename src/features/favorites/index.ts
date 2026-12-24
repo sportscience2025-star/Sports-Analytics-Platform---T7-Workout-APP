@@ -4,3 +4,4 @@
  */
 
 export * from './FavoritesView';
+export * from './BookmarkToggleBtn';

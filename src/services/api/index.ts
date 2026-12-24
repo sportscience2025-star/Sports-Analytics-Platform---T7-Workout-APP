@@ -30,3 +30,4 @@ export * from './role-based-rag-client';
 export * from './readiness-client';
 export * from './pro-sources-client';
 export * from './elite-sources-client';
+export * from './favorites-client';
