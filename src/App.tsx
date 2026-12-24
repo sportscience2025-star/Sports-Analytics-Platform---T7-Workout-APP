@@ -22,7 +22,7 @@ import { LoadingSkeleton, FeatureGate } from './components/common';
 import {
   AuthBoundApiProvider, BUNKER_BLOCKED_ROLES, CALENDAR_MODULE_ID, CATALOG_MODULE_ID, CONSUMER_ONBOARDING_HASH,
   DASHBOARD_LEGACY_HASH, INBOX_MODULE_ID, INBOX_REQUIRED_TIER, NUTRITION_MODULE_ID, PROGRAMMING_MODULE_ID,
-  RAG_MODULE_ID, RAG_REQUIRED_TIER, READINESS_MODULE_ID, PHYSIO_REHAB_MODULE_ID, ROSTER_MODULE_ID, ROSTER_REQUIRED_TIER,
+  RAG_MODULE_ID, RAG_REQUIRED_TIER, READINESS_MODULE_ID, PHYSIO_REHAB_MODULE_ID, RESEARCH_HUB_MODULE_ID, ROSTER_MODULE_ID, ROSTER_REQUIRED_TIER,
   SECONDARY_UPGRADE_TARGETS, SUSPENSE_SKELETON_ROWS,
   buildWorkoutPlayerHash, getCurrentWindowHash, getInitialCandidateModule, getOnboardingFlagPatch,
   getUpgradeTargetForModule, isAnamnesticProgrammingHash, isConsumerOnboardingHash,
@@ -62,6 +62,7 @@ const LazyPrivateStaffChatView = lazy(() => import('./features/communications/Pr
 const LazySeasonCalendarView = lazy(() => import('./features/calendar/SeasonCalendarView').then((m) => ({ default: m.SeasonCalendarView })));
 const LazyReadinessDashboardView = lazy(() => import('./features/readiness/ReadinessDashboardView').then((m) => ({ default: m.ReadinessDashboardView })));
 const LazyPhysioRehabView = lazy(() => import('./features/physio/PhysioRehabView').then((m) => ({ default: m.PhysioRehabView })));
+const LazyResearchHubView = lazy(() => import('./features/research/ResearchHubView').then((m) => ({ default: m.ResearchHubView })));
 const LazyNutritionView = lazy(() => import('./features/nutrition/NutritionView').then((m) => ({ default: m.NutritionView })));
 const LazyProVideoUploader = lazy(() => import('./features/catalog/ProVideoUploader').then((m) => ({ default: m.ProVideoUploader })));
 const LazyEliteVideoFeaSuiteView = lazy(() => import('./features/catalog/EliteVideoFeaSuiteView').then((m) => ({ default: m.EliteVideoFeaSuiteView })));
@@ -506,6 +507,19 @@ const T7WorkspaceShell: React.FC = () => {
           )}
           {effectiveModule === READINESS_MODULE_ID && renderGated(READINESS_MODULE_ID, RAG_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.readiness), <LazyReadinessDashboardView />)}
           {effectiveModule === PHYSIO_REHAB_MODULE_ID && renderGated(PHYSIO_REHAB_MODULE_ID, ROSTER_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.physio_rehab), <LazyPhysioRehabView />)}
+          {effectiveModule === RESEARCH_HUB_MODULE_ID && (
+            <FeatureGate
+              moduleId={RESEARCH_HUB_MODULE_ID}
+              requiredTier={RAG_REQUIRED_TIER}
+              featureKey="canAccessResearchWarehouse"
+              title="Research Hub riservato ai ricercatori accreditati"
+              description="Questo spazio è accessibile esclusivamente con profilo ricercatore accreditato e consenso attivo sui dataset."
+              onReturnToDashboard={returnToDashboard}
+              onUpgradeClick={() => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.research_hub)}
+            >
+              <LazyResearchHubView />
+            </FeatureGate>
+          )}
           {effectiveModule === NUTRITION_MODULE_ID && <LazyNutritionView />}
         </Suspense>
       </div>

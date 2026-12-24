@@ -1,13 +1,13 @@
 /**
  * T7 Workout - Service Worker
- * Versione: t7-workout-v154
+ * Versione: t7-workout-v155
  * Strategia: Network-first per HTML/navigazione, Cache-first resiliente per asset statici,
  * esclusione API GDPR Art. 9 e streaming video, cache LRU separata per modelli .glb,
  * precache automatico tramite self.__WB_MANIFEST (vite-plugin-pwa injectManifest),
  * bypass completo su localhost in sviluppo e attivazione controllata via messaggio SKIP_WAITING.
  */
 
-const CACHE_NAME = 't7-workout-v154';
+const CACHE_NAME = 't7-workout-v155';
 const CACHE_NAME_PREFIX = 't7-workout-v';
 const RUNTIME_GLB_CACHE_NAME = 't7-glb-runtime-v1';
 const RUNTIME_GLB_CACHE_MAX_ENTRIES = 12;

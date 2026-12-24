@@ -22,6 +22,7 @@ export const INBOX_MODULE_ID: AppModuleId = 'inbox';
 export const CALENDAR_MODULE_ID: AppModuleId = 'calendar';
 export const READINESS_MODULE_ID: AppModuleId = 'readiness';
 export const PHYSIO_REHAB_MODULE_ID: AppModuleId = 'physio_rehab';
+export const RESEARCH_HUB_MODULE_ID: AppModuleId = 'research_hub';
 
 export const RAG_REQUIRED_TIER: TierLevel = 'tier3';
 export const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
@@ -33,6 +34,7 @@ export const COMMUNICATIONS_HASH = '#comunicazioni';
 export const CALENDAR_HASH = '#calendario';
 export const READINESS_HASH = '#readiness';
 export const PHYSIO_REHAB_HASH = '#riabilitazione';
+export const RESEARCH_HUB_HASH = '#ricerca';
 export const WORKOUT_PLAYER_HASH = '#workout-player';
 export const DASHBOARD_LEGACY_HASH = '#cockpit';
 export const DEFAULT_PLAYER_BACK_LABEL = 'Torna al Catalogo';
@@ -58,7 +60,10 @@ const RETURN_ORIGIN_MODULE_MAP: Readonly<Record<string, AppModuleId>> = Object.f
   roster: ROSTER_MODULE_ID,
   riabilitazione: PHYSIO_REHAB_MODULE_ID,
   physio: PHYSIO_REHAB_MODULE_ID,
-  physio_rehab: PHYSIO_REHAB_MODULE_ID
+  physio_rehab: PHYSIO_REHAB_MODULE_ID,
+  ricerca: RESEARCH_HUB_MODULE_ID,
+  research: RESEARCH_HUB_MODULE_ID,
+  research_hub: RESEARCH_HUB_MODULE_ID
 });
 
 export const SUSPENSE_SKELETON_ROWS = 4;
@@ -418,6 +423,16 @@ export function isWorkoutPlayerHash(hash: string): boolean {
 }
 
 /**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Research Hub (#ricerca / #research / #research_hub).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde al Research Hub
+ */
+export function isResearchHubHash(hash: string): boolean {
+  const base = stripHashQuery(hash);
+  return base === RESEARCH_HUB_HASH || base === '#research' || base === '#research_hub';
+}
+
+/**
  * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Calendario (#calendario).
  * @param hash Hash URL corrente
  * @returns true se l'hash corrisponde a `#calendario` o `#calendar`
@@ -563,6 +578,8 @@ function resolveHashForModule(moduleId: AppModuleId): string | undefined {
       return READINESS_HASH;
     case PHYSIO_REHAB_MODULE_ID:
       return PHYSIO_REHAB_HASH;
+    case RESEARCH_HUB_MODULE_ID:
+      return RESEARCH_HUB_HASH;
     default:
       return undefined;
   }

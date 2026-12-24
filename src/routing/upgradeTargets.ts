@@ -12,6 +12,7 @@ import {
   COMMUNICATIONS_HASH,
   PHYSIO_REHAB_HASH,
   READINESS_HASH,
+  RESEARCH_HUB_HASH,
   ROSTER_HASH
 } from './hashRouter';
 
@@ -139,6 +140,20 @@ export const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleI
     upgradeBenefits: Object.freeze([
       'Test attentivo PVT-B da 3 minuti con verifica validità della finestra',
       'Monitoraggio separato su 4 domini e avvisi preventivi di sovraccarico'
+    ])
+  },
+  research_hub: {
+    id: 'research_hub',
+    label: 'Research Hub',
+    shortLabel: 'Ricerca',
+    hash: RESEARCH_HUB_HASH,
+    description: 'Archivio di ricerca anonimizzato per università e istituti accreditati con consenso GDPR.',
+    requiredTier: 'tier3',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Interrogazione di coorti aggregate anonimizzate senza dati personali identificativi',
+      'Gestione del consenso esplicito GDPR con revoca immediata e registro accessi',
+      'Esportazione CSV ed Excel sbloccata delle serie aggregate'
     ])
   }
 });
