@@ -22,7 +22,7 @@ import { LoadingSkeleton, FeatureGate } from './components/common';
 import {
   AuthBoundApiProvider, BUNKER_BLOCKED_ROLES, CALENDAR_MODULE_ID, CATALOG_MODULE_ID, CONSUMER_ONBOARDING_HASH,
   DASHBOARD_LEGACY_HASH, INBOX_MODULE_ID, INBOX_REQUIRED_TIER, NUTRITION_MODULE_ID, PROGRAMMING_MODULE_ID,
-  RAG_MODULE_ID, RAG_REQUIRED_TIER, READINESS_MODULE_ID, PHYSIO_REHAB_MODULE_ID, RESEARCH_HUB_MODULE_ID, PROFILE_MODULE_ID, ROSTER_MODULE_ID, ROSTER_REQUIRED_TIER,
+  RAG_MODULE_ID, RAG_REQUIRED_TIER, READINESS_MODULE_ID, PHYSIO_REHAB_MODULE_ID, RESEARCH_HUB_MODULE_ID, PROFILE_MODULE_ID, DEVICES_MODULE_ID, ROSTER_MODULE_ID, ROSTER_REQUIRED_TIER,
   SECONDARY_UPGRADE_TARGETS, SUSPENSE_SKELETON_ROWS,
   buildWorkoutPlayerHash, getCurrentWindowHash, getInitialCandidateModule, getOnboardingFlagPatch,
   getUpgradeTargetForModule, isAnamnesticProgrammingHash, isConsumerOnboardingHash,
@@ -64,6 +64,7 @@ const LazyReadinessDashboardView = lazy(() => import('./features/readiness/Readi
 const LazyPhysioRehabView = lazy(() => import('./features/physio/PhysioRehabView').then((m) => ({ default: m.PhysioRehabView })));
 const LazyResearchHubView = lazy(() => import('./features/research/ResearchHubView').then((m) => ({ default: m.ResearchHubView })));
 const LazyUserProfileView = lazy(() => import('./features/profile/UserProfileView').then((m) => ({ default: m.UserProfileView })));
+const LazyDeviceManagerView = lazy(() => import('./features/devices/DeviceManagerView').then((m) => ({ default: m.DeviceManagerView })));
 const LazyNutritionView = lazy(() => import('./features/nutrition/NutritionView').then((m) => ({ default: m.NutritionView })));
 const LazyProVideoUploader = lazy(() => import('./features/catalog/ProVideoUploader').then((m) => ({ default: m.ProVideoUploader })));
 const LazyEliteVideoFeaSuiteView = lazy(() => import('./features/catalog/EliteVideoFeaSuiteView').then((m) => ({ default: m.EliteVideoFeaSuiteView })));
@@ -524,6 +525,7 @@ const T7WorkspaceShell: React.FC = () => {
           )}
           {effectiveModule === NUTRITION_MODULE_ID && <LazyNutritionView />}
           {effectiveModule === PROFILE_MODULE_ID && <LazyUserProfileView onNavigateModule={handleSelectModule} />}
+          {effectiveModule === DEVICES_MODULE_ID && renderGated(DEVICES_MODULE_ID, ROSTER_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.devices), <LazyDeviceManagerView onNavigateModule={handleSelectModule} />)}
         </Suspense>
       </div>
 

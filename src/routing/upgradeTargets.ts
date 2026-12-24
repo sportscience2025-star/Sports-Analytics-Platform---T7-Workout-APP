@@ -10,6 +10,7 @@ import type { AppModuleId } from '../types';
 import { CanonicalModuleItem, getCanonicalModuleById } from '../components/layout';
 import {
   COMMUNICATIONS_HASH,
+  DEVICES_HASH,
   PHYSIO_REHAB_HASH,
   READINESS_HASH,
   RESEARCH_HUB_HASH,
@@ -154,6 +155,20 @@ export const SECONDARY_UPGRADE_TARGETS: Readonly<Record<string, CanonicalModuleI
       'Interrogazione di coorti aggregate anonimizzate senza dati personali identificativi',
       'Gestione del consenso esplicito GDPR con revoca immediata e registro accessi',
       'Esportazione CSV ed Excel sbloccata delle serie aggregate'
+    ])
+  },
+  devices: {
+    id: 'devices',
+    label: 'Hub dispositivi e sensori',
+    shortLabel: 'Dispositivi',
+    hash: DEVICES_HASH,
+    description: 'Connessione sensori Bluetooth, verifica dispositivi T7 e connettori cloud.',
+    requiredTier: 'tier2',
+    isMobilePrimary: false,
+    upgradeBenefits: Object.freeze([
+      'Connessione certificata ai wearable proprietari T7 nel Piano Professionista',
+      'Connettività universale e import cloud nel Piano Club',
+      'Diagnostica telemetrica in tempo reale con frequenza e contatore di sequenza'
     ])
   }
 });
