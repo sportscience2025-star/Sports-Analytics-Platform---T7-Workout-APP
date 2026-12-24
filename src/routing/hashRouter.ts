@@ -23,6 +23,7 @@ export const CALENDAR_MODULE_ID: AppModuleId = 'calendar';
 export const READINESS_MODULE_ID: AppModuleId = 'readiness';
 export const PHYSIO_REHAB_MODULE_ID: AppModuleId = 'physio_rehab';
 export const RESEARCH_HUB_MODULE_ID: AppModuleId = 'research_hub';
+export const PROFILE_MODULE_ID: AppModuleId = 'profile';
 
 export const RAG_REQUIRED_TIER: TierLevel = 'tier3';
 export const ROSTER_REQUIRED_TIER: TierLevel = 'tier2';
@@ -35,6 +36,7 @@ export const CALENDAR_HASH = '#calendario';
 export const READINESS_HASH = '#readiness';
 export const PHYSIO_REHAB_HASH = '#riabilitazione';
 export const RESEARCH_HUB_HASH = '#ricerca';
+export const PROFILE_HASH = '#profilo';
 export const WORKOUT_PLAYER_HASH = '#workout-player';
 export const DASHBOARD_LEGACY_HASH = '#cockpit';
 export const DEFAULT_PLAYER_BACK_LABEL = 'Torna al Catalogo';
@@ -63,7 +65,9 @@ const RETURN_ORIGIN_MODULE_MAP: Readonly<Record<string, AppModuleId>> = Object.f
   physio_rehab: PHYSIO_REHAB_MODULE_ID,
   ricerca: RESEARCH_HUB_MODULE_ID,
   research: RESEARCH_HUB_MODULE_ID,
-  research_hub: RESEARCH_HUB_MODULE_ID
+  research_hub: RESEARCH_HUB_MODULE_ID,
+  profilo: PROFILE_MODULE_ID,
+  profile: PROFILE_MODULE_ID
 });
 
 export const SUSPENSE_SKELETON_ROWS = 4;
@@ -433,6 +437,16 @@ export function isResearchHubHash(hash: string): boolean {
 }
 
 /**
+ * Verifica in modo puro e SSR-safe se l'hash URL punta al Profilo Personale Utente (#profilo / #profile).
+ * @param hash Hash URL corrente
+ * @returns true se l'hash corrisponde al modulo profilo
+ */
+export function isProfileHash(hash: string): boolean {
+  const base = stripHashQuery(hash);
+  return base === PROFILE_HASH || base === '#profile';
+}
+
+/**
  * Verifica in modo puro e SSR-safe se l'hash URL punta al modulo Calendario (#calendario).
  * @param hash Hash URL corrente
  * @returns true se l'hash corrisponde a `#calendario` o `#calendar`
@@ -580,6 +594,8 @@ function resolveHashForModule(moduleId: AppModuleId): string | undefined {
       return PHYSIO_REHAB_HASH;
     case RESEARCH_HUB_MODULE_ID:
       return RESEARCH_HUB_HASH;
+    case PROFILE_MODULE_ID:
+      return PROFILE_HASH;
     default:
       return undefined;
   }

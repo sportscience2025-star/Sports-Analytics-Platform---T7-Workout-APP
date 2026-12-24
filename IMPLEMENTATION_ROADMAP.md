@@ -22,7 +22,7 @@
 8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031` `[x]`, `TASK-032` `[x]`
 9. [Macro-Sezione 9: Preferiti Multi-Tier (Colonna 6 / Flow 6A, 6B, 6C)](#macro-sezione-9-preferiti-multi-tier-colonna-6--flow-6a-6b-6c) — `TASK-033` `[x]`, `TASK-034` `[x]`, `TASK-035` `[x]`, `TASK-035B` `[x]`
 10. [Macro-Sezione 10: Diario Nutrizione e Stile di Vita (Colonna 7 / Flow NUT-1A, 2B, 3C)](#macro-sezione-10-diario-nutrizione-e-stile-di-vita-colonna-7--flow-nut-1a-2b-3c) — `TASK-036` `[x]`, `TASK-037` `[x]`, `TASK-038` `[x]`, `TASK-038B` `[x]`
-11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039`..`TASK-042` `[ ]`
+11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039` `[x]`, `TASK-040`..`TASK-042` `[ ]`
 12. [Macro-Sezione 12: Integration, Service Worker PWA & System Certification (Layer 9)](#macro-sezione-12-integration-service-worker-pwa--system-certification-layer-9) — `TASK-043R` `[ ]`, `TASK-044`..`TASK-045` `[ ]`
 
 ---
@@ -788,7 +788,7 @@
 
 ## MACRO-SEZIONE 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)
 
-### [ ] TASK-039: Profilo Personale Utente, Dossier Salute & App Switcher 3-in-1 Bridge
+### [x] TASK-039: Profilo Personale Utente, Dossier Salute & App Switcher 3-in-1 Bridge
 - **Dipendenze:** Richiede: `TASK-010`, `TASK-010B` (rimossa falsa dipendenza da `TASK-014`; utenti Tier 1 Consumer e lavoratori Movely non dipendono dal Roster club).
 - **Descrizione & Obiettivo Funzionale:** Implementazione dell'area personale dell'utente autenticato (`#profilo`):
   - *Mio Storico Allenamenti & Card T7:* Riuso diretto di `CertifiedT7CardsHistory` (`TASK-010`) con filtri e statistiche personali su `AthleteScopedStorage`;

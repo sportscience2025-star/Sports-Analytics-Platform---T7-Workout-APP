@@ -35,3 +35,4 @@ export * from './pro-favorites-client';
 export * from './enterprise-favorites-client';
 export * from './physio-rehab-client';
 export * from './research-hub-client';
+export * from './profile-bridge-client';

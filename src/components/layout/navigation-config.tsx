@@ -320,6 +320,9 @@ export function resolveModuleFromHash(hash: string): AppModuleId {
     case 'research':
     case 'research_hub':
       return 'research_hub';
+    case 'profilo':
+    case 'profile':
+      return 'profile';
     default:
       return 'cockpit';
   }
@@ -518,6 +521,13 @@ export const ModuleNavIcon: React.FC<ModuleNavIconProps> = ({
           <path d="M12 15V7" />
           <path d="M17 15v-6" />
           <circle cx="12" cy="5" r="1.5" />
+        </svg>
+      );
+    case 'profile':
+      return (
+        <svg {...commonProps}>
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
         </svg>
       );
     case 'nutrition':
