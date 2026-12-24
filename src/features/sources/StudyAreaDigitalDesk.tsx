@@ -14,7 +14,10 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import type { ScientificSourceRecord } from '../../types/sources';
 import { FeatureGate } from '../../components/common/FeatureGate';
+import { useTier } from '../../hooks/useTier';
 import { generateUuidV4 } from '../../utils/uuid';
+import { OneClickRagSyncButton } from './OneClickRagSyncButton';
+import { StudyChatbotPanel } from './StudyChatbotPanel';
 import {
   DEFAULT_CANVAS_HEIGHT,
   DEFAULT_CANVAS_WIDTH,
@@ -103,6 +106,8 @@ export const StudyAreaDigitalDesk: React.FC<StudyAreaDigitalDeskProps> = ({
   onUpgradeClick,
   onBackToArchive,
 }) => {
+  const { isTier3 } = useTier();
+  const [isAssistantOpen, setIsAssistantOpen] = useState<boolean>(false);
   const {
     notes,
     isLoadingNotes,
@@ -448,6 +453,74 @@ export const StudyAreaDigitalDesk: React.FC<StudyAreaDigitalDeskProps> = ({
             </button>
           )}
         </div>
+
+        {/* Barra rapida Club: sincronizzazione 1-Click al RAG del team + assistente contestuale */}
+        {isTier3 && activeSource && (
+          <div
+            role="region"
+            aria-label="Sincronizzazione RAG e assistente studio"
+            style={{
+              background: 'rgba(99, 102, 241, 0.08)',
+              border: '1px solid rgba(99, 102, 241, 0.35)',
+              borderRadius: '0.75rem',
+              padding: '0.85rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.85rem',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.65rem',
+              }}
+            >
+              <span style={{ fontSize: '0.82rem', color: '#e0e7ff', fontWeight: 600 }}>
+                Strumenti del club collegati allo studio attivo (include appunti e mappa concettuale).
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                <OneClickRagSyncButton
+                  source={activeSource}
+                  includePersonalNotes
+                  includeConceptMap
+                  compact
+                />
+                <button
+                  type="button"
+                  aria-expanded={isAssistantOpen}
+                  onClick={() => setIsAssistantOpen((prev) => !prev)}
+                  style={{
+                    minHeight: `${MIN_TOUCH_TARGET_PX}px`,
+                    padding: '0.45rem 0.9rem',
+                    borderRadius: '0.5rem',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: isAssistantOpen
+                      ? 'rgba(56, 189, 248, 0.22)'
+                      : 'rgba(56, 189, 248, 0.12)',
+                    color: '#e0f2fe',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  {isAssistantOpen ? 'Nascondi assistente AI' : 'Apri assistente AI'}
+                </button>
+              </div>
+            </div>
+
+            {isAssistantOpen && (
+              <StudyChatbotPanel
+                source={activeSource}
+                studyNotesContext={noteContent}
+                onUpgradeClick={onUpgradeClick}
+              />
+            )}
+          </div>
+        )}
 
         {/* Controlli PDF pagina singola + Toolbar strumenti */}
         <div

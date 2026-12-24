@@ -10,3 +10,7 @@ export * from './PremiumSynthesisCard';
 export * from './StudyAreaDigitalDesk';
 export * from './ScientificCommissionSubmissionModal';
 export * from './useStudyArea';
+export * from './CebmQualityBadges';
+export * from './OneClickRagSyncButton';
+export * from './StudyChatbotPanel';
+export * from './WeeklyScientificBulletin';

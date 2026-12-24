@@ -19,7 +19,7 @@
 5. [Macro-Sezione 5: Catalogo Esercizi & Avatar 3D Multi-Tier (Colonna 2 / Flow 2A, 2B, 2C)](#macro-sezione-5-catalogo-esercizi--avatar-3d-multi-tier-colonna-2--flow-2a-2b-2c) — `TASK-017` `[x]`, `TASK-018` `[x]`, `TASK-019` `[x]`, `TASK-019B` `[x]`
 6. [Macro-Sezione 6: Programmazione, Workout Player & Readiness (Colonna 3 / Flow 3A, 3B, 3C)](#macro-sezione-6-programmazione-workout-player--readiness-colonna-3--flow-3a-3b-3c) — `TASK-020` `[x]`, `TASK-021` `[x]`, `TASK-022` `[x]`, `TASK-023` `[x]`
 7. [Macro-Sezione 7: Data Analisi, Video Biomeccanica, VBT & Telemetria (Colonna 4 / Flow 4A, 4B, 4C)](#macro-sezione-7-data-analisi-video-biomeccanica-vbt--telemetria-colonna-4--flow-4a-4b-4c) — `TASK-024`..`TASK-029` `[x]`
-8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031` `[x]`, `TASK-032` `[ ]`
+8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031` `[x]`, `TASK-032` `[x]`
 9. [Macro-Sezione 9: Preferiti Multi-Tier (Colonna 6 / Flow 6A, 6B, 6C)](#macro-sezione-9-preferiti-multi-tier-colonna-6--flow-6a-6b-6c) — `TASK-033`..`TASK-035` `[ ]`, `TASK-035B` `[ ]`
 10. [Macro-Sezione 10: Diario Nutrizione e Stile di Vita (Colonna 7 / Flow NUT-1A, 2B, 3C)](#macro-sezione-10-diario-nutrizione-e-stile-di-vita-colonna-7--flow-nut-1a-2b-3c) — `TASK-036`..`TASK-038` `[ ]`, `TASK-038B` `[ ]`
 11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039`..`TASK-042` `[ ]`
@@ -616,7 +616,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Funzionamento offline su `AthleteScopedStorage` (unico DB, nessun secondo `T7_StudyArea_DB`). Dati personali del professionista protetti per scope. Cablaggio immediato in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Persistenza appunti verificata su `AthleteScopedStorage`; rendering PDF iOS-safe entro budget RAM. `py test_check.py` superato.
 
-### [ ] TASK-032: Academic Quality Indicators, Bollettino & 1-Click RAG Sync (FLOW-5C #17 - Tier 3)
+### [x] TASK-032: Academic Quality Indicators, Bollettino & 1-Click RAG Sync (FLOW-5C #17 - Tier 3)
 - **Dipendenze:** Richiede: `TASK-010C`, `TASK-031` (rimossa falsa dipendenza bloccante da `TASK-029`).
 - **Descrizione & Obiettivo Funzionale:** Implementazione dell'AI Studio scientifico d'élite per club e ricercatori:
   - Visualizzazione indicatori di qualità accademica: livelli di evidenza **CEBM Oxford (Livelli da I a V)** derivati deterministicamente lato server da metadati certificati e Quartili **ISI JCR (Q1-Q4)** (solo su dataset licenziato, mai inventati);

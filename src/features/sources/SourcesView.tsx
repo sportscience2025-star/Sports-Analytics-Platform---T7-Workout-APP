@@ -22,6 +22,8 @@ import type { ScientificSourceRecord } from '../../types/sources';
 import { PaperDetailModal } from './PaperDetailModal';
 import { StudyAreaDigitalDesk } from './StudyAreaDigitalDesk';
 import { ScientificCommissionSubmissionModal } from './ScientificCommissionSubmissionModal';
+import { CebmQualityBadges } from './CebmQualityBadges';
+import { WeeklyScientificBulletin } from './WeeklyScientificBulletin';
 import {
   DEFAULT_SOURCES_FILTER_STATE,
   SourcesFilterBar,
@@ -30,7 +32,7 @@ import {
   type SourcesFilterState,
 } from './SourcesFilterBar';
 
-type SourcesWorkspaceMode = 'archive' | 'study_area';
+type SourcesWorkspaceMode = 'archive' | 'bulletin' | 'study_area';
 
 const PAGE_SIZE = 18;
 const MAX_CARD_MUSCLE_CHIPS = 2;
@@ -87,7 +89,7 @@ const SOURCES_PRO_UPGRADE_TARGET: CanonicalModuleItem = {
  * View principale del modulo Libreria Fonti Scientifiche.
  */
 export const SourcesView: React.FC = () => {
-  const { isTier1 } = useTier();
+  const { isTier1, isTier3 } = useTier();
   const [filterState, setFilterState] = useState<SourcesFilterState>(DEFAULT_SOURCES_FILTER_STATE);
   const [selectedSource, setSelectedSource] = useState<ScientificSourceRecord | null>(null);
   const [page, setPage] = useState<number>(1);
@@ -340,6 +342,32 @@ export const SourcesView: React.FC = () => {
               <button
                 type="button"
                 role="tab"
+                aria-selected={effectiveWorkspaceMode === 'bulletin'}
+                onClick={() => setWorkspaceMode('bulletin')}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '0.5rem',
+                  border:
+                    effectiveWorkspaceMode === 'bulletin'
+                      ? '1px solid rgba(99, 102, 241, 0.65)'
+                      : '1px solid rgba(148, 163, 184, 0.3)',
+                  background:
+                    effectiveWorkspaceMode === 'bulletin'
+                      ? 'rgba(99, 102, 241, 0.22)'
+                      : 'rgba(15, 23, 42, 0.7)',
+                  color: effectiveWorkspaceMode === 'bulletin' ? '#e0e7ff' : '#cbd5e1',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  boxSizing: 'border-box',
+                }}
+              >
+                {isTier3 ? 'Bollettino settimanale' : 'Bollettino (Club)'}
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={effectiveWorkspaceMode === 'study_area'}
                 onClick={() => setWorkspaceMode('study_area')}
                 style={{
@@ -391,6 +419,11 @@ export const SourcesView: React.FC = () => {
           activeSource={activeStudySource}
           onUpgradeClick={() => setIsUpgradeModalOpen(true)}
           onBackToArchive={() => setWorkspaceMode('archive')}
+        />
+      ) : effectiveWorkspaceMode === 'bulletin' && !isTier1 ? (
+        <WeeklyScientificBulletin
+          onSelectSource={setSelectedSource}
+          onUpgradeClick={() => setIsUpgradeModalOpen(true)}
         />
       ) : (
         <>
@@ -531,7 +564,13 @@ export const SourcesView: React.FC = () => {
                         Open Access
                       </span>
                     )}
-                    {!isTier1 && source.cebmLevel && (
+                    {!isTier1 && isTier3 ? (
+                      <CebmQualityBadges
+                        cebmLevel={source.cebmLevel}
+                        jcrQuartile={source.jcrQuartile}
+                        compact
+                      />
+                    ) : !isTier1 && source.cebmLevel ? (
                       <span
                         style={{
                           fontSize: '0.68rem',
@@ -545,7 +584,7 @@ export const SourcesView: React.FC = () => {
                       >
                         CEBM {source.cebmLevel}
                       </span>
-                    )}
+                    ) : null}
                     <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
                       {source.year}
                     </span>
@@ -715,6 +754,7 @@ export const SourcesView: React.FC = () => {
         paper={selectedSource}
         isOpen={selectedSource !== null}
         isTier1={isTier1}
+        isTier3={isTier3}
         onClose={handleClosePaperModal}
         onOpenInStudyArea={isTier1 ? undefined : handleOpenInStudyArea}
       />

@@ -13,6 +13,9 @@ import type { ScientificSourceRecord } from '../../types/sources';
 import { buildDoiUrl } from '../../data/sources';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { PremiumSynthesisCard } from './PremiumSynthesisCard';
+import { CebmQualityBadges } from './CebmQualityBadges';
+import { OneClickRagSyncButton } from './OneClickRagSyncButton';
+import { StudyChatbotPanel } from './StudyChatbotPanel';
 
 export interface PaperDetailModalProps {
   paper: ScientificSourceRecord | null;
@@ -20,6 +23,8 @@ export interface PaperDetailModalProps {
   onClose: () => void;
   /** Flag Tier 1 per forzare sola lettura ed escludere schede sintesi premium / CEBM (default true). */
   isTier1?: boolean;
+  /** Flag Piano Club per attivare badge JCR certificati, AI Studio, chatbot documentale e sync RAG. */
+  isTier3?: boolean;
   /** Callback opzionale per aprire la pubblicazione nell'Area Studio digitale offline (Piano Pro+). */
   onOpenInStudyArea?: (paper: ScientificSourceRecord) => void;
 }
@@ -39,6 +44,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
   isOpen,
   onClose,
   isTier1 = true,
+  isTier3 = false,
   onOpenInStudyArea,
 }) => {
   const isDialogActive = Boolean(isOpen && paper);
@@ -185,7 +191,12 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
                   {paper.trainingCategory}
                 </span>
               )}
-              {!isTier1 && paper.cebmLevel && (
+              {!isTier1 && isTier3 ? (
+                <CebmQualityBadges
+                  cebmLevel={paper.cebmLevel}
+                  jcrQuartile={paper.jcrQuartile}
+                />
+              ) : !isTier1 && paper.cebmLevel ? (
                 <span
                   style={{
                     fontSize: '0.72rem',
@@ -199,7 +210,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
                 >
                   CEBM {paper.cebmLevel}
                 </span>
-              )}
+              ) : null}
             </div>
             <h3
               id={titleId}
@@ -405,6 +416,46 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
                 source={paper}
                 onOpenInStudyArea={onOpenInStudyArea}
               />
+
+              {isTier3 && (
+                <section
+                  aria-label="Strumenti AI del club e sincronizzazione RAG"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.85rem',
+                    background: 'rgba(15, 23, 42, 0.65)',
+                    border: '1px solid rgba(99, 102, 241, 0.35)',
+                    borderRadius: '0.65rem',
+                    padding: '1rem',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.65rem',
+                    }}
+                  >
+                    <h4
+                      style={{
+                        margin: 0,
+                        fontSize: '0.86rem',
+                        fontWeight: 700,
+                        color: '#c7d2fe',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      Strumenti AI del club e sincronizzazione RAG
+                    </h4>
+                    <OneClickRagSyncButton source={paper} />
+                  </div>
+                  <StudyChatbotPanel source={paper} />
+                </section>
+              )}
 
               {hasKeyFindings && (
                 <div>
