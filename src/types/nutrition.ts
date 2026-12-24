@@ -81,6 +81,7 @@ export interface JacksonPollock3Female {
 
 export interface JacksonPollock7 {
   protocol: 'jp7';
+  sex: BiologicalSex;
   chestMm: number;
   midaxillaryMm: number;
   tricepsMm: number;

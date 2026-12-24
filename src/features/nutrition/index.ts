@@ -9,3 +9,7 @@ export * from './NutritionalGuideCard';
 export * from './BmrCaloricCalculator';
 export * from './HydrationSweatCalculator';
 export * from './SupplementsEvidenceGuide';
+export * from './LegalRoleGatekeeper';
+export * from './BodyCompositionBiaView';
+export * from './FfmMealPlanner';
+export * from './SupplementSafetyFilter';

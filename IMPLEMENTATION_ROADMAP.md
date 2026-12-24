@@ -21,7 +21,7 @@
 7. [Macro-Sezione 7: Data Analisi, Video Biomeccanica, VBT & Telemetria (Colonna 4 / Flow 4A, 4B, 4C)](#macro-sezione-7-data-analisi-video-biomeccanica-vbt--telemetria-colonna-4--flow-4a-4b-4c) — `TASK-024`..`TASK-029` `[x]`
 8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031` `[x]`, `TASK-032` `[x]`
 9. [Macro-Sezione 9: Preferiti Multi-Tier (Colonna 6 / Flow 6A, 6B, 6C)](#macro-sezione-9-preferiti-multi-tier-colonna-6--flow-6a-6b-6c) — `TASK-033` `[x]`, `TASK-034` `[x]`, `TASK-035` `[x]`, `TASK-035B` `[x]`
-10. [Macro-Sezione 10: Diario Nutrizione e Stile di Vita (Colonna 7 / Flow NUT-1A, 2B, 3C)](#macro-sezione-10-diario-nutrizione-e-stile-di-vita-colonna-7--flow-nut-1a-2b-3c) — `TASK-036` `[x]`, `TASK-037` `[ ]`, `TASK-038` `[ ]`, `TASK-038B` `[ ]`
+10. [Macro-Sezione 10: Diario Nutrizione e Stile di Vita (Colonna 7 / Flow NUT-1A, 2B, 3C)](#macro-sezione-10-diario-nutrizione-e-stile-di-vita-colonna-7--flow-nut-1a-2b-3c) — `TASK-036` `[x]`, `TASK-037` `[x]`, `TASK-038` `[ ]`, `TASK-038B` `[ ]`
 11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039`..`TASK-042` `[ ]`
 12. [Macro-Sezione 12: Integration, Service Worker PWA & System Certification (Layer 9)](#macro-sezione-12-integration-service-worker-pwa--system-certification-layer-9) — `TASK-043R` `[ ]`, `TASK-044`..`TASK-045` `[ ]`
 
@@ -730,7 +730,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Salvataggio su `silo1_consumer`. Nessuna comunicazione con altri moduli, zero AI, zero ads (`TASK-041`). Cablaggio immediato rotta `#nutrizione` in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Calcolo idratazione e BMR verificati matematicamente su edge case. `py test_check.py` superato.
 
-### [ ] TASK-037: Pro Clinical vs Coach Nutrition & Body Composition BIA (FLOW-NUT-2B #24 - Tier 2)
+### [x] TASK-037: Pro Clinical vs Coach Nutrition & Body Composition BIA (FLOW-NUT-2B #24 - Tier 2)
 - **Dipendenze:** Richiede: `TASK-012`, `TASK-036`, `TASK-010B`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione della nutrizione professionale con tutela legale (Art. 348 c.p. e Legge 3/2018):
   - **Split di Ruolo Legale Server-Driven:** `LegalRoleGatekeeper.tsx` puramente presentazionale guidato dai claim JWT (`TASK-010B`, mai da `localStorage` in produzione), con stripping server-side di `gram_weights` da Envoy per profili non sanitari (`NUTRITION_PRESCRIPTION_ROLES`: Medico `FNOMCEO`, Biologo Nutrizionista `FNOB`, Dietista `TSRM-PSTRP`);

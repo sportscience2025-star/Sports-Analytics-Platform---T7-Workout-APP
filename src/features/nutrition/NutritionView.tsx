@@ -36,13 +36,15 @@ import {
   type HydrationSweatResult,
 } from './HydrationSweatCalculator';
 import { SupplementsEvidenceGuide } from './SupplementsEvidenceGuide';
+import { BodyCompositionBiaView } from './BodyCompositionBiaView';
+import { FfmMealPlanner } from './FfmMealPlanner';
 
-type NutritionTabId = 'metrics' | 'guides' | 'bmr' | 'sweat' | 'supplements';
+type NutritionTabId = 'metrics' | 'guides' | 'bmr' | 'sweat' | 'supplements' | 'bia' | 'planner';
 
 const BODY_METRICS_KV_KEY = 'nutrition_body_metrics_v1';
 const MIN_TOUCH_TARGET_PX = 44;
 
-const TAB_OPTIONS: ReadonlyArray<{ readonly id: NutritionTabId; readonly label: string }> =
+const BASE_TAB_OPTIONS: ReadonlyArray<{ readonly id: NutritionTabId; readonly label: string }> =
   Object.freeze([
     { id: 'metrics', label: 'Misure corporee' },
     { id: 'guides', label: 'Guide alimentari' },
@@ -51,12 +53,19 @@ const TAB_OPTIONS: ReadonlyArray<{ readonly id: NutritionTabId; readonly label: 
     { id: 'supplements', label: 'Integratori AIS' },
   ]);
 
+const PRO_TAB_OPTIONS: ReadonlyArray<{ readonly id: NutritionTabId; readonly label: string }> =
+  Object.freeze([
+    { id: 'bia', label: 'Composizione BIA' },
+    { id: 'planner', label: 'Pianificatore Pro' },
+  ]);
+
 /**
  * Vista master del modulo Diario Nutrizione e Stile di Vita.
  */
 export const NutritionView: React.FC = () => {
   const { selectedAthlete } = useAthleteContext();
-  const { tier, dataSilo } = useTier();
+  const { tier, dataSilo, isTier1 } = useTier();
+  const visibleTabs = isTier1 ? BASE_TAB_OPTIONS : [...BASE_TAB_OPTIONS, ...PRO_TAB_OPTIONS];
   const athleteId = selectedAthlete?.id ?? 'default';
 
   const [activeTab, setActiveTab] = useState<NutritionTabId>('metrics');
@@ -289,7 +298,7 @@ export const NutritionView: React.FC = () => {
         )}
 
         <div role="tablist" aria-label="Sezioni diario nutrizione" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          {TAB_OPTIONS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
               <button
@@ -509,6 +518,8 @@ export const NutritionView: React.FC = () => {
           )}
 
           {activeTab === 'supplements' && <SupplementsEvidenceGuide />}
+          {activeTab === 'bia' && !isTier1 && <BodyCompositionBiaView />}
+          {activeTab === 'planner' && !isTier1 && <FfmMealPlanner />}
         </ViewStateContainer>
       </div>
     </FeatureGate>
