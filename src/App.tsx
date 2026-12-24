@@ -18,7 +18,7 @@ import { isAuthorizedForTeamAlerts } from './features/home/home-mock-data';
 import {
   GlobalNavigationShell, TierUpgradeModal, DEFAULT_ACTIVE_MODULE, CanonicalModuleItem, getCanonicalModuleById
 } from './components/layout';
-import { LoadingSkeleton, FeatureGate, EmptyState } from './components/common';
+import { LoadingSkeleton, FeatureGate } from './components/common';
 import {
   AuthBoundApiProvider, BUNKER_BLOCKED_ROLES, CALENDAR_MODULE_ID, CATALOG_MODULE_ID, CONSUMER_ONBOARDING_HASH,
   DASHBOARD_LEGACY_HASH, INBOX_MODULE_ID, INBOX_REQUIRED_TIER, NUTRITION_MODULE_ID, PROGRAMMING_MODULE_ID,
@@ -62,6 +62,7 @@ const LazyPrivateStaffChatView = lazy(() => import('./features/communications/Pr
 const LazySeasonCalendarView = lazy(() => import('./features/calendar/SeasonCalendarView').then((m) => ({ default: m.SeasonCalendarView })));
 const LazyReadinessDashboardView = lazy(() => import('./features/readiness/ReadinessDashboardView').then((m) => ({ default: m.ReadinessDashboardView })));
 const LazyPhysioRehabView = lazy(() => import('./features/physio/PhysioRehabView').then((m) => ({ default: m.PhysioRehabView })));
+const LazyNutritionView = lazy(() => import('./features/nutrition/NutritionView').then((m) => ({ default: m.NutritionView })));
 const LazyProVideoUploader = lazy(() => import('./features/catalog/ProVideoUploader').then((m) => ({ default: m.ProVideoUploader })));
 const LazyEliteVideoFeaSuiteView = lazy(() => import('./features/catalog/EliteVideoFeaSuiteView').then((m) => ({ default: m.EliteVideoFeaSuiteView })));
 
@@ -89,45 +90,13 @@ const CLEARED_PROGRAMMING_SUBMODE_FLAGS: Partial<HashRouteFlags> = Object.freeze
   isTeamMicrocycleDirect: false
 });
 
-interface NutritionWorkspacePlaceholderProps {
-  readonly canPrescribeDiet: boolean;
-  readonly onReturnToDashboard: () => void;
-}
-
-/**
- * Vista informativa per il modulo Diario Nutrizione & Stile di Vita conforme ad Art. 348 c.p.
- * @param props Stato abilitazione clinica nutrizionale e callback di navigazione rapida
- * @returns Card strutturata senza emoji
- */
-const NutritionWorkspacePlaceholder: React.FC<NutritionWorkspacePlaceholderProps> = ({
-  canPrescribeDiet,
-  onReturnToDashboard
-}) => (
-  <div style={{ width: '100%', maxWidth: '960px', margin: '1.5rem auto', padding: '0 1rem', boxSizing: 'border-box' }}>
-    <EmptyState
-      title="Diario Nutrizione & Stile di Vita"
-      description={
-        canPrescribeDiet
-          ? 'Profilo abilitato alla gestione nutrizionale clinica (Art. 348 c.p.). Monitoraggio idratazione, composizione corporea e timing energetico peri-workout attivo.'
-          : 'Modalità educazione alimentare e idratazione attiva. La prescrizione di diete grammate richiede ruolo clinico abilitato e licenza attiva (Art. 348 c.p.).'
-      }
-      checklist={[
-        { id: 'nut-hydration', label: 'Monitoraggio idratazione giornaliera e peso corporeo', completed: true },
-        { id: 'nut-peri', label: 'Timing energetico peri-workout sincronizzato con la scheda', completed: false }
-      ]}
-      actionLabel="Torna alla Dashboard"
-      onAction={onReturnToDashboard}
-    />
-  </div>
-);
-
 /**
  * Workspace interno connesso ad AthleteContext, BleContext e TierContext.
  * Gestisce routing hash canonico, deep-link gating con TierUpgradeModal e lazy loading delle viste.
  * @returns GlobalNavigationShell completa con vista attiva protetta da Suspense e FeatureGate
  */
 const T7WorkspaceShell: React.FC = () => {
-  const { tier, role, isModuleAllowed, canPrescribeDiet } = useTier();
+  const { tier, role, isModuleAllowed } = useTier();
   const { unacknowledgedAlertCount } = useAthleteContext();
   const { favoritesCount } = useFavorites();
 
@@ -537,7 +506,7 @@ const T7WorkspaceShell: React.FC = () => {
           )}
           {effectiveModule === READINESS_MODULE_ID && renderGated(READINESS_MODULE_ID, RAG_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.readiness), <LazyReadinessDashboardView />)}
           {effectiveModule === PHYSIO_REHAB_MODULE_ID && renderGated(PHYSIO_REHAB_MODULE_ID, ROSTER_REQUIRED_TIER, () => setLockedDeepLinkModule(SECONDARY_UPGRADE_TARGETS.physio_rehab), <LazyPhysioRehabView />)}
-          {effectiveModule === NUTRITION_MODULE_ID && <NutritionWorkspacePlaceholder canPrescribeDiet={canPrescribeDiet} onReturnToDashboard={returnToDashboard} />}
+          {effectiveModule === NUTRITION_MODULE_ID && <LazyNutritionView />}
         </Suspense>
       </div>
 

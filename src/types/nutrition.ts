@@ -51,6 +51,8 @@ export type DietaryPattern =
   | 'vegan'
   | 'pescatarian';
 
+export type BiologicalSex = 'male' | 'female';
+
 export type LegalNutritionRole =
   | 'clinical_nutritionist'
   | 'dietitian'
@@ -163,6 +165,8 @@ export interface BodyMetricsEntry {
   id: string;
   athleteId: string;
   date: string;
+  sex?: BiologicalSex;
+  ageYears?: number;
   weightKg: Kilograms;
   heightCm: number;
   bmi: number;

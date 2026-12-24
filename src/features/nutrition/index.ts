@@ -1,0 +1,11 @@
+/**
+ * src/features/nutrition/index.ts
+ * Barrel file per il modulo Diario Nutrizione e Stile di Vita.
+ */
+
+export * from './NutritionView';
+export * from './BodyMetricsTracker';
+export * from './NutritionalGuideCard';
+export * from './BmrCaloricCalculator';
+export * from './HydrationSweatCalculator';
+export * from './SupplementsEvidenceGuide';
