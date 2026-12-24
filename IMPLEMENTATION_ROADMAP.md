@@ -22,7 +22,7 @@
 8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031` `[x]`, `TASK-032` `[x]`
 9. [Macro-Sezione 9: Preferiti Multi-Tier (Colonna 6 / Flow 6A, 6B, 6C)](#macro-sezione-9-preferiti-multi-tier-colonna-6--flow-6a-6b-6c) — `TASK-033` `[x]`, `TASK-034` `[x]`, `TASK-035` `[x]`, `TASK-035B` `[x]`
 10. [Macro-Sezione 10: Diario Nutrizione e Stile di Vita (Colonna 7 / Flow NUT-1A, 2B, 3C)](#macro-sezione-10-diario-nutrizione-e-stile-di-vita-colonna-7--flow-nut-1a-2b-3c) — `TASK-036` `[x]`, `TASK-037` `[x]`, `TASK-038` `[x]`, `TASK-038B` `[x]`
-11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039` `[x]`, `TASK-040` `[x]`, `TASK-041` `[x]`, `TASK-042` `[ ]`
+11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039` `[x]`, `TASK-040` `[x]`, `TASK-041` `[x]`, `TASK-042` `[x]`
 12. [Macro-Sezione 12: Integration, Service Worker PWA & System Certification (Layer 9)](#macro-sezione-12-integration-service-worker-pwa--system-certification-layer-9) — `TASK-043R` `[ ]`, `TASK-044`..`TASK-045` `[ ]`
 
 ---
@@ -844,7 +844,7 @@
 - **Vincoli di Sicurezza & Isolamento:** In Tier 3 e su tutte le viste cliniche/PAR-Q+/nutrizione `TierGatedAdBanner` non renderizza alcun elemento DOM ne carica script esterni. Cablaggio immediato rotta `#abbonamenti` in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Verifica Zero Ads in Tier 3 e su viste cliniche/nutrizione; contatore token e wallet funzionanti. `py test_check.py` superato.
 
-### [ ] TASK-042: Persistent Floating FAB Chatbot AI 24/7 (Tier 3 ONLY)
+### [x] TASK-042: Persistent Floating FAB Chatbot AI 24/7 (Tier 3 ONLY)
 - **Dipendenze:** Richiede: `TASK-004`, `TASK-005`, `TASK-022`, `TASK-029`, `TASK-038`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione dell'assistente intelligente globale flottante riservato a club d'élite:
   - Pulsante Flottante (Floating Action Button - FAB) persistente in Tier 3, posizionato sopra la `BottomNav` su mobile (`bottom: calc(60px + env(safe-area-inset-bottom, 0px) + 16px)`) con scala `z-index` centralizzata per evitare collisioni sul tasto "Altro";

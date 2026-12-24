@@ -66,6 +66,7 @@ const LazyResearchHubView = lazy(() => import('./features/research/ResearchHubVi
 const LazyUserProfileView = lazy(() => import('./features/profile/UserProfileView').then((m) => ({ default: m.UserProfileView })));
 const LazyDeviceManagerView = lazy(() => import('./features/devices/DeviceManagerView').then((m) => ({ default: m.DeviceManagerView })));
 const LazySubscriptionsPanelView = lazy(() => import('./features/monetization/SubscriptionsPanelView').then((m) => ({ default: m.SubscriptionsPanelView })));
+const LazyFloatingAiChatbotFab = lazy(() => import('./features/chatbot/FloatingAiChatbotFab').then((m) => ({ default: m.FloatingAiChatbotFab })));
 const LazyNutritionView = lazy(() => import('./features/nutrition/NutritionView').then((m) => ({ default: m.NutritionView })));
 const LazyProVideoUploader = lazy(() => import('./features/catalog/ProVideoUploader').then((m) => ({ default: m.ProVideoUploader })));
 const LazyEliteVideoFeaSuiteView = lazy(() => import('./features/catalog/EliteVideoFeaSuiteView').then((m) => ({ default: m.EliteVideoFeaSuiteView })));
@@ -546,6 +547,11 @@ const T7WorkspaceShell: React.FC = () => {
       <Suspense fallback={null}>
         <LazyEnterpriseOnboardingModal isOpen={routeFlags.isEnterpriseOnboardingOpen} onClose={handleCloseEnterpriseOnboarding} onComplete={handleCloseEnterpriseOnboarding} />
       </Suspense>
+      {tier === RAG_REQUIRED_TIER && (
+        <Suspense fallback={null}>
+          <LazyFloatingAiChatbotFab activeModule={effectiveModule} />
+        </Suspense>
+      )}
     </GlobalNavigationShell>
   );
 };
