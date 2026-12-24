@@ -20,7 +20,7 @@
 6. [Macro-Sezione 6: Programmazione, Workout Player & Readiness (Colonna 3 / Flow 3A, 3B, 3C)](#macro-sezione-6-programmazione-workout-player--readiness-colonna-3--flow-3a-3b-3c) — `TASK-020` `[x]`, `TASK-021` `[x]`, `TASK-022` `[x]`, `TASK-023` `[x]`
 7. [Macro-Sezione 7: Data Analisi, Video Biomeccanica, VBT & Telemetria (Colonna 4 / Flow 4A, 4B, 4C)](#macro-sezione-7-data-analisi-video-biomeccanica-vbt--telemetria-colonna-4--flow-4a-4b-4c) — `TASK-024`..`TASK-029` `[x]`
 8. [Macro-Sezione 8: Libreria Fonti Scientifiche & AI Studio (Colonna 5 / Flow 5A, 5B, 5C)](#macro-sezione-8-libreria-fonti-scientifiche--ai-studio-colonna-5--flow-5a-5b-5c) — `TASK-030` `[x]`, `TASK-031` `[x]`, `TASK-032` `[x]`
-9. [Macro-Sezione 9: Preferiti Multi-Tier (Colonna 6 / Flow 6A, 6B, 6C)](#macro-sezione-9-preferiti-multi-tier-colonna-6--flow-6a-6b-6c) — `TASK-033` `[x]`, `TASK-034` `[ ]`, `TASK-035` `[ ]`, `TASK-035B` `[ ]`
+9. [Macro-Sezione 9: Preferiti Multi-Tier (Colonna 6 / Flow 6A, 6B, 6C)](#macro-sezione-9-preferiti-multi-tier-colonna-6--flow-6a-6b-6c) — `TASK-033` `[x]`, `TASK-034` `[x]`, `TASK-035` `[ ]`, `TASK-035B` `[ ]`
 10. [Macro-Sezione 10: Diario Nutrizione e Stile di Vita (Colonna 7 / Flow NUT-1A, 2B, 3C)](#macro-sezione-10-diario-nutrizione-e-stile-di-vita-colonna-7--flow-nut-1a-2b-3c) — `TASK-036`..`TASK-038` `[ ]`, `TASK-038B` `[ ]`
 11. [Macro-Sezione 11: Profilo Personale, Hub Dispositivi, Monetizzazione & Bridges (Layer 8)](#macro-sezione-11-profilo-personale-hub-dispositivi-monetizzazione--bridges-layer-8) — `TASK-039`..`TASK-042` `[ ]`
 12. [Macro-Sezione 12: Integration, Service Worker PWA & System Certification (Layer 9)](#macro-sezione-12-integration-service-worker-pwa--system-certification-layer-9) — `TASK-043R` `[ ]`, `TASK-044`..`TASK-045` `[ ]`
@@ -654,7 +654,7 @@
 - **Vincoli di Sicurezza & Isolamento:** Nessuna sottocartella ammessa; scoping per `userId`/`siloPartition` senza `localStorage` globale. Cablaggio immediato in `App.tsx`.
 - **Criteri di Accettazione & Collaudo:** Aggiunta/rimozione immediata preferito, supporto schede `#03`, plurale corretto e allineamento contatore badge. `py test_check.py` superato.
 
-### [ ] TASK-034: Thematic Folders, Custom Tags & Template Bookmarks (FLOW-6B #12 - Tier 2)
+### [x] TASK-034: Thematic Folders, Custom Tags & Template Bookmarks (FLOW-6B #12 - Tier 2)
 - **Dipendenze:** Richiede: `TASK-018`, `TASK-021`, `TASK-031`, `TASK-033`.
 - **Descrizione & Obiettivo Funzionale:** Implementazione dei Preferiti professionali per preparatori e fisioterapisti P.IVA su **`Silo 1 Pro`** (`silo1_pro`, correggendo il drift `MASTER-FLOWCHART-REGISTRY.md:66`):
   - Organizzazione avanzata tramite **Cartelle Tematiche a singolo livello** (gerarchie multi-livello `ltree` riservate a Tier 3) e **Tag personalizzati**;

@@ -29,6 +29,7 @@ import { TierUpgradeModal } from '../../components/layout/TierUpgradeModal';
 import type { CanonicalModuleItem } from '../../components/layout/navigation-config';
 import type { Exercise } from '../../types/exercise';
 import { BookmarkToggleBtn } from './BookmarkToggleBtn';
+import { ProFavoritesView } from './ProFavoritesView';
 
 type FavoriteKindFilter = 'all' | 'exercises' | 'programs';
 
@@ -209,6 +210,23 @@ export const FavoritesView: React.FC = () => {
       : favoritesCount === 0 || !hasVisibleContent
         ? 'empty'
         : 'populated';
+
+  if (!isTier1) {
+    return (
+      <>
+        <ProFavoritesView onUpgradeClick={() => setIsUpgradeModalOpen(true)} />
+        <TierUpgradeModal
+          isOpen={isUpgradeModalOpen}
+          targetModule={{
+            ...FAVORITES_PRO_UPGRADE_TARGET,
+            requiredTier: 'tier3',
+            label: 'Preferiti Club e Ricerca Avanzata',
+          }}
+          onClose={() => setIsUpgradeModalOpen(false)}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="favorites-view-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>

@@ -31,3 +31,4 @@ export * from './readiness-client';
 export * from './pro-sources-client';
 export * from './elite-sources-client';
 export * from './favorites-client';
+export * from './pro-favorites-client';

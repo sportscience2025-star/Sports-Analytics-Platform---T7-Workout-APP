@@ -84,7 +84,13 @@ export interface StudyNoteRecord {
 // STORE 3: FAVORITES CACHE (SEGNALIBRI & PREFERITI)
 // ============================================================================
 
-export type FavoriteItemType = 'exercise' | 'program' | 'source' | 'custom_video';
+export type FavoriteItemType =
+  | 'exercise'
+  | 'program'
+  | 'program_template'
+  | 'source'
+  | 'custom_video'
+  | 'local_study_note';
 
 export interface FavoritesCacheRecord {
   readonly bookmarkId: string; // Primary key

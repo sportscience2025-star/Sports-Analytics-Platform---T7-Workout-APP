@@ -5,3 +5,6 @@
 
 export * from './FavoritesView';
 export * from './BookmarkToggleBtn';
+export * from './ThematicFolderManager';
+export * from './CustomTagFilter';
+export * from './ProFavoritesView';
